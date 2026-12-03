@@ -21,6 +21,7 @@ import {
 } from '../storage/saveSystem';
 import {
   getCenterX,
+  getGroundScreenY,
   getWorldWidth,
   GROUND_Y,
   LOGICAL_HEIGHT,
@@ -159,7 +160,7 @@ export class PixelRenderer {
     this.viewW = cw;
     this.viewH = ch;
     this.renderScale = Math.max(1, ctx.canvas.width / cw);
-    this.groundScreenY = Math.round(ch * 0.778);
+    this.groundScreenY = getGroundScreenY(cw, ch);
     this.waterScreenY = this.groundScreenY + 6;
     this.worldOffsetY = this.groundScreenY - GROUND_Y;
 
@@ -6531,10 +6532,13 @@ export class PixelRenderer {
     ctx.fillRect(0, this.waterScreenY, this.viewW, waterH);
 
     ctx.save();
-    ctx.globalAlpha = 0.42;
+    const reflScale = Math.min(1.45, Math.max(0.88, (this.waterScreenY - 6) / Math.max(1, waterH)));
     for (let dy = 0; dy < waterH; dy += 2) {
-      const srcY = Math.max(0, this.waterScreenY - 4 - Math.floor(dy * 1.45));
-      const wave = Math.round(Math.sin(w.elapsed * 2.8 + dy * 0.32) * (1 + dy * 0.05));
+      const srcY = Math.max(0, this.waterScreenY - 4 - Math.floor(dy * reflScale));
+      const depthRatio = dy / Math.max(1, waterH);
+      const waveAmp = Math.min(4.5, 1 + dy * 0.032);
+      const wave = Math.round(Math.sin(w.elapsed * 2.8 + dy * 0.28) * waveAmp);
+      ctx.globalAlpha = Math.max(0.08, 0.44 * (1 - depthRatio * 0.65));
       ctx.drawImage(
         this.reflectionCanvas,
         0,

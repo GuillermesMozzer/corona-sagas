@@ -2,6 +2,13 @@ export const LOGICAL_WIDTH = 480;
 export const LOGICAL_HEIGHT = 270;
 export const GROUND_Y = 210;
 export const WATER_Y = 216;
+
+export function getGroundScreenY(viewWidth: number, viewHeight: number): number {
+  // On vertical/portrait mobile screens, place the ground line right at the vertical center (50%)
+  // so the kingdom & characters sit comfortably at eye level above touch controls with fjord reflection below.
+  const ratio = viewHeight > viewWidth ? 0.5 : 0.778;
+  return Math.round(viewHeight * ratio);
+}
 export const WORLD_WIDTH = 2800;
 export const CENTER_X = 1400;
 export const MAX_KINGDOM_LEVEL = 10;

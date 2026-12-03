@@ -7,6 +7,7 @@ import {
   BOAT_SAIL_COST,
   DOCK_BUILD_COST,
   getCenterX,
+  getGroundScreenY,
   getWorldWidth,
   GROUND_Y,
   LOGICAL_HEIGHT,
@@ -7663,7 +7664,7 @@ function updateParticlesAndAmbience(w: WorldState, dt: number): void {
   }
 
   const snowW = w.viewWidth || 480;
-  const snowH = Math.round((w.viewHeight || 270) * 0.78);
+  const snowH = getGroundScreenY(snowW, w.viewHeight || 270);
   for (let i = w.particles.length - 1; i >= 0; i--) {
     const p = w.particles[i];
     if (p.kind === 'snow') {
@@ -7783,7 +7784,7 @@ export function getSpiritButtonScreenPos(viewW: number, viewH: number): { x: num
 export function getSpiritButtonWorldPos(w: WorldState): { x: number; y: number } {
   const vw = Math.max(200, Math.round(w.viewWidth || LOGICAL_WIDTH));
   const vh = Math.max(180, Math.round(w.viewHeight || LOGICAL_HEIGHT));
-  const worldOffsetY = Math.round(vh * 0.778) - GROUND_Y;
+  const worldOffsetY = getGroundScreenY(vw, vh) - GROUND_Y;
   const m = w.monarchs[0];
   const camX = m ? m.cameraX : Math.max(0, getCenterX(w) - vw / 2);
   const btn = getSpiritButtonScreenPos(vw, vh);
