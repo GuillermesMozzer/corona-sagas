@@ -7476,7 +7476,7 @@ export class PixelRenderer {
       const eBtnH = 22;
       const rightAnchor =
         (monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34) -
-        (monarch.weapon ? 38 : 0);
+        (monarch.weapon ? 29 : 0);
       const bx = Math.round(rightAnchor - eBtnW);
       const by = Math.round(this.viewH - 29);
 
@@ -7505,39 +7505,81 @@ export class PixelRenderer {
       ctx.restore();
     }
 
-    // Clickable Divine Weapon / Magic Cast Button ([F]) neatly left of Mount Power & Spirit Button!
+    // Clickable Attack Button ([F]) — crisp pixel-art Sword icon for bow or any equipped weapon/staff!
     if (monarch.weapon && w.mode === 'playing') {
       const wDef = WEAPON_DEFS[monarch.weapon];
       const cd = monarch.weaponCooldown ?? 0;
       const ready = cd <= 0;
-      const wBtnW = 34;
-      const wBtnH = 22;
+      const wBtnW = 24;
+      const wBtnH = 24;
       const rightAnchor = monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34;
       const bx = Math.round(rightAnchor - wBtnW);
-      const by = Math.round(this.viewH - 29);
+      const by = Math.round(this.viewH - 30);
 
-      this.addHit('hud_weapon_power', bx - 2, by - 2, wBtnW + 4, wBtnH + 4);
+      // Generous thumb-friendly hit area
+      this.addHit('hud_weapon_power', bx - 4, by - 4, wBtnW + 8, wBtnH + 8);
 
       ctx.save();
-      ctx.fillStyle = ready ? 'rgba(12, 24, 42, 0.88)' : 'rgba(10, 16, 26, 0.72)';
+      ctx.fillStyle = ready ? 'rgba(18, 15, 13, 0.92)' : 'rgba(12, 14, 20, 0.76)';
       ctx.fillRect(bx, by, wBtnW, wBtnH);
       ctx.strokeStyle = ready ? wDef.color : '#48596b';
       ctx.lineWidth = 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, wBtnW - 1, wBtnH - 1);
       if (ready) {
-        ctx.fillStyle = `${wDef.color}28`;
-        ctx.fillRect(bx + 1, by + 1, wBtnW - 2, 3);
+        ctx.fillStyle = `${wDef.color}30`;
+        ctx.fillRect(bx + 1, by + 1, wBtnW - 2, 2);
       }
 
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ready ? wDef.color : '#7e91a6';
-      ctx.font = 'bold 6px "Silkscreen", monospace';
-      ctx.fillText(wDef.shortTag.slice(0, 6), bx + Math.floor(wBtnW / 2), by + 10);
+      // Crisp diagonal Nordic Pixel-Art Sword icon centered inside the attack button
+      const sx = bx + 5;
+      const sy = by + 5;
+      ctx.save();
+      if (!ready) ctx.globalAlpha = 0.32;
+      // Steel blade (diagonal from top-right down to lower-left)
+      const bladeHi = ready ? '#f4f9ff' : '#9fb0c2';
+      const bladeMid = ready ? '#b8cde0' : '#6c7c8c';
+      const bladeEdge = ready ? wDef.color : '#5a6a7a';
+      // Tip (top-right)
+      ctx.fillStyle = bladeHi;
+      ctx.fillRect(sx + 11, sy, 3, 2);
+      ctx.fillRect(sx + 12, sy + 2, 2, 1);
+      // Blade body
+      for (let step = 0; step < 7; step++) {
+        const px = sx + 10 - step;
+        const py = sy + 1 + step;
+        ctx.fillStyle = bladeHi;
+        ctx.fillRect(px, py, 2, 1);
+        ctx.fillStyle = step % 2 === 0 ? bladeMid : bladeEdge;
+        ctx.fillRect(px + 1, py + 1, 2, 1);
+      }
+      // Bronze/Gold crossguard
+      ctx.fillStyle = ready ? '#e6bc5c' : '#7a6c52';
+      ctx.fillRect(sx + 1, sy + 7, 2, 2);
+      ctx.fillRect(sx + 3, sy + 9, 2, 2);
+      ctx.fillRect(sx + 5, sy + 11, 2, 2);
+      ctx.fillStyle = ready ? '#fff0b3' : '#9a8c72';
+      ctx.fillRect(sx + 3, sy + 9, 1, 1);
+      // Leather grip
+      ctx.fillStyle = '#5c3b20';
+      ctx.fillRect(sx + 1, sy + 11, 2, 2);
+      // Pommel
+      ctx.fillStyle = ready ? '#ffe58a' : '#7a6c52';
+      ctx.fillRect(sx, sy + 12, 2, 2);
+      ctx.restore();
 
-      ctx.fillStyle = ready ? '#ffe58a' : '#9bb0c4';
-      ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.fillText(ready ? '[F] USAR' : `${Math.ceil(cd)}s`, bx + Math.floor(wBtnW / 2), by + 18);
-      ctx.textAlign = 'left';
+      if (!ready) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#dbe7f2';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
+        ctx.fillText(`${Math.ceil(cd)}s`, bx + Math.floor(wBtnW / 2), by + 15);
+        ctx.textAlign = 'left';
+      } else if (!isMobileHud) {
+        ctx.textAlign = 'right';
+        ctx.fillStyle = 'rgba(255, 229, 138, 0.8)';
+        ctx.font = 'bold 4.5px "Silkscreen", monospace';
+        ctx.fillText('F', bx + wBtnW - 2, by + wBtnH - 2);
+        ctx.textAlign = 'left';
+      }
       ctx.restore();
     }
 
