@@ -3530,14 +3530,7 @@ export class PixelRenderer {
       ctx.fillRect(lx + sway, GROUND_Y - 76 + (i % 3) * 5, 2, 6);
     }
 
-    // Yggdrasil Sacred Name Plate
-    ctx.fillStyle = 'rgba(8, 14, 24, 0.86)';
-    ctx.fillRect(sx - 34, GROUND_Y - 144, 68, 9);
-    ctx.fillStyle = '#7eff9e';
-    ctx.font = 'bold 6px "Silkscreen", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText('YGGDRASIL', sx, GROUND_Y - 137);
-    ctx.textAlign = 'left';
+    // Pure visual Yggdrasil (no floating text plate; Spirit Advisor explains when nearby)
 
     // Harvest progress bar when Builders are gathering Sacred Wood
     if (ygg.marked) {
@@ -3556,7 +3549,6 @@ export class PixelRenderer {
       const sx = Math.round(altar.x - camX);
       if (sx < -36 || sx > this.viewW + 36) continue;
       const rec = ELEMENTAL_STAFF_RECIPES[altar.staffId];
-      const wDef = WEAPON_DEFS[altar.staffId];
       const stoneDef = ELEMENTAL_STONE_DEFS[rec.stoneKind];
       const floatY = Math.round(Math.sin(w.elapsed * 3.6 + altar.x) * 1.5);
       const isEquipped = w.monarchs.some((m) => m.weapon === altar.staffId);
@@ -3585,14 +3577,7 @@ export class PixelRenderer {
         ctx.fillRect(sx - 1, GROUND_Y - 28 + floatY, 2, 2);
       }
 
-      // Compact Staff Label
-      ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
-      ctx.fillRect(sx - 17, GROUND_Y - 38, 34, 7);
-      ctx.fillStyle = altar.forged ? stoneDef.highlight : wDef.color;
-      ctx.font = 'bold 5px "Silkscreen", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(wDef.shortTag, sx, GROUND_Y - 32.5);
-      ctx.textAlign = 'left';
+      // Pure visual staff pedestal (no text label)
     }
   }
 
@@ -3716,14 +3701,7 @@ export class PixelRenderer {
         ctx.fillStyle = stoneDef.highlight;
         ctx.fillRect(orbX, orbY, 2, 2);
 
-        // Label plate above the floating stone
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.84)';
-        ctx.fillRect(sx - 26, stoneY - 20, 52, 8);
-        ctx.fillStyle = stoneDef.highlight;
-        ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(stoneDef.shortName.toUpperCase(), sx, stoneY - 14);
-        ctx.textAlign = 'left';
+        // Pure visual floating elemental stone (no text plate)
       }
 
       // Live HP bar when portal is taking damage from an Assault Company!
@@ -3858,15 +3836,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#fff2a6';
       ctx.fillRect(sx - 1, GROUND_Y - 8, 2, 4);
 
-      // Kingdom Level pill above Castle
-      const pillY = lvl >= 2 ? GROUND_Y - Math.min(58, 30 + (lvl - 2) * 3.5) - (16 + Math.min(18, (lvl - 2) * 2.5)) - 12 : GROUND_Y - 26;
-      ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
-      ctx.fillRect(sx - 15, pillY, 30, 8);
-      ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 6px "Silkscreen", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(`NV.${lvl}`, sx, pillY + 6);
-      ctx.textAlign = 'left';
+      // Pure visual castle architecture reflects level without floating text pills
     }
 
     if (w.hall.storedTaxCoins > 0) {
@@ -4018,14 +3988,7 @@ export class PixelRenderer {
       ctx.fillRect(sx - 2, GROUND_Y - 23, 4, 10);
       ctx.fillRect(sx - 4, GROUND_Y - 20, 8, 2);
 
-      // Plate
-      ctx.fillStyle = 'rgba(8, 14, 24, 0.8)';
-      ctx.fillRect(sx - 20, GROUND_Y - 41, 40, 8);
-      ctx.fillStyle = buff.active ? '#82e08a' : accent;
-      ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(isCon ? (buff.active ? 'OBRA ✓' : 'BUFF OBRA') : buff.active ? 'FORJA ✓' : 'BUFF FORJA', sx, GROUND_Y - 35);
-      ctx.textAlign = 'left';
+      // Pure visual runic buff obelisk (glow & active rune signify status without text)
     }
   }
 
@@ -4081,24 +4044,56 @@ export class PixelRenderer {
           ctx.fillRect(sx + 7, GROUND_Y - h - 18, 2, 16);
         }
 
-        // Level & garrison badge
-        const cap = getTowerArcherCap(tw.level);
-        const occ = countArchersAssignedToTower(w, tw.id);
-        const badgeY = GROUND_Y - h - (tw.level >= 4 ? 28 : 15);
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.76)';
-        ctx.fillRect(sx - 14, badgeY, 28, 7);
-        ctx.fillStyle = '#ffe58a';
-        ctx.font = '5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`T${tw.level} ${occ}/${cap}`, sx, badgeY + 5.5);
-        ctx.textAlign = 'left';
+        // Proximity-only visual archer garrison icons (zero "T2 0/1" text!)
+        const badgeY = GROUND_Y - h - (tw.level >= 4 ? 28 : 16);
+        const localMon = this.getLocalMonarch(w);
+        if (localMon && Math.abs(localMon.x - tw.x) <= 64) {
+          const cap = getTowerArcherCap(tw.level);
+          const occ = countArchersAssignedToTower(w, tw.id);
+          const stepX = 8;
+          const rowW = (cap - 1) * stepX;
+          for (let i = 0; i < cap; i++) {
+            const ix = Math.round(sx - rowW / 2 + i * stepX);
+            const iy = Math.round(badgeY - 2);
+            const occupied = i < occ;
+            if (occupied) {
+              ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+              ctx.fillRect(ix - 3, iy - 1, 7, 9);
+              // Archer hood & feather
+              ctx.fillStyle = '#4c8c58';
+              ctx.fillRect(ix - 2, iy - 1, 4, 2);
+              ctx.fillStyle = '#ffe066';
+              ctx.fillRect(ix + 1, iy - 1, 1, 1);
+              // Face
+              ctx.fillStyle = '#f2caa0';
+              ctx.fillRect(ix - 1, iy + 1, 3, 2);
+              // Tunic + mini bow arc
+              ctx.fillStyle = '#3b6e46';
+              ctx.fillRect(ix - 2, iy + 3, 4, 4);
+              ctx.fillStyle = '#d4a259';
+              ctx.fillRect(ix + 2, iy + 2, 1, 4);
+            } else {
+              // Empty archer slot silhouette
+              ctx.fillStyle = 'rgba(8, 12, 18, 0.48)';
+              ctx.fillRect(ix - 3, iy - 1, 7, 9);
+              ctx.fillStyle = 'rgba(210, 224, 238, 0.34)';
+              ctx.fillRect(ix - 2, iy - 1, 4, 2);
+              ctx.fillStyle = 'rgba(210, 224, 238, 0.22)';
+              ctx.fillRect(ix - 1, iy + 1, 3, 2);
+              ctx.fillRect(ix - 2, iy + 3, 4, 4);
+              ctx.fillStyle = 'rgba(10, 16, 26, 0.65)';
+              ctx.fillRect(ix, iy + 2, 1, 1);
+              ctx.fillRect(ix - 1, iy + 4, 2, 2);
+            }
+          }
+        }
 
         if (tw.hp < tw.maxHp) {
           const ratio = Math.max(0, tw.hp / tw.maxHp);
           ctx.fillStyle = 'rgba(10,14,20,0.75)';
-          ctx.fillRect(sx - 10, badgeY - 4, 20, 3);
+          ctx.fillRect(sx - 10, badgeY - 6, 20, 3);
           ctx.fillStyle = ratio > 0.4 ? '#6fd48c' : '#ff5e6c';
-          ctx.fillRect(sx - 9, badgeY - 3, Math.round(18 * ratio), 1);
+          ctx.fillRect(sx - 9, badgeY - 5, Math.round(18 * ratio), 1);
         }
       }
 
@@ -4583,25 +4578,20 @@ export class PixelRenderer {
         ctx.fillStyle = isActive || isRitual ? '#ffffff' : '#182230';
         ctx.fillRect(sx - 1, GROUND_Y - 27, 2, 6);
 
-        // God name plate
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
-        ctx.fillRect(sx - 18, GROUND_Y - 50, 36, 8);
-        ctx.fillStyle = def.color;
-        ctx.font = 'bold 6px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(def.name.toUpperCase(), sx, GROUND_Y - 44);
-
-        // Tribute counter badge during active ritual
+        // Visual tribute progress orbs during active ritual (zero text labels!)
         if (isRitual) {
           const done = w.godShrine.tributeCompleted ?? 0;
           const need = w.godShrine.tributeNeeded ?? def.tributeCount;
-          ctx.fillStyle = 'rgba(8, 14, 24, 0.88)';
-          ctx.fillRect(sx - 24, GROUND_Y - 60, 48, 8);
-          ctx.fillStyle = '#ffe58a';
-          ctx.font = 'bold 5.5px "Silkscreen", monospace';
-          ctx.fillText(`TRIBUTO ${done}/${need}`, sx, GROUND_Y - 54);
+          const step = 6;
+          const startOrbX = Math.round(sx - ((need - 1) * step) / 2);
+          for (let i = 0; i < need; i++) {
+            const ox = startOrbX + i * step;
+            ctx.fillStyle = 'rgba(8, 12, 18, 0.75)';
+            ctx.fillRect(ox - 2, GROUND_Y - 50, 5, 5);
+            ctx.fillStyle = i < done ? '#ffe58a' : 'rgba(255, 229, 138, 0.22)';
+            ctx.fillRect(ox - 1, GROUND_Y - 49, 3, 3);
+          }
         }
-        ctx.textAlign = 'left';
       }
     }
 
@@ -4610,7 +4600,6 @@ export class PixelRenderer {
       const sx = Math.round(w.mountShrine.x - camX);
       if (sx > -48 && sx < this.viewW + 48) {
         const def = MOUNT_DEFS[w.mountShrine.mountId];
-        const lang = getLanguage();
         // Nordic wooden archway stable
         ctx.fillStyle = '#4f3622';
         ctx.fillRect(sx - 16, GROUND_Y - 28, 3, 28);
@@ -4638,13 +4627,7 @@ export class PixelRenderer {
           ctx.fillRect(sx + 4, GROUND_Y - 18, 4, 6);
         }
 
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
-        ctx.fillRect(sx - 24, GROUND_Y - 42, 48, 8);
-        ctx.fillStyle = def.accentColor;
-        ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(def.name[lang].slice(0, 12).toUpperCase(), sx, GROUND_Y - 36);
-        ctx.textAlign = 'left';
+        // Pure visual mount archway (no text plate)
       }
     }
 
@@ -4758,14 +4741,7 @@ export class PixelRenderer {
           }
         }
 
-        // Relic name plate
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
-        ctx.fillRect(sx - 28, GROUND_Y - 47, 56, 8);
-        ctx.fillStyle = heldBySomeone ? '#8fa3b8' : def.color;
-        ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(heldBySomeone ? `${def.shortTag} (EM USO)` : def.name.slice(0, 14).toUpperCase(), sx, GROUND_Y - 41);
-        ctx.textAlign = 'left';
+        // Pure visual weapon relic altar (no text plate)
       }
     }
 
@@ -4823,14 +4799,7 @@ export class PixelRenderer {
         ctx.arc(sx + 7.5, GROUND_Y - 15, 7, 0, Math.PI * 2);
         ctx.fill();
 
-        // Metal Name Plate
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
-        ctx.fillRect(sx - 28, GROUND_Y - 45, 56, 8);
-        ctx.fillStyle = metalDef.highlight;
-        ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`MINA: ${metalDef.name.toUpperCase()}`, sx, GROUND_Y - 39);
-        ctx.textAlign = 'left';
+        // Pure visual precious ore mine (sparkling veins identify the metal without text)
 
         // Active Mining Progress Bar when marked for Builders
         if (mine.marked) {
@@ -4890,16 +4859,9 @@ export class PixelRenderer {
       ctx.fillStyle = def.accentColor;
       ctx.fillRect(sx - 2, GROUND_Y - 27, 4, 4);
 
-      // If still waiting to be rescued, peek the Elder outside the doorway + name plate!
+      // If still waiting to be rescued, peek the Elder outside the doorway (no text plate)
       if (!elder.rescued) {
         this.drawElderSprite(ctx, w, elder.id, sx - 10, GROUND_Y, 1, 0, false);
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.84)';
-        ctx.fillRect(sx - 26, GROUND_Y - 43, 52, 8);
-        ctx.fillStyle = def.accentColor;
-        ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`ANCIÃO: ${def.shortTitle}`, sx, GROUND_Y - 37);
-        ctx.textAlign = 'left';
       }
     }
   }
@@ -4914,15 +4876,7 @@ export class PixelRenderer {
       const stride = moving ? Math.round(Math.sin(elder.animTime) * 2) : 0;
       this.drawElderSprite(ctx, w, elder.id, sx, GROUND_Y - bob, elder.facing, stride, false);
 
-      // Crisp floating title tag above walking Elder inside walls
-      const def = ELDER_DEFS[elder.id];
-      ctx.fillStyle = 'rgba(8, 14, 24, 0.72)';
-      ctx.fillRect(sx - 15, GROUND_Y - 29 - bob, 30, 7);
-      ctx.fillStyle = def.accentColor;
-      ctx.font = 'bold 5px "Silkscreen", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(def.shortTitle, sx, GROUND_Y - 23.5 - bob);
-      ctx.textAlign = 'left';
+      // Pure visual Elder sprite (no floating text tag above head)
     }
   }
 
@@ -5515,13 +5469,7 @@ export class PixelRenderer {
           ctx.fillStyle = isAsgard ? '#e6feff' : '#fff099';
           ctx.fillRect(sx, GROUND_Y - h - 6, 1, 2);
 
-          ctx.fillStyle = 'rgba(8, 14, 24, 0.74)';
-          ctx.fillRect(sx - 7, GROUND_Y - 9, 14, 7);
-          ctx.fillStyle = '#ffe58a';
-          ctx.font = 'bold 5.5px "Silkscreen", monospace';
-          ctx.textAlign = 'center';
-          ctx.fillText(`${wall.level}`, sx, GROUND_Y - 3.5);
-          ctx.textAlign = 'left';
+          // Pure visual wall materials & torch flame signify level without numeric badges
         }
 
         if (wall.hp < wall.maxHp) {
