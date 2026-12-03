@@ -291,6 +291,7 @@ installCrispPixelText(ctx);
 
 // Top-right Menu DOM elements
 const btnMenu = document.getElementById('btn-menu') as HTMLButtonElement | null;
+const btnFullscreenQuick = document.getElementById('btn-fullscreen-quick') as HTMLButtonElement | null;
 const menuPanel = document.getElementById('menu-panel') as HTMLDivElement | null;
 const menuBackdrop = document.getElementById('menu-backdrop') as HTMLDivElement | null;
 const menuTitle = document.getElementById('menu-title') as HTMLDivElement | null;
@@ -1505,6 +1506,12 @@ function updateMenuUI(): void {
   if (valFullscreen) {
     valFullscreen.textContent = fs ? t('menu_on') : t('menu_off');
     valFullscreen.classList.toggle('on', fs);
+  }
+  if (btnFullscreenQuick) {
+    const fsLabel = fs ? t('menu_exit_fullscreen') : t('menu_fullscreen');
+    btnFullscreenQuick.classList.toggle('active', fs);
+    btnFullscreenQuick.title = fsLabel;
+    btnFullscreenQuick.setAttribute('aria-label', fsLabel);
   }
   if (lblExport) lblExport.textContent = t('menu_export');
   if (lblImport) lblImport.textContent = t('menu_import');
@@ -2769,6 +2776,12 @@ adminTabBans?.addEventListener('click', () => {
 btnFullscreen?.addEventListener('click', () => {
   void toggleFullscreen();
 });
+btnFullscreenQuick?.addEventListener('click', (e) => {
+  e.stopPropagation();
+  sound.unlock();
+  sound.playCoinDrop();
+  void toggleFullscreen();
+});
 
 btnExport?.addEventListener('click', () => {
   if (world.mode === 'playing' || world.mode === 'paused' || world.mode === 'world_map') {
@@ -3294,6 +3307,10 @@ function frame(now: number): void {
     const hudAlpha = world.mode === 'playing' ? getSeasonTransitionHudAlpha(world.seasonTransition) : 1;
     btnMenu.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';
     btnMenu.style.pointerEvents = hudAlpha < 0.15 ? 'none' : '';
+    if (btnFullscreenQuick) {
+      btnFullscreenQuick.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';
+      btnFullscreenQuick.style.pointerEvents = hudAlpha < 0.15 ? 'none' : '';
+    }
     if (coopQuickRail) {
       coopQuickRail.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';
       coopQuickRail.style.pointerEvents = hudAlpha < 0.15 ? 'none' : '';

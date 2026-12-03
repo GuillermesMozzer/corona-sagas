@@ -89,10 +89,59 @@
       border-color: #ffe066;
     }
 
-    /* Gameplay Co-op Quick Rail directly below Menu button */
+    /* Quick Fullscreen Button directly below Menu button */
+    #btn-fullscreen-quick {
+      position: fixed;
+      top: calc(max(8px, env(safe-area-inset-top)) + 42px);
+      right: max(8px, env(safe-area-inset-right));
+      z-index: 28;
+      height: 34px;
+      width: 38px;
+      padding: 0;
+      background: #0c1524;
+      border: 2px solid #efc462;
+      border-radius: 0;
+      color: #ffe58a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 3px 3px 0 #000000, inset 0 2px 0 rgba(255, 240, 180, 0.18);
+      transition: transform 0.08s steps(2), background 0.1s;
+    }
+    #btn-fullscreen-quick svg {
+      width: 17px;
+      height: 17px;
+      image-rendering: pixelated;
+      pointer-events: none;
+    }
+    #btn-fullscreen-quick .fs-icon-exit {
+      display: none;
+    }
+    #btn-fullscreen-quick.active .fs-icon-expand {
+      display: none;
+    }
+    #btn-fullscreen-quick.active .fs-icon-exit {
+      display: block;
+    }
+    #btn-fullscreen-quick:hover, #btn-fullscreen-quick:active {
+      background: #1a2b44;
+      border-color: #fff0a8;
+    }
+    #btn-fullscreen-quick:active {
+      transform: translate(2px, 2px);
+      box-shadow: 1px 1px 0 #000000;
+    }
+    #btn-fullscreen-quick.active {
+      background: #1d2d1d;
+      border-color: #9ff0a8;
+      color: #c8ffd0;
+    }
+
+    /* Gameplay Co-op Quick Rail cleanly below Fullscreen button */
     #coop-quick-rail {
       position: fixed;
-      top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+      top: calc(max(8px, env(safe-area-inset-top)) + 82px);
       right: max(8px, env(safe-area-inset-right));
       z-index: 26;
       display: none;
@@ -1911,6 +1960,30 @@
     <!-- Top-Right Pixel Menu Button -->
     <button id="btn-menu" aria-label="Menu" title="Menu">☰</button>
 
+    <!-- Quick Fullscreen Toggle Button directly below Menu Button -->
+    <button id="btn-fullscreen-quick" type="button" aria-label="Tela Cheia" title="Tela Cheia">
+      <svg class="fs-icon-expand" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="2" width="4" height="2"/>
+        <rect x="2" y="2" width="2" height="4"/>
+        <rect x="10" y="2" width="4" height="2"/>
+        <rect x="12" y="2" width="2" height="4"/>
+        <rect x="2" y="12" width="4" height="2"/>
+        <rect x="2" y="10" width="2" height="4"/>
+        <rect x="10" y="12" width="4" height="2"/>
+        <rect x="12" y="10" width="2" height="4"/>
+      </svg>
+      <svg class="fs-icon-exit" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+        <rect x="2" y="4" width="4" height="2"/>
+        <rect x="4" y="2" width="2" height="4"/>
+        <rect x="10" y="4" width="4" height="2"/>
+        <rect x="10" y="2" width="2" height="4"/>
+        <rect x="2" y="10" width="4" height="2"/>
+        <rect x="4" y="10" width="2" height="4"/>
+        <rect x="10" y="10" width="4" height="2"/>
+        <rect x="10" y="10" width="2" height="4"/>
+      </svg>
+    </button>
+
     <!-- Gameplay Co-op Quick Rail directly below Menu Button (Chat Bubble + Microphone) -->
     <div id="coop-quick-rail" aria-label="Comunicação Co-op">
       <button id="btn-coop-chat" class="rail-pixel-btn" type="button" title="Chat Co-op">
@@ -2169,7 +2242,7 @@
       </button>
       <input id="import-file-input" type="file" accept=".json,application/json" style="display:none;" />
       <div id="lbl-esc-hint" class="menu-hint">ESC ou toque aqui para sair da Tela Cheia</div>
-      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.53 · Portais 3x Mais Resistentes</div>
+      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.54 · Botão Fullscreen Abaixo do Menu</div>
     </div>
 
     <!-- Complete In-Game Wiki Modal (Searchable 9-Category Encyclopedia) -->
