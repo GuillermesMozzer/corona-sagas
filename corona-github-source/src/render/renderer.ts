@@ -7474,9 +7474,7 @@ export class PixelRenderer {
       const eReady = eCd <= 0;
       const eBtnW = 36;
       const eBtnH = 22;
-      const rightAnchor =
-        (monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34) -
-        (monarch.weapon ? 29 : 0);
+      const rightAnchor = monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34;
       const bx = Math.round(rightAnchor - eBtnW);
       const by = Math.round(this.viewH - 29);
 
@@ -7505,79 +7503,152 @@ export class PixelRenderer {
       ctx.restore();
     }
 
-    // Clickable Attack Button ([F]) — crisp pixel-art Sword icon for bow or any equipped weapon/staff!
+    // Elevated Joystick-Style Circular Sword Attack Button ([F]) above the bottom-right controls!
     if (monarch.weapon && w.mode === 'playing') {
       const wDef = WEAPON_DEFS[monarch.weapon];
       const cd = monarch.weaponCooldown ?? 0;
       const ready = cd <= 0;
-      const wBtnW = 24;
-      const wBtnH = 24;
-      const rightAnchor = monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34;
-      const bx = Math.round(rightAnchor - wBtnW);
-      const by = Math.round(this.viewH - 30);
+      const isPortrait = this.viewH > this.viewW;
+      const r = isPortrait ? 21 : 17;
+      const jx = Math.round(this.viewW - (isPortrait ? 31 : 27));
+      const jy = Math.round(this.viewH - (isPortrait ? 66 : 54));
 
-      // Generous thumb-friendly hit area
-      this.addHit('hud_weapon_power', bx - 4, by - 4, wBtnW + 8, wBtnH + 8);
+      // Generous circular/square thumb-friendly hit zone
+      this.addHit('hud_weapon_power', jx - r - 6, jy - r - 6, (r + 6) * 2, (r + 6) * 2);
 
       ctx.save();
-      ctx.fillStyle = ready ? 'rgba(18, 15, 13, 0.92)' : 'rgba(12, 14, 20, 0.76)';
-      ctx.fillRect(bx, by, wBtnW, wBtnH);
-      ctx.strokeStyle = ready ? wDef.color : '#48596b';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, by + 0.5, wBtnW - 1, wBtnH - 1);
+
+      // 1. Soft outer arcade glow when ready
       if (ready) {
-        ctx.fillStyle = `${wDef.color}30`;
-        ctx.fillRect(bx + 1, by + 1, wBtnW - 2, 2);
+        const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 4.2);
+        const halo = ctx.createRadialGradient(jx, jy, r * 0.65, jx, jy, r + 9);
+        halo.addColorStop(0, `${wDef.color}${Math.round((0.24 + pulse * 0.14) * 255).toString(16).padStart(2, '0')}`);
+        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        ctx.fillStyle = halo;
+        ctx.beginPath();
+        ctx.arc(jx, jy, r + 9, 0, Math.PI * 2);
+        ctx.fill();
       }
 
-      // Crisp diagonal Nordic Pixel-Art Sword icon centered inside the attack button
-      const sx = bx + 5;
-      const sy = by + 5;
+      // 2. Joystick recessed outer bezel / socket ring + drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
+      ctx.beginPath();
+      ctx.arc(jx, jy + 2.5, r + 3, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.86)';
+      ctx.beginPath();
+      ctx.arc(jx, jy, r + 2.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(180, 198, 218, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+
+      // 3. Tactile 3D circular joystick cap
+      const capGrad = ctx.createRadialGradient(jx - r * 0.3, jy - r * 0.35, 2, jx, jy, r);
+      if (ready) {
+        capGrad.addColorStop(0, '#3a4659');
+        capGrad.addColorStop(0.55, '#1e2533');
+        capGrad.addColorStop(1, '#10141c');
+      } else {
+        capGrad.addColorStop(0, '#232a36');
+        capGrad.addColorStop(1, '#0d1118');
+      }
+      ctx.fillStyle = capGrad;
+      ctx.beginPath();
+      ctx.arc(jx, jy, r, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Metallic rim ring in weapon's signature color
+      ctx.strokeStyle = ready ? wDef.color : '#4c5c6e';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.arc(jx, jy, r - 0.5, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Glossy top-arc inner rim highlight (classic physical gamepad button sheen)
+      ctx.strokeStyle = ready ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.12)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.arc(jx, jy, r - 2.6, -Math.PI * 0.82, -Math.PI * 0.18);
+      ctx.stroke();
+
+      // Radial cooldown progress ring when recharging
+      if (!ready && wDef.cooldown > 0) {
+        const progress = Math.max(0, Math.min(1, 1 - cd / wDef.cooldown));
+        ctx.strokeStyle = wDef.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(jx, jy, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
+        ctx.stroke();
+      }
+
+      // 4. Large crisp diagonal Nordic Pixel-Art Sword icon centered inside the joystick cap
+      const pxS = isPortrait ? 1.6 : 1.35;
+      const swordSpan = Math.round(14 * pxS);
+      const sx = Math.round(jx - swordSpan / 2);
+      const sy = Math.round(jy - swordSpan / 2);
+      const pRect = (gx: number, gy: number, gw: number, gh: number) => {
+        ctx.fillRect(
+          Math.round(sx + gx * pxS),
+          Math.round(sy + gy * pxS),
+          Math.max(1, Math.round(gw * pxS)),
+          Math.max(1, Math.round(gh * pxS))
+        );
+      };
+
       ctx.save();
-      if (!ready) ctx.globalAlpha = 0.32;
-      // Steel blade (diagonal from top-right down to lower-left)
-      const bladeHi = ready ? '#f4f9ff' : '#9fb0c2';
-      const bladeMid = ready ? '#b8cde0' : '#6c7c8c';
+      if (!ready) ctx.globalAlpha = 0.28;
+      // Subtle dark outline shadow behind sword for arcade contrast
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      for (let step = 0; step < 8; step++) {
+        pRect(11 - step, 1 + step, 3, 2);
+      }
+
+      const bladeHi = ready ? '#f6fbff' : '#9fb0c2';
+      const bladeMid = ready ? '#c2d6e8' : '#6c7c8c';
       const bladeEdge = ready ? wDef.color : '#5a6a7a';
+
       // Tip (top-right)
       ctx.fillStyle = bladeHi;
-      ctx.fillRect(sx + 11, sy, 3, 2);
-      ctx.fillRect(sx + 12, sy + 2, 2, 1);
+      pRect(11, 0, 3, 2);
+      pRect(12, 2, 2, 1);
       // Blade body
       for (let step = 0; step < 7; step++) {
-        const px = sx + 10 - step;
-        const py = sy + 1 + step;
+        const px = 10 - step;
+        const py = 1 + step;
         ctx.fillStyle = bladeHi;
-        ctx.fillRect(px, py, 2, 1);
+        pRect(px, py, 2, 1);
         ctx.fillStyle = step % 2 === 0 ? bladeMid : bladeEdge;
-        ctx.fillRect(px + 1, py + 1, 2, 1);
+        pRect(px + 1, py + 1, 2, 1);
       }
       // Bronze/Gold crossguard
       ctx.fillStyle = ready ? '#e6bc5c' : '#7a6c52';
-      ctx.fillRect(sx + 1, sy + 7, 2, 2);
-      ctx.fillRect(sx + 3, sy + 9, 2, 2);
-      ctx.fillRect(sx + 5, sy + 11, 2, 2);
-      ctx.fillStyle = ready ? '#fff0b3' : '#9a8c72';
-      ctx.fillRect(sx + 3, sy + 9, 1, 1);
+      pRect(1, 7, 2, 2);
+      pRect(3, 9, 2, 2);
+      pRect(5, 11, 2, 2);
+      ctx.fillStyle = ready ? '#fff3bf' : '#9a8c72';
+      pRect(3, 9, 1, 1);
       // Leather grip
       ctx.fillStyle = '#5c3b20';
-      ctx.fillRect(sx + 1, sy + 11, 2, 2);
+      pRect(1, 11, 2, 2);
       // Pommel
       ctx.fillStyle = ready ? '#ffe58a' : '#7a6c52';
-      ctx.fillRect(sx, sy + 12, 2, 2);
+      pRect(0, 12, 2, 2);
       ctx.restore();
 
       if (!ready) {
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#dbe7f2';
-        ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText(`${Math.ceil(cd)}s`, bx + Math.floor(wBtnW / 2), by + 15);
+        ctx.fillStyle = '#edf5ff';
+        ctx.font = 'bold 7.5px "Silkscreen", monospace';
+        ctx.fillText(`${Math.ceil(cd)}s`, jx, jy + 3);
         ctx.textAlign = 'left';
       } else if (!isMobileHud) {
-        ctx.textAlign = 'right';
-        ctx.fillStyle = 'rgba(255, 229, 138, 0.8)';
-        ctx.font = 'bold 4.5px "Silkscreen", monospace';
-        ctx.fillText('F', bx + wBtnW - 2, by + wBtnH - 2);
+        // Tiny keyboard badge on bottom of joystick bezel for desktop players
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(255, 229, 138, 0.85)';
+        ctx.font = 'bold 5px "Silkscreen", monospace';
+        ctx.fillText('F', jx, jy + r + 8);
         ctx.textAlign = 'left';
       }
       ctx.restore();
