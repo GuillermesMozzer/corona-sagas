@@ -8237,84 +8237,63 @@ export class PixelRenderer {
       ctx.restore();
     }
 
-    // Elevated Joystick-Style Circular Sword Attack Button ([F]) above the bottom-right controls!
+    // Elevated Square Tactile Weapon Attack Button ([F]) above the bottom-right controls!
     if (monarch.weapon && w.mode === 'playing') {
       const wDef = WEAPON_DEFS[monarch.weapon];
       const cd = monarch.weaponCooldown ?? 0;
       const ready = cd <= 0;
       const isPortrait = this.viewH > this.viewW;
-      const r = isPortrait ? 21 : 17;
+      const size = isPortrait ? 42 : 34;
+      const half = Math.floor(size / 2);
       const jx = Math.round(this.viewW - (isPortrait ? 31 : 27));
       const jy = Math.round(this.viewH - (isPortrait ? 66 : 54));
+      const bx = jx - half;
+      const by = jy - half;
 
-      // Generous circular/square thumb-friendly hit zone
-      this.addHit('hud_weapon_power', jx - r - 6, jy - r - 6, (r + 6) * 2, (r + 6) * 2);
+      // Generous square thumb-friendly hit zone
+      this.addHit('hud_weapon_power', bx - 6, by - 6, size + 12, size + 12);
 
       ctx.save();
 
-      // 1. Soft outer arcade glow when ready
+      // 1. Grounded drop shadow
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fillRect(bx + 2, by + 3, size, size);
+
+      // 2. Dark recessed square socket frame
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.90)';
+      ctx.fillRect(bx - 1, by - 1, size + 2, size + 2);
+
+      // 3. Tactile 3D square button cap (neutral dark slate — zero yellow outline!)
+      const capGrad = ctx.createLinearGradient(0, by, 0, by + size);
       if (ready) {
-        const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 4.2);
-        const halo = ctx.createRadialGradient(jx, jy, r * 0.65, jx, jy, r + 9);
-        halo.addColorStop(0, `${wDef.color}${Math.round((0.24 + pulse * 0.14) * 255).toString(16).padStart(2, '0')}`);
-        halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
-        ctx.fillStyle = halo;
-        ctx.beginPath();
-        ctx.arc(jx, jy, r + 9, 0, Math.PI * 2);
-        ctx.fill();
-      }
-
-      // 2. Joystick recessed outer bezel / socket ring + drop shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
-      ctx.beginPath();
-      ctx.arc(jx, jy + 2.5, r + 3, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.86)';
-      ctx.beginPath();
-      ctx.arc(jx, jy, r + 2.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(180, 198, 218, 0.24)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      // 3. Tactile 3D circular joystick cap
-      const capGrad = ctx.createRadialGradient(jx - r * 0.3, jy - r * 0.35, 2, jx, jy, r);
-      if (ready) {
-        capGrad.addColorStop(0, '#3a4659');
-        capGrad.addColorStop(0.55, '#1e2533');
-        capGrad.addColorStop(1, '#10141c');
+        capGrad.addColorStop(0, '#364256');
+        capGrad.addColorStop(0.5, '#1d2432');
+        capGrad.addColorStop(1, '#10141d');
       } else {
-        capGrad.addColorStop(0, '#232a36');
+        capGrad.addColorStop(0, '#222834');
         capGrad.addColorStop(1, '#0d1118');
       }
       ctx.fillStyle = capGrad;
-      ctx.beginPath();
-      ctx.arc(jx, jy, r, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.fillRect(bx, by, size, size);
 
-      // Metallic rim ring in weapon's signature color
-      ctx.strokeStyle = ready ? wDef.color : '#4c5c6e';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      ctx.arc(jx, jy, r - 0.5, 0, Math.PI * 2);
-      ctx.stroke();
+      // Subtle neutral steel edge & top inner bevel highlight (no yellow border!)
+      ctx.strokeStyle = ready ? 'rgba(170, 190, 214, 0.34)' : 'rgba(95, 110, 130, 0.24)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, size - 1, size - 1);
 
-      // Glossy top-arc inner rim highlight (classic physical gamepad button sheen)
-      ctx.strokeStyle = ready ? 'rgba(255, 255, 255, 0.32)' : 'rgba(255, 255, 255, 0.12)';
-      ctx.lineWidth = 1.2;
-      ctx.beginPath();
-      ctx.arc(jx, jy, r - 2.6, -Math.PI * 0.82, -Math.PI * 0.18);
-      ctx.stroke();
+      ctx.fillStyle = ready ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.08)';
+      ctx.fillRect(bx + 1, by + 1, size - 2, 1.5);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+      ctx.fillRect(bx + 1, by + size - 2, size - 2, 1);
 
-      // Radial cooldown progress ring when recharging
+      // Clean horizontal cooldown progress bar along the bottom inside edge when recharging
       if (!ready && wDef.cooldown > 0) {
         const progress = Math.max(0, Math.min(1, 1 - cd / wDef.cooldown));
-        ctx.strokeStyle = wDef.color;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(jx, jy, r + 1.5, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-        ctx.stroke();
+        const barW = size - 6;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(bx + 3, by + size - 5, barW, 2.5);
+        ctx.fillStyle = '#9fd4ff';
+        ctx.fillRect(bx + 3, by + size - 5, Math.round(barW * progress), 2.5);
       }
 
       // 4. Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon!
@@ -8558,11 +8537,11 @@ export class PixelRenderer {
         ctx.fillText(`${Math.ceil(cd)}s`, jx, jy + 3);
         ctx.textAlign = 'left';
       } else if (!isMobileHud) {
-        // Tiny keyboard badge on bottom of joystick bezel for desktop players
+        // Tiny keyboard badge beneath the square attack button for desktop players
         ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(255, 229, 138, 0.85)';
+        ctx.fillStyle = 'rgba(215, 228, 242, 0.85)';
         ctx.font = 'bold 5px "Silkscreen", monospace';
-        ctx.fillText('F', jx, jy + r + 8);
+        ctx.fillText('F', jx, by + size + 8);
         ctx.textAlign = 'left';
       }
       ctx.restore();
