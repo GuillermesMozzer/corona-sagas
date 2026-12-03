@@ -3,11 +3,16 @@ export const LOGICAL_HEIGHT = 270;
 export const GROUND_Y = 210;
 export const WATER_Y = 216;
 
+// Exact rendered logical height of the mounted Monarch (horse hooves at y=0 to crown top at y=-30)
+export const MONARCH_MOUNTED_HEIGHT = 30;
+
 export function getGroundScreenY(viewWidth: number, viewHeight: number): number {
-  // On vertical/portrait mobile screens, place the ground line right at the vertical center (50%)
-  // so the kingdom & characters sit comfortably at eye level above touch controls with fjord reflection below.
-  const ratio = viewHeight > viewWidth ? 0.5 : 0.778;
-  return Math.round(viewHeight * ratio);
+  // On vertical/portrait mobile screens, shift the ground line down by 1 King+Horse height (30px)
+  // below the vertical center (50%) while capping safely before the landscape ratio.
+  if (viewHeight > viewWidth) {
+    return Math.min(Math.round(viewHeight * 0.78), Math.round(viewHeight * 0.5) + MONARCH_MOUNTED_HEIGHT);
+  }
+  return Math.round(viewHeight * 0.778);
 }
 export const WORLD_WIDTH = 2800;
 export const CENTER_X = 1400;
