@@ -968,6 +968,8 @@ export interface SpiritAdvisorState {
   activeTimer: number;
   completedTimer: number;
   manualSummon: boolean;
+  seenContextHints?: Record<string, boolean>;
+  nearbyNewHint?: { key: string; targetX: number; message: string } | null;
 }
 
 export interface DiscoveredHudItems {

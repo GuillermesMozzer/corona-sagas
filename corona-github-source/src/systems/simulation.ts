@@ -2944,11 +2944,10 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
     return;
   }
 
-  // Prevent wasting coins on a locked Kingdom upgrade prompt
+  // Prevent wasting coins on a locked Kingdom upgrade prompt (Spirit Advisor explains instead of text banners!)
   if (prompt && prompt.blockedReason) {
     m.dropCooldown = 0.55;
-    sound.playHit();
-    showBanner(w, prompt.label, prompt.blockedReason, '#ff9b52');
+    sound.playHit(m.x);
     return;
   }
 
@@ -8591,8 +8590,273 @@ export function dismissSpiritAdvisor(w: WorldState): void {
 }
 
 /**
+ * Detects if the Monarch is currently passing near any interactive world component
+ * and returns a contextual Spirit Advisor hint for that specific structure/feature.
+ */
+function detectNearbyComponentHint(
+  w: WorldState
+): { key: string; targetX: number; message: string } | null {
+  const m = w.monarchs[0];
+  if (!m) return null;
+
+  // 1. If the player is right over a blocked Hall prompt (e.g. Kingdom max level on Island I)
+  const pr = w.activePrompt;
+  if (pr && pr.targetType === 'hall' && pr.blockedReason) {
+    return {
+      key: `hint_hall_cap_isl_${w.currentIsland}`,
+      targetX: w.hall.x,
+      message: `O Salão atingiu o limite desta ilha! ${pr.blockedReason} — construa o Drakkar na margem direita e zarpe para avançar!`,
+    };
+  }
+
+  // 2. Active prompt targets (closest interactive component under the monarch)
+  if (pr) {
+    switch (pr.targetType) {
+      case 'hall':
+        return {
+          key: 'hint_hall_upgrade',
+          targetX: w.hall.x,
+          message:
+            w.hall.level === 0
+              ? 'Deposite moedas na fogueira central para fundar seu Reino e abrir as primeiras lojas!'
+              : 'Evolua o Salão do Reino para desbloquear muralhas mais fortes, fazendas, forja e novos súditos!',
+        };
+      case 'forge_build':
+      case 'forge_smelt':
+      case 'forge_armor':
+      case 'forge_convert': {
+        const metalDef = PRECIOUS_METALS[getIslandMetalId(w.currentIsland)];
+        if (w.forge && !w.forge.built) {
+          return {
+            key: 'hint_forge_build',
+            targetX: w.forge.x,
+            message:
+              'Construa a Forja para fundir Ferro (Madeira + Pedra) e forjar peças da Armadura Nórdica com minérios preciosos!',
+          };
+        }
+        return {
+          key: pr.targetType === 'forge_armor' ? `hint_forge_armor_${w.currentIsland}` : 'hint_forge_smelt',
+          targetX: w.forge?.x ?? pr.x,
+          message:
+            pr.targetType === 'forge_armor'
+              ? `Com 3 minérios de ${metalDef.name}, Madeira e Pedra você forja uma peça de Armadura permanente aqui na Forja!`
+              : 'Na Forja, segure moedas para transformar Madeira e Pedra em barras de Ferro para evoluir muralhas e torres!',
+        };
+      }
+      case 'boat_build':
+        return {
+          key: 'hint_boat_build',
+          targetX: w.boat.x,
+          message:
+            'Segure moedas no casco para construir o Drakkar! Ao navegar, você leva ouro, diamantes, armas, anciões e tripulação.',
+        };
+      case 'boat_bell':
+      case 'boat_sail':
+        return {
+          key: 'hint_boat_sail',
+          targetX: w.boat.x,
+          message:
+            'Toque o Sino (1 moeda) para embarcar arqueiros, guerreiros e pedreiros; depois segure moedas no Drakkar para zarpar!',
+        };
+      case 'dock_build':
+        return {
+          key: 'hint_dock',
+          targetX: w.dock.x,
+          message:
+            'Construa o Porto para ancorar seu Drakkar com segurança e poder revisitar qualquer ilha já conquistada!',
+        };
+      case 'banker':
+        return {
+          key: 'hint_banker',
+          targetX: w.banker.x,
+          message:
+            'O Banqueiro guarda seu ouro com segurança e paga juros diários! Segure à esquerda para depositar e à direita para sacar.',
+        };
+      case 'shop': {
+        const shop = w.shops.find((s) => s.id === pr.targetId);
+        if (shop) {
+          const shopHints: Record<ToolShopKind, string> = {
+            hammer: 'Oficina de Martelos: equipa camponeses como Pedreiros para construir muralhas, cortar árvores e minerar pedras!',
+            bow: 'Oficina de Arcos: equipa camponeses como Arqueiros para caçar animais de dia e defender muralhas à noite!',
+            spear: 'Oficina de Lanças: equipa camponeses como Lanceiros de longo alcance, ótimos para segurar hordas nas muralhas!',
+            sword: 'Oficina de Espadas: equipa Guerreiros pesados capazes de liderar ataques aos Portais e escavar novas pedras!',
+            seed: 'Oficina de Sementes: equipa Fazendeiros que colhem ouro nas Fazendas e pescam no fiorde durante o Inverno!',
+          };
+          return {
+            key: `hint_shop_${shop.kind}`,
+            targetX: shop.x,
+            message: shopHints[shop.kind],
+          };
+        }
+        break;
+      }
+      case 'wall':
+        return {
+          key: 'hint_wall',
+          targetX: pr.x,
+          message:
+            'Muralhas seguram as hordas noturnas! Segure moedas no slot para erguer ou evoluir — mais nível significa mais resistência.',
+        };
+      case 'tower':
+        return {
+          key: 'hint_tower',
+          targetX: pr.x,
+          message:
+            'Torres abrigam Arqueiros no alto, protegidos de inimigos terrestres e letais contra corvos aéreos à noite!',
+        };
+      case 'farm':
+        return {
+          key: 'hint_farm',
+          targetX: pr.x,
+          message:
+            'Fazendas geram grandes colheitas de ouro com Fazendeiros na Primavera, Verão e Outono — o Banqueiro coleta tudo pela manhã!',
+        };
+      case 'brewery_build':
+      case 'brewery_beer':
+        return {
+          key: 'hint_brewery',
+          targetX: pr.x,
+          message:
+            'Cervejarias abastecidas com cerveja atraem novos errantes automaticamente de ambos os lados da ilha!',
+        };
+      case 'god_shrine': {
+        const gDef = w.godShrine ? GOD_DEFS[w.godShrine.godId] : null;
+        if (w.godShrine && gDef) {
+          return {
+            key: `hint_god_${w.godShrine.godId}`,
+            targetX: w.godShrine.x,
+            message: `Altar de ${gDef.name}: desbloqueie com diamantes e ative com moedas para receber sua bênção divina em todo o reino!`,
+          };
+        }
+        break;
+      }
+      case 'weapon_shrine': {
+        const wDef = w.weaponShrine ? WEAPON_DEFS[w.weaponShrine.weaponId] : null;
+        if (w.weaponShrine && wDef) {
+          return {
+            key: `hint_weapon_${w.weaponShrine.weaponId}`,
+            targetX: w.weaponShrine.x,
+            message: `Altar de ${wDef.name}: ${wDef.desc}. Depois de pegar, use pelo botão de ataque no canto inferior direito!`,
+          };
+        }
+        break;
+      }
+      case 'precious_mine': {
+        const metalDef = w.preciousMine ? PRECIOUS_METALS[w.preciousMine.metalId] : null;
+        if (w.preciousMine && metalDef) {
+          return {
+            key: `hint_mine_${w.preciousMine.metalId}`,
+            targetX: w.preciousMine.x,
+            message: `Mina de ${metalDef.name}: pague moedas para enviar pedreiros e extrair minério precioso para forjar sua Armadura!`,
+          };
+        }
+        break;
+      }
+      case 'yggdrasil':
+        if (w.yggdrasilTree) {
+          return {
+            key: 'hint_yggdrasil',
+            targetX: w.yggdrasilTree.x,
+            message:
+              'Yggdrasil, a Árvore do Mundo! Envie pedreiros para colher Madeira Sagrada e forjar os 3 Cajados Elementais!',
+          };
+        }
+        break;
+      case 'staff_altar': {
+        const altar = (w.staffAltars ?? []).find((a) => Math.abs(a.x - pr.x) < 20);
+        if (altar) {
+          const wDef = WEAPON_DEFS[altar.staffId];
+          return {
+            key: `hint_staff_${altar.staffId}`,
+            targetX: altar.x,
+            message: `Forja do ${wDef.name}: combine a Pedra Elemental de um Portal + Madeira de Yggdrasil (Ilha VI) + Diamantes para forjá-lo!`,
+          };
+        }
+        break;
+      }
+      case 'elder_rescue':
+      case 'elder_summon': {
+        const elder = (w.elders ?? []).find((e) => Math.abs(e.x - pr.x) < 40 || Math.abs(e.cottageX - pr.x) < 40);
+        if (elder) {
+          const eDef = ELDER_DEFS[elder.id];
+          return {
+            key: `hint_elder_${elder.id}`,
+            targetX: pr.x,
+            message: `${eDef.name} (${eDef.shortTitle}): ${eDef.roleDesc}. Recrute e leve na garupa para ativar ${eDef.powerName}!`,
+          };
+        }
+        break;
+      }
+      case 'mount_shrine': {
+        const mDef = w.mountShrine ? MOUNT_DEFS[w.mountShrine.mountId] : null;
+        if (w.mountShrine && mDef) {
+          return {
+            key: `hint_mount_${w.mountShrine.mountId}`,
+            targetX: w.mountShrine.x,
+            message: `Montaria ${mDef.name.pt}: ${mDef.powerDesc.pt}. Desbloqueie com diamantes e monte com moedas!`,
+          };
+        }
+        break;
+      }
+      case 'puzzle':
+        if (w.puzzle) {
+          return {
+            key: 'hint_puzzle',
+            targetX: w.puzzle.x,
+            message: 'Enigma Rúnico antigo! Deposite moedas nas runas para decifrá-lo e conquistar diamantes e ouro!',
+          };
+        }
+        break;
+      case 'buff_construction':
+      case 'buff_forge': {
+        const isCon = pr.targetType === 'buff_construction';
+        return {
+          key: isCon ? 'hint_buff_construction' : 'hint_buff_forge',
+          targetX: pr.x,
+          message: isCon
+            ? 'Altar das Obras: ative para acelerar permanentemente todas as construções e reparos desta ilha!'
+            : 'Altar da Forja: ative para acelerar a fundição de Ferro e aumentar a produção da Forja nesta ilha!',
+        };
+      }
+      case 'rock':
+        return {
+          key: 'hint_rock',
+          targetX: pr.x,
+          message: 'Marque pedras com moedas para seus pedreiros minerarem Pedra e evoluírem muralhas e a Forja!',
+        };
+      case 'tree':
+        return {
+          key: 'hint_tree',
+          targetX: pr.x,
+          message: 'Marque árvores com moedas para cortar Madeira — mas mantenha floresta em pé para os animais continuarem nascendo!',
+        };
+      case 'berry_bush':
+        return {
+          key: 'hint_berry_bush',
+          targetX: pr.x,
+          message: 'Arbusto de frutas silvestres! Marque com 1 moeda para seus Fazendeiros colherem ouro durante o Inverno e Primavera.',
+        };
+    }
+  }
+
+  // 3. Also detect passing near an Enemy Portal (even without a coin prompt!)
+  const nearPortal = w.portals.find((p) => !p.destroyed && Math.abs(p.x - m.x) <= 95);
+  if (nearPortal) {
+    return {
+      key: nearPortal.elementalStone ? `hint_portal_stone_${nearPortal.elementalStone}` : 'hint_portal',
+      targetX: nearPortal.x,
+      message: nearPortal.elementalStone
+        ? 'Portal Elemental! Destruí-lo com seus guerreiros ou a Companhia do Ancião de Guerra libera uma Pedra Elemental para os Cajados!'
+        : 'Portal de Helheim! Daqui saem as hordas à noite — organize guerreiros ou use a Trombeta do Ancião de Guerra para destruí-lo!',
+    };
+  }
+
+  return null;
+}
+
+/**
  * Bottom-right Blue Spirit Button click handler:
- * - If Spirit is docked: summons it out of the button with the smartest recommendation for the player's current stage!
+ * - If Spirit is docked: prioritizes any unseen contextual hint for the component the player is passing by!
  * - If Spirit is active/emerging (including initial tutorial): recalls it smoothly back into the blue button!
  */
 export function summonOrDismissSpiritAdvisor(w: WorldState): 'summoned' | 'dismissed' {
@@ -8605,6 +8869,25 @@ export function summonOrDismissSpiritAdvisor(w: WorldState): 'summoned' | 'dismi
     dismissSpiritAdvisor(w);
     return 'dismissed';
   }
+  adv.seenContextHints = adv.seenContextHints ?? {};
+
+  // 1. If standing near a component with a NEW hint (or a blocked component), explain it directly!
+  const nearbyHint = adv.nearbyNewHint ?? detectNearbyComponentHint(w);
+  if (nearbyHint && (!adv.seenContextHints[nearbyHint.key] || Boolean(w.activePrompt?.blockedReason))) {
+    adv.seenContextHints[nearbyHint.key] = true;
+    adv.nearbyNewHint = null;
+    launchSpiritAdvice(
+      w,
+      {
+        topic: 'upgrade_hall',
+        targetX: nearbyHint.targetX,
+        message: nearbyHint.message,
+      },
+      true
+    );
+    return 'summoned';
+  }
+
   const rec = selectBestSpiritAdvice(w, 'manual');
   if (!rec) return 'dismissed';
   launchSpiritAdvice(w, rec, true);
@@ -8617,7 +8900,16 @@ function updateSpiritAdvisor(w: WorldState, dt: number): void {
   if (!m) return;
 
   const adv = ensureSpiritAdvisor(w);
+  adv.seenContextHints = adv.seenContextHints ?? {};
   const btnPos = getSpiritButtonWorldPos(w);
+
+  // Track whether the player is passing by a world component with an UNSEEN hint -> animates the Spirit button!
+  if (adv.phase === 'docked') {
+    const candidate = detectNearbyComponentHint(w);
+    adv.nearbyNewHint = candidate && !adv.seenContextHints[candidate.key] ? candidate : null;
+  } else {
+    adv.nearbyNewHint = null;
+  }
 
   if (adv.phase === 'docked') {
     adv.spiritX = btnPos.x;

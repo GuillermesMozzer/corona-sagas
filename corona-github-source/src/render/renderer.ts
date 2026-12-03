@@ -6715,24 +6715,26 @@ export class PixelRenderer {
     const isMobile =
       this.viewW < 420 ||
       (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
-    const showCta =
-      Boolean(pr.label) &&
-      (isBlocked || !pr.actionClass || !w.completedActionClasses?.[pr.actionClass]);
 
     // Fixed coin slot row anchored at sy - 8 so flying coins land dead-center inside each slot!
     const coinRowY = sy - (isMobile ? 10 : 8);
 
-    // 1. BLOCKED PROMPT (transparent text only, no dark box!)
-    if (isBlocked && pr.blockedReason) {
-      const cx = Math.max(54, Math.min(this.viewW - 54, sx));
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffab91';
-      ctx.font = 'bold 6.5px "Silkscreen", monospace';
-      ctx.fillText(pr.label, cx, coinRowY - 2);
-      ctx.fillStyle = '#ffe0b2';
-      ctx.font = 'bold 5.8px "Silkscreen", monospace';
-      ctx.fillText(pr.blockedReason, cx, coinRowY + 7);
-      ctx.textAlign = 'left';
+    // 1. BLOCKED PROMPT — minimalist pixel padlock only (zero text phrases; the Spirit Advisor explains!)
+    if (isBlocked) {
+      const lx = Math.round(Math.max(18, Math.min(this.viewW - 18, sx)));
+      const ly = Math.round(coinRowY);
+      ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+      ctx.fillRect(lx - 5, ly - 5, 10, 11);
+      // Shackle
+      ctx.fillStyle = '#c4a878';
+      ctx.fillRect(lx - 2, ly - 4, 4, 1);
+      ctx.fillRect(lx - 3, ly - 3, 1, 3);
+      ctx.fillRect(lx + 2, ly - 3, 1, 3);
+      // Padlock body
+      ctx.fillStyle = '#b08646';
+      ctx.fillRect(lx - 4, ly, 8, 5);
+      ctx.fillStyle = '#332215';
+      ctx.fillRect(lx - 1, ly + 2, 2, 2);
       return;
     }
 
@@ -6812,7 +6814,7 @@ export class PixelRenderer {
       return;
     }
 
-    // 3. STANDARD COMMAND PROMPTS (Enlarged visual slots + generous thumb touch target on mobile!)
+    // 3. STANDARD COMMAND PROMPTS — pure iconic coin/diamond slots & material icons (zero floating text phrases!)
     const isLargeCost = pr.cost > 10;
     const slotSize = isMobile ? 10 : 7;
     const slotStep = isMobile ? 13 : 10;
@@ -6825,8 +6827,7 @@ export class PixelRenderer {
     const matItemW = 24;
     const matsW = matItems.length * matItemW;
 
-    const ctaW = showCta ? pr.label.length * 4.5 : 0;
-    const spanW = Math.max(slotsW, matsW, ctaW, isMobile ? 42 : 24);
+    const spanW = Math.max(slotsW, matsW, isMobile ? 42 : 24);
     const centerX = Math.max(
       Math.ceil(spanW / 2) + 8,
       Math.min(this.viewW - Math.ceil(spanW / 2) - 8, sx)
@@ -6835,9 +6836,9 @@ export class PixelRenderer {
     // Generous tappable hit area directly over & around the floating coin slots (thumb-friendly on mobile!)
     const hitW = isMobile ? Math.max(spanW + 34, 86) : spanW + 16;
     const hitH = isMobile
-      ? Math.max(26 + (showCta ? 12 : 0) + (matItems.length > 0 ? 14 : 0) + 20, 62)
-      : 18 + (showCta ? 10 : 0) + (matItems.length > 0 ? 12 : 0);
-    const hitTop = isMobile ? coinRowY - (showCta ? 24 : 18) : coinRowY - (showCta ? 12 : 5);
+      ? Math.max(26 + (matItems.length > 0 ? 14 : 0) + 20, 62)
+      : 18 + (matItems.length > 0 ? 12 : 0);
+    const hitTop = isMobile ? coinRowY - 18 : coinRowY - 5;
     this.addHit('prompt_coin_slot', Math.round(centerX - hitW / 2), hitTop, hitW, hitH);
 
     // Subtle tactile touch-pad halo around the coin slots on mobile so players can clearly see & hit the tap zone!
@@ -6851,14 +6852,6 @@ export class PixelRenderer {
       ctx.strokeStyle = isDiamond ? 'rgba(126, 245, 255, 0.50)' : 'rgba(247, 210, 101, 0.50)';
       ctx.lineWidth = 1;
       ctx.strokeRect(padX + 0.5, padY + 0.5, padW - 1, padH - 1);
-    }
-
-    // CTA label ONLY appears before the player has executed this action class once!
-    if (showCta) {
-      ctx.fillStyle = isDiamond ? '#b5fbff' : '#f2f7fc';
-      ctx.font = 'bold 6.5px "Silkscreen", monospace';
-      ctx.textAlign = 'center';
-      ctx.fillText(pr.label, centerX, coinRowY - (isMobile ? 9 : 5));
     }
 
     // Floating Coin / Diamond Slots
@@ -7903,32 +7896,46 @@ export class PixelRenderer {
     }
 
     // Bottom-Right Blue Pixel Button to Summon / Recall the Guiding Spirit!
+    // When passing near a component with a NEW unseen hint, the ghost button animates & grows slightly larger!
     if (w.mode === 'playing') {
       const sBtn = getSpiritButtonScreenPos(this.viewW, this.viewH);
       const isSpiritOut =
         Boolean(w.tutorial?.active && !w.tutorial.returningToButton) ||
         Boolean(w.spiritAdvisor && (w.spiritAdvisor.phase === 'active' || w.spiritAdvisor.phase === 'emerging'));
-      const bw = 22;
-      const bh = 22;
-      const bx = Math.round(sBtn.x - bw / 2);
-      const by = Math.round(sBtn.y - bh / 2);
-      const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 3.8);
+      const hasNewHint = !isSpiritOut && Boolean(w.spiritAdvisor?.nearbyNewHint);
+      const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * (hasNewHint ? 7.4 : 3.8));
+      const scale = hasNewHint ? 1.15 + pulse * 0.13 : 1.0;
+      const bounceY = hasNewHint ? -Math.round(Math.abs(Math.sin(w.elapsed * 6.2)) * 2.5) : 0;
+
+      const bw = Math.round(22 * scale);
+      const bh = Math.round(22 * scale);
+      const cxBtn = sBtn.x;
+      const cyBtn = sBtn.y + bounceY;
+      const bx = Math.round(cxBtn - bw / 2);
+      const by = Math.round(cyBtn - bh / 2);
 
       ctx.save();
-      // Ethereal cyan radial glow behind blue summon button
-      const aura = ctx.createRadialGradient(sBtn.x, sBtn.y, 2, sBtn.x, sBtn.y, 17);
-      aura.addColorStop(0, isSpiritOut ? 'rgba(110, 238, 255, 0.55)' : `rgba(80, 210, 255, ${0.22 + pulse * 0.16})`);
-      aura.addColorStop(1, 'rgba(20, 90, 160, 0)');
+      // Ethereal radial glow behind summon button (brighter gold-cyan callout when a new hint is ready!)
+      const auraR = hasNewHint ? 22 + Math.round(pulse * 4) : 17;
+      const aura = ctx.createRadialGradient(cxBtn, cyBtn, 2, cxBtn, cyBtn, auraR);
+      if (hasNewHint) {
+        aura.addColorStop(0, `rgba(255, 229, 138, ${(0.52 + pulse * 0.25).toFixed(2)})`);
+        aura.addColorStop(0.55, `rgba(92, 225, 230, ${(0.34 + pulse * 0.16).toFixed(2)})`);
+        aura.addColorStop(1, 'rgba(20, 90, 160, 0)');
+      } else {
+        aura.addColorStop(0, isSpiritOut ? 'rgba(110, 238, 255, 0.55)' : `rgba(80, 210, 255, ${0.22 + pulse * 0.16})`);
+        aura.addColorStop(1, 'rgba(20, 90, 160, 0)');
+      }
       ctx.fillStyle = aura;
-      ctx.fillRect(sBtn.x - 17, sBtn.y - 17, 34, 34);
+      ctx.fillRect(cxBtn - auraR, cyBtn - auraR, auraR * 2, auraR * 2);
 
-      // Crisp pixel-art blue stone/rune frame
-      ctx.fillStyle = isSpiritOut ? '#0d3154' : '#08203a';
+      // Crisp pixel-art stone/rune frame
+      ctx.fillStyle = hasNewHint ? '#103456' : isSpiritOut ? '#0d3154' : '#08203a';
       ctx.fillRect(bx, by, bw, bh);
-      ctx.strokeStyle = isSpiritOut ? '#9ff6ff' : '#5ce1e6';
-      ctx.lineWidth = 1;
+      ctx.strokeStyle = hasNewHint ? (pulse > 0.45 ? '#ffe58a' : '#8ef5ff') : isSpiritOut ? '#9ff6ff' : '#5ce1e6';
+      ctx.lineWidth = hasNewHint ? 1.5 : 1;
       ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
-      ctx.fillStyle = 'rgba(130, 240, 255, 0.22)';
+      ctx.fillStyle = hasNewHint ? 'rgba(255, 229, 138, 0.32)' : 'rgba(130, 240, 255, 0.22)';
       ctx.fillRect(bx + 1, by + 1, bw - 2, 1);
 
       if (isSpiritOut) {
@@ -7938,36 +7945,55 @@ export class PixelRenderer {
         ctx.fillStyle = '#c8fbff';
         ctx.font = 'bold 9px "Silkscreen", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText('✕', sBtn.x, sBtn.y + 3.5);
+        ctx.fillText('✕', cxBtn, cyBtn + 3.5);
         ctx.textAlign = 'left';
       } else {
-        // Cute glowing miniature pixel Spirit resting inside the blue button
-        const bob = Math.round(Math.sin(w.elapsed * 3.2));
-        const gx = sBtn.x;
-        const gy = sBtn.y + 2 + bob;
+        // Cute glowing miniature pixel Spirit resting inside the blue button (excited & slightly larger on new hint!)
+        const bob = hasNewHint ? Math.round(Math.sin(w.elapsed * 9) * 1.6) : Math.round(Math.sin(w.elapsed * 3.2));
+        const gx = cxBtn;
+        const gy = cyBtn + 2 + bob;
         // Mini crown
-        ctx.fillStyle = '#a8f8ff';
+        ctx.fillStyle = hasNewHint ? '#ffe58a' : '#a8f8ff';
         ctx.fillRect(gx - 3, gy - 8, 6, 1);
         ctx.fillRect(gx - 3, gy - 9, 1, 1);
         ctx.fillRect(gx, gy - 10, 1, 2);
         ctx.fillRect(gx + 2, gy - 9, 1, 1);
         // Mini head + eyes
-        ctx.fillStyle = '#d4fbff';
+        ctx.fillStyle = '#e4fdff';
         ctx.fillRect(gx - 3, gy - 7, 6, 4);
         ctx.fillStyle = '#08203a';
         ctx.fillRect(gx - 2, gy - 6, 1, 1);
         ctx.fillRect(gx + 1, gy - 6, 1, 1);
-        // Mini spectral cloak & tail
+        // Mini spectral cloak & waving arms when asking to be clicked
         ctx.fillStyle = '#5ce1e6';
         ctx.fillRect(gx - 4, gy - 3, 8, 5);
+        if (hasNewHint) {
+          const waveUp = Math.sin(w.elapsed * 10) > 0 ? -1 : 0;
+          ctx.fillStyle = '#a8f8ff';
+          ctx.fillRect(gx - 6, gy - 3 + waveUp, 2, 2);
+          ctx.fillRect(gx + 4, gy - 4 - waveUp, 2, 2);
+        }
         ctx.fillStyle = '#8ef5ff';
         ctx.fillRect(gx - 3, gy + 2, 2, 2);
         ctx.fillRect(gx, gy + 2, 2, 3);
         ctx.fillRect(gx + 2, gy + 2, 2, 1);
+
+        // Golden '!' callout badge on top-right corner when a new component hint is available!
+        if (hasNewHint) {
+          const badgeX = bx + bw - 2;
+          const badgeY = by - 2;
+          ctx.fillStyle = '#241506';
+          ctx.fillRect(badgeX - 4, badgeY - 4, 9, 9);
+          ctx.fillStyle = '#ffe066';
+          ctx.fillRect(badgeX - 3, badgeY - 3, 7, 7);
+          ctx.fillStyle = '#241506';
+          ctx.fillRect(badgeX, badgeY - 2, 1, 3);
+          ctx.fillRect(badgeX, badgeY + 2, 1, 1);
+        }
       }
       ctx.restore();
 
-      this.addHit('spirit_summon', bx - 5, by - 5, bw + 10, bh + 10);
+      this.addHit('spirit_summon', bx - 6, by - 6, bw + 12, bh + 12);
     }
 
     // Horizontal Minimap bar preserved along bottom of fjord water
