@@ -114,7 +114,7 @@ import {
   withdrawFromBanker,
 } from './systems/simulation';
 import { type BuilderTaskKind, type CommandMode, type InputState, type WorldState } from './types';
-import { createInitialWorld, saveDayHalfMinutes } from './world/initWorld';
+import { createInitialWorld, getSavedDifficulty, saveDayHalfMinutes, saveDifficulty } from './world/initWorld';
 import { ISLAND_DEFINITIONS } from './world/islands';
 
 const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
@@ -1559,7 +1559,7 @@ function startNewCampaignFlow(targetSlot?: number): void {
   renderer.charSelectFocusRow = 0;
   renderer.crestSelectFocusRow = 0;
   renderer.pendingDeleteSlot = null;
-  world = createInitialWorld('char_select', defaultAppearance(), defaultCrest(), slot);
+  world = createInitialWorld('char_select', defaultAppearance(), defaultCrest(), slot, getSavedDifficulty());
   world.selectTimer = 20;
   fitCanvas();
   sound.playCoinPickup();
@@ -1810,6 +1810,13 @@ function handleCanvasHit(hitId: string): boolean {
     } else {
       openFeedbackPopup('login');
     }
+    return true;
+  }
+  if (hitId === 'login_diff_easy' || hitId === 'login_diff_normal' || hitId === 'login_diff_hard') {
+    const nextDiff = hitId.replace('login_diff_', '') as 'easy' | 'normal' | 'hard';
+    saveDifficulty(nextDiff);
+    world.difficulty = nextDiff;
+    sound.playCoinDrop();
     return true;
   }
   if (hitId === 'login_new') {

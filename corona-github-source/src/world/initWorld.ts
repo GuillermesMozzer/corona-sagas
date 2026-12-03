@@ -2,6 +2,7 @@ import { defaultAppearance, defaultCrest } from '../customization/presets';
 import { isTutorialCompleted } from '../storage/saveSystem';
 import {
   CENTER_X,
+  getDifficultyConfig,
   GROUND_Y,
   LOGICAL_WIDTH,
   WORLD_WIDTH,
@@ -12,6 +13,7 @@ import {
   type CharacterAppearance,
   type Chest,
   type CrestConfig,
+  type DifficultyId,
   type DockState,
   type ElderId,
   type ElementalStaffId,
@@ -52,6 +54,25 @@ import { createDefaultElders } from './elders';
 import { ISLAND_DEFINITIONS, getIslandDef } from './islands';
 
 const DAY_LEN_KEY = 'corona_daymin_v1';
+const DIFFICULTY_KEY = 'corona_difficulty_v1';
+
+export function getSavedDifficulty(): DifficultyId {
+  try {
+    const raw = window.localStorage.getItem(DIFFICULTY_KEY);
+    if (raw === 'easy' || raw === 'normal' || raw === 'hard') return raw;
+  } catch {
+    // Ignore
+  }
+  return 'normal';
+}
+
+export function saveDifficulty(diff: DifficultyId): void {
+  try {
+    window.localStorage.setItem(DIFFICULTY_KEY, diff);
+  } catch {
+    // Ignore
+  }
+}
 
 export function getSavedDayHalfMinutes(): number {
   try {
@@ -199,9 +220,11 @@ export function generateIslandSnapshot(
   uid: () => number,
   arrivingCrew: Villager[] = [],
   rescuedElders: ElderId[] = [],
-  forgedStaves: ElementalStaffId[] = []
+  forgedStaves: ElementalStaffId[] = [],
+  difficulty: DifficultyId = 'normal'
 ): IslandSnapshot {
   const def = getIslandDef(islandId);
+  const diffCfg = getDifficultyConfig(difficulty);
   const mapW = def.worldWidth || WORLD_WIDTH;
   const cx = Math.round(mapW / 2);
 
@@ -439,29 +462,31 @@ export function generateIslandSnapshot(
       : null;
 
   // Chests: Island 1 is the basic starter island (coins only, NO diamond chests!); Islands 2..9 grant diamonds!
+  const chestBaseCoins = Math.max(3, Math.round(6 * diffCfg.chestCoinsMult));
+  const outerChestCoins = Math.max(4, Math.round(8 * diffCfg.chestCoinsMult));
   const chests: Chest[] = [
     {
       id: uid(),
       x: cx - 730,
       opened: false,
-      coins: 6,
+      coins: chestBaseCoins,
       diamonds: def.maxDiamonds > 0 ? 2 : 0,
     },
     {
       id: uid(),
       x: cx + 730,
       opened: false,
-      coins: 6,
+      coins: chestBaseCoins,
       diamonds: def.maxDiamonds > 0 ? Math.max(1, def.maxDiamonds - 4) : 0,
     },
   ];
   if (mapW >= 4600) {
-    chests.push({ id: uid(), x: cx - 1460, opened: false, coins: 8, diamonds: 0 });
-    chests.push({ id: uid(), x: cx + 1460, opened: false, coins: 8, diamonds: 0 });
+    chests.push({ id: uid(), x: cx - 1460, opened: false, coins: outerChestCoins, diamonds: 0 });
+    chests.push({ id: uid(), x: cx + 1460, opened: false, coins: outerChestCoins, diamonds: 0 });
   }
 
   // Progressively more enemy portals as islands grow wider (Island 1: 2 -> Island 9: 8!)
-  const portalHp = 140 + (islandId - 1) * 40;
+  const portalHp = Math.round((140 + (islandId - 1) * 40) * diffCfg.portalHpMult);
   const totalPortals = Math.max(2, def.portalCount);
   const leftCount = Math.floor(totalPortals / 2);
   const rightCount = totalPortals - leftCount;
@@ -543,7 +568,7 @@ export function generateIslandSnapshot(
     ...portals.map((p) => ({ x: p.x, r: 95 })),
   ];
 
-  // Rocks with 3 sizes: small (5 stone / 30s), medium (7 stone / 45s), large (15 stone / 90s)
+  // Rocks with 3 sizes: scaled by difficulty (more outcrops on Easy, scarcer on Hard!)
   const rockSpecs: Array<{ x: number; variant: 0 | 1 | 2 }> = [
     { x: cx - 395, variant: 0 },
     { x: cx + 435, variant: 1 },
@@ -555,10 +580,19 @@ export function generateIslandSnapshot(
     { x: cx - 945, variant: 2 },
     { x: cx + 945, variant: 0 },
   ];
+  if (difficulty === 'easy') {
+    rockSpecs.push(
+      { x: cx - 355, variant: 1 },
+      { x: cx + 355, variant: 1 },
+      { x: cx - 615, variant: 2 },
+      { x: cx + 615, variant: 2 }
+    );
+  }
   // Extra rocky outcrops across wider islands (Islands 2..9)
-  for (let offset = 1140; cx - offset > 320; offset += 290) {
-    const vLeft = ((Math.floor(offset / 290) + islandId) % 3) as 0 | 1 | 2;
-    const vRight = ((Math.floor(offset / 290) + islandId + 1) % 3) as 0 | 1 | 2;
+  const rockStep = difficulty === 'easy' ? 235 : difficulty === 'hard' ? 370 : 290;
+  for (let offset = 1140; cx - offset > 320; offset += rockStep) {
+    const vLeft = ((Math.floor(offset / rockStep) + islandId) % 3) as 0 | 1 | 2;
+    const vRight = ((Math.floor(offset / rockStep) + islandId + 1) % 3) as 0 | 1 | 2;
     const lx = cx - offset;
     const rx = cx + offset;
     if (!reservedZones.some((z) => Math.abs(lx - z.x) < z.r)) {
@@ -568,7 +602,8 @@ export function generateIslandSnapshot(
       rockSpecs.push({ x: rx, variant: vRight });
     }
   }
-  const rocks: Rock[] = rockSpecs.map((spec) => ({
+  const filteredRocks = rockSpecs.filter((_spec, idx) => idx < 4 || rand() <= diffCfg.rockSpawnChance);
+  const rocks: Rock[] = filteredRocks.map((spec) => ({
     id: uid(),
     x: spec.x,
     variant: spec.variant,
@@ -581,7 +616,7 @@ export function generateIslandSnapshot(
 
   const rockReserved = rocks.map((r) => ({ x: r.x, r: 22 }));
   const trees: Tree[] = [];
-  for (let x = 250; x <= mapW - 250; x += 30 + Math.floor(rand() * 18)) {
+  for (let x = 250; x <= mapW - 250; x += diffCfg.treeDensityStep + Math.floor(rand() * 16)) {
     const blocked =
       reservedZones.some((z) => Math.abs(x - z.x) < z.r) ||
       rockReserved.some((z) => Math.abs(x - z.x) < z.r);
@@ -720,10 +755,12 @@ export function createInitialWorld(
   mode: WorldState['mode'] = 'login',
   appearance: CharacterAppearance = defaultAppearance(),
   crest: CrestConfig = defaultCrest(),
-  saveSlot = 0
+  saveSlot = 0,
+  difficulty: DifficultyId = getSavedDifficulty()
 ): WorldState {
   let nextId = 1;
   const uid = () => nextId++;
+  const diffCfg = getDifficultyConfig(difficulty);
 
   const enableTutorial = mode !== 'login' && !isTutorialCompleted();
   const startX = enableTutorial ? CENTER_X - 150 : CENTER_X;
@@ -745,7 +782,6 @@ export function createInitialWorld(
       }
     : null;
 
-  // Players start with 12 coins: enough to light campfire (2) + recruit 2 wanderers (2) + hammer (2) + 2 palisades (4) + first bow/archer (2)
   const monarch: Monarch = {
     id: uid(),
     x: startX,
@@ -756,7 +792,7 @@ export function createInitialWorld(
     maxStamina: 1,
     exhausted: false,
     sprinting: false,
-    coins: 12,
+    coins: diffCfg.startCoins,
     maxCoins: 30,
     diamonds: 0,
     mount: 'starter',
@@ -783,7 +819,7 @@ export function createInitialWorld(
     cameraX: startX - LOGICAL_WIDTH / 2,
   };
 
-  const island1 = generateIslandSnapshot(1, uid);
+  const island1 = generateIslandSnapshot(1, uid, [], [], [], difficulty);
 
   const islands: IslandProgress[] = ISLAND_DEFINITIONS.map((def) => ({
     id: def.id,
@@ -840,6 +876,7 @@ export function createInitialWorld(
   return {
     mode,
     saveSlot,
+    difficulty,
     tutorial,
     selectedVillagerId: null,
     hasOrderedVillager: false,
@@ -873,8 +910,8 @@ export function createInitialWorld(
     resources: {
       gold: monarch.coins,
       diamonds: 0,
-      wood: 4,
-      stone: 2,
+      wood: diffCfg.startWood,
+      stone: diffCfg.startStone,
       iron: 0,
       food: 0,
       preciousOres: {},
@@ -898,8 +935,8 @@ export function createInitialWorld(
     banner:
       mode === 'playing'
         ? {
-            title: 'ILHA I — COSTA DE MIDGARD',
-            subtitle: 'Você tem 12 moedas: acenda a fogueira, contrate errantes e forje ferramentas!',
+            title: `ILHA I — COSTA DE MIDGARD (${diffCfg.labelPt})`,
+            subtitle: `Você tem ${diffCfg.startCoins} moedas: acenda a fogueira, contrate errantes e forje ferramentas!`,
             timer: 5.0,
             maxTimer: 5.0,
             accent: crest.secondaryColor,

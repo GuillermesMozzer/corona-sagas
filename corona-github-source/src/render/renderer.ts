@@ -20,6 +20,7 @@ import {
   listCampaignSlots,
 } from '../storage/saveSystem';
 import {
+  DIFFICULTY_CONFIGS,
   getCenterX,
   getGroundScreenY,
   getWorldWidth,
@@ -27,6 +28,7 @@ import {
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   type CommandMode,
+  type DifficultyId,
   type ElderId,
   type Enemy,
   type Monarch,
@@ -587,24 +589,66 @@ export class PixelRenderer {
         ctx.fillRect(rx + 8, ry + 7, 1, 2);
       };
 
+      // 3-tier Runic Wood Difficulty selector (FÁCIL · REGULAR · DIFÍCIL)
+      const activeDiff: DifficultyId = w.difficulty ?? 'normal';
+      const drawDifficultyRow = (x: number, y: number, totalW: number, rh: number) => {
+        const lang = getLanguage();
+        const opts: DifficultyId[] = ['easy', 'normal', 'hard'];
+        const segGap = 5;
+        const segW = Math.floor((totalW - segGap * 2) / 3);
+        opts.forEach((optId, idx) => {
+          const sx = x + idx * (segW + segGap);
+          const sw = idx === 2 ? totalW - (segW + segGap) * 2 : segW;
+          const cfg = DIFFICULTY_CONFIGS[optId];
+          const label = lang === 'en' ? cfg.labelEn : lang === 'es' ? cfg.labelEs : cfg.labelPt;
+          const isSelected = activeDiff === optId;
+
+          // Carved oak segment plaque
+          ctx.fillStyle = isSelected ? '#332215' : 'rgba(22, 16, 12, 0.85)';
+          ctx.fillRect(sx, y, sw, rh);
+          ctx.fillStyle = isSelected ? 'rgba(247, 212, 128, 0.22)' : 'rgba(196, 165, 120, 0.06)';
+          ctx.fillRect(sx + 1, y + 1, sw - 2, 1);
+          ctx.strokeStyle = isSelected ? '#d9ac52' : '#574534';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(sx + 0.5, y + 0.5, sw - 1, rh - 1);
+
+          if (isSelected) {
+            // Corner brass pins on selected difficulty
+            ctx.fillStyle = '#f4d17c';
+            ctx.fillRect(sx + 2, y + 2, 1, 1);
+            ctx.fillRect(sx + sw - 3, y + 2, 1, 1);
+            ctx.fillRect(sx + 2, y + rh - 3, 1, 1);
+            ctx.fillRect(sx + sw - 3, y + rh - 3, 1, 1);
+          }
+
+          ctx.textAlign = 'center';
+          ctx.fillStyle = isSelected ? '#fff2c6' : '#a8967c';
+          ctx.font = `bold ${isPortrait ? 6.6 : 6.2}px "Silkscreen", monospace`;
+          ctx.fillText(label, sx + Math.floor(sw / 2), y + Math.round(rh * 0.67), sw - 8);
+          this.addHit(`login_diff_${optId}`, sx - 1, y - 2, sw + 2, rh + 4);
+        });
+      };
+
       if (isPortrait) {
         // PORTRAIT MOBILE: Carved runic oak plaques with generous breathing room
         const btnW = Math.min(236, this.viewW - 22);
         const bx = Math.round(cx - btnW / 2);
-        const startY = titleY + 30;
+        const startY = titleY + 26;
         const availH = Math.max(170, footerTopY - startY - 8);
-        const idealH = 30 + 9 + 36 + 9 + 27 + 9 + 27 + 16 + 26 + 8 + 26;
+        const idealH = 29 + 7 + 20 + 9 + 34 + 8 + 26 + 8 + 26 + 14 + 25 + 7 + 25;
         const k = Math.min(1, availH / idealH);
 
-        const hNew = Math.round(30 * k);
-        const hSlots = Math.round(36 * k);
-        const hStd = Math.round(27 * k);
-        const hSub = Math.round(26 * k);
-        const gap = Math.max(5, Math.round(9 * k));
-        const subGap = Math.max(5, Math.round(8 * k));
-        const groupGap = Math.max(9, Math.round(16 * k));
+        const hNew = Math.round(29 * k);
+        const hDiff = Math.round(20 * k);
+        const hSlots = Math.round(34 * k);
+        const hStd = Math.round(26 * k);
+        const hSub = Math.round(25 * k);
+        const gap = Math.max(4, Math.round(8 * k));
+        const tightGap = Math.max(4, Math.round(7 * k));
+        const subGap = Math.max(4, Math.round(7 * k));
+        const groupGap = Math.max(8, Math.round(14 * k));
 
-        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
+        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.2));
 
         // 1. NOVA CAMPANHA (Primary CTA — Runic Gold & Dark Oak)
         drawRunicWoodBtn(bx, curY, btnW, hNew, 'primary');
@@ -613,7 +657,11 @@ export class PixelRenderer {
         ctx.font = 'bold 9px "Silkscreen", monospace';
         ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.64), btnW - 34);
         this.addHit('login_new', bx, curY, btnW, hNew);
-        curY += hNew + gap;
+        curY += hNew + tightGap;
+
+        // 1b. SELETOR DE DIFICULDADE (FÁCIL · REGULAR · DIFÍCIL)
+        drawDifficultyRow(bx, curY, btnW, hDiff);
+        curY += hDiff + gap;
 
         // 2. CAMPANHAS SALVAS
         drawRunicWoodBtn(bx, curY, btnW, hSlots, saved ? 'standard' : 'muted');
@@ -720,26 +768,28 @@ export class PixelRenderer {
         ctx.fillText(t('invite_btn'), cx, curY + Math.round(hSub * 0.64), btnW - 36);
         this.addHit('login_invite', bx, curY, btnW, hSub);
       } else {
-        // LANDSCAPE (Desktop / Tablet / Horizontal Phone): Clean 5-row carved oak grid
+        // LANDSCAPE (Desktop / Tablet / Horizontal Phone): Clean carved oak grid with difficulty bar
         const btnW = Math.min(258, this.viewW - 36);
         const bx = Math.round(cx - btnW / 2);
-        const startY = titleY + 22;
+        const startY = titleY + 20;
         const availH = Math.max(128, footerTopY - startY - 6);
-        const idealH = 25 + 7 + 28 + 7 + 23 + 12 + 21 + 7 + 21;
+        const idealH = 23 + 5 + 17 + 6 + 26 + 6 + 21 + 10 + 20 + 6 + 20;
         const k = Math.min(1, availH / idealH);
 
-        const hNew = Math.round(25 * k);
-        const hSlots = Math.round(28 * k);
-        const hRow = Math.round(23 * k);
-        const hSub = Math.round(21 * k);
-        const gap = Math.max(4, Math.round(7 * k));
-        const groupGap = Math.max(8, Math.round(12 * k));
+        const hNew = Math.round(23 * k);
+        const hDiff = Math.round(17 * k);
+        const hSlots = Math.round(26 * k);
+        const hRow = Math.round(21 * k);
+        const hSub = Math.round(20 * k);
+        const gap = Math.max(3, Math.round(6 * k));
+        const tightGap = Math.max(3, Math.round(5 * k));
+        const groupGap = Math.max(7, Math.round(10 * k));
         const halfGap = 8;
         const halfW = Math.floor((btnW - halfGap) / 2);
         const rightX = bx + halfW + halfGap;
         const rightW = btnW - halfW - halfGap;
 
-        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
+        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.22));
 
         // 1. NOVA CAMPANHA (Primary CTA — Runic Gold & Dark Oak)
         drawRunicWoodBtn(bx, curY, btnW, hNew, 'primary');
@@ -748,7 +798,11 @@ export class PixelRenderer {
         ctx.font = 'bold 8.5px "Silkscreen", monospace';
         ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.65), btnW - 34);
         this.addHit('login_new', bx, curY, btnW, hNew);
-        curY += hNew + gap;
+        curY += hNew + tightGap;
+
+        // 1b. SELETOR DE DIFICULDADE (FÁCIL · REGULAR · DIFÍCIL)
+        drawDifficultyRow(bx, curY, btnW, hDiff);
+        curY += hDiff + gap;
 
         // 2. CAMPANHAS SALVAS
         drawRunicWoodBtn(bx, curY, btnW, hSlots, saved ? 'standard' : 'muted');

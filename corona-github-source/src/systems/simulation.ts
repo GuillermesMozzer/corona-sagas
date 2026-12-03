@@ -7,6 +7,7 @@ import {
   BOAT_SAIL_COST,
   DOCK_BUILD_COST,
   getCenterX,
+  getDifficultyConfig,
   getGroundScreenY,
   getWorldWidth,
   GROUND_Y,
@@ -792,7 +793,8 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
       () => uid(w),
       embarkedCrew,
       rescuedElderIds,
-      forgedList
+      forgedList,
+      w.difficulty ?? 'normal'
     );
     w.worldWidth = fresh.worldWidth;
     w.centerX = fresh.centerX;
@@ -4976,10 +4978,11 @@ function getHordeStrengthMult(w: WorldState): { hp: number; dmg: number; speed: 
     baseSpd = Math.min(1.36, 1.08 + (bloodPassed - 1) * 0.06);
   }
 
+  const diffCfg = getDifficultyConfig(w.difficulty);
   return {
-    hp: baseHp + islandScale + bloodNightHp,
-    dmg: baseDmg + islandScale + bloodNightDmg,
-    speed: Math.min(1.4, baseSpd + Math.max(0, w.currentIsland - 1) * 0.03 + bloodNightSpd),
+    hp: (baseHp + islandScale + bloodNightHp) * diffCfg.enemyHpMult,
+    dmg: (baseDmg + islandScale + bloodNightDmg) * diffCfg.enemyDmgMult,
+    speed: Math.min(1.5, (baseSpd + Math.max(0, w.currentIsland - 1) * 0.03 + bloodNightSpd) * diffCfg.enemySpeedMult),
   };
 }
 
@@ -5324,9 +5327,10 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
       rawCount = (4.8 + ((d - 1) % 15) * 0.22) * postBloodMult;
     }
 
+    const diffCfg = getDifficultyConfig(w.difficulty);
     const baseCount = Math.min(
-      18,
-      Math.max(1, Math.round(rawCount * (1 + islandBonus) * multiplier * bloodNightMult))
+      24,
+      Math.max(1, Math.round(rawCount * (1 + islandBonus) * multiplier * bloodNightMult * diffCfg.enemyCountMult))
     );
     const activePortals = w.portals.filter((p) => !p.destroyed);
     for (const portal of activePortals) {
@@ -5410,14 +5414,15 @@ function updateBanker(w: WorldState, dt: number): void {
   }
 
   const walkBankerToward = (targetX: number, speed: number): boolean => {
+    const paced = speed * 0.74;
     const dx = targetX - (b.walkX ?? b.x);
-    if (Math.abs(dx) <= Math.max(2, speed * dt)) {
+    if (Math.abs(dx) <= Math.max(2, paced * dt)) {
       b.walkX = targetX;
       return true;
     }
     b.facing = dx > 0 ? 1 : -1;
-    b.walkX = (b.walkX ?? b.x) + b.facing * speed * dt;
-    b.animTime = (b.animTime ?? 0) + dt * 8.5;
+    b.walkX = (b.walkX ?? b.x) + b.facing * paced * dt;
+    b.animTime = (b.animTime ?? 0) + dt * 7.0;
     return false;
   };
 
@@ -5632,13 +5637,14 @@ function moveToward(
   speed: number,
   dt: number
 ): boolean {
+  const pacedSpeed = speed * 0.74;
   const dx = targetX - entity.x;
-  if (Math.abs(dx) <= Math.max(2, speed * dt)) {
+  if (Math.abs(dx) <= Math.max(2, pacedSpeed * dt)) {
     entity.vx = 0;
     return true;
   }
   entity.facing = dx > 0 ? 1 : -1;
-  entity.vx = entity.facing * speed;
+  entity.vx = entity.facing * pacedSpeed;
   entity.x += entity.vx * dt;
   return false;
 }
@@ -6408,7 +6414,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedRock.mined = true;
               markedRock.marked = false;
               markedRock.mineProgress = 0;
-              w.resources.stone += spec.stone;
+              w.resources.stone += Math.max(1, Math.round(spec.stone * getDifficultyConfig(w.difficulty).resourceYieldMult));
               clearPriorityIfMatches(w, 'rock', markedRock.id);
               sound.playBuildComplete(markedRock.x);
               spawnBurst(w, markedRock.x, GROUND_Y - 10, 14, '#bcc9d6', 'stone', 50);
@@ -6518,7 +6524,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedTree.chopped = true;
               markedTree.marked = false;
               markedTree.chopProgress = 0;
-              w.resources.wood += spec.wood;
+              w.resources.wood += Math.max(1, Math.round(spec.wood * getDifficultyConfig(w.difficulty).resourceYieldMult));
               clearPriorityIfMatches(w, 'tree', markedTree.id);
               sound.playBuildComplete(markedTree.x);
               spawnBurst(w, markedTree.x, GROUND_Y - 22, 14, '#69946b', 'leaf', 48);
@@ -6595,7 +6601,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           if (moveToward(v, standX, 46, dt)) {
             v.facing = plantSpot.x >= v.x ? 1 : -1;
             const treeSeasonMult = getSeasonModifiers(w.season).tree;
-            plantSpot.chopProgress += dt * 0.2 * workMult * treeSeasonMult;
+            plantSpot.chopProgress += dt * 0.2 * workMult * treeSeasonMult * getDifficultyConfig(w.difficulty).regrowthSpeedMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.55;
               spawnBurst(w, plantSpot.x, GROUND_Y - 6, 4, '#6fa86f', 'leaf', 22);
@@ -6840,7 +6846,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           if (moveToward(v, standX, 48, dt)) {
             v.facing = digSpot.x >= v.x ? 1 : -1;
             const rockSeasonMult = getSeasonModifiers(w.season).rock;
-            digSpot.mineProgress += dt * 0.18 * rockSeasonMult;
+            digSpot.mineProgress += dt * 0.18 * rockSeasonMult * getDifficultyConfig(w.difficulty).regrowthSpeedMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.58;
               sound.playHammer(digSpot.x);
@@ -7108,8 +7114,9 @@ function updateVillagers(w: WorldState, dt: number): void {
           myFarm.cropProgress += dt * (0.036 + myFarm.level * 0.016) * freyaSpeed * seasonMod.farm * coinDiffMult;
           if (myFarm.cropProgress >= 1) {
             myFarm.cropProgress = 0;
-            const foodGain = Math.max(1, Math.round(myFarm.level * seasonMod.farm));
-            const coinGain = Math.max(1, Math.round(myFarm.level * 0.7 * seasonMod.farm * coinDiffMult));
+            const diffYield = getDifficultyConfig(w.difficulty).resourceYieldMult;
+            const foodGain = Math.max(1, Math.round(myFarm.level * seasonMod.farm * diffYield));
+            const coinGain = Math.max(1, Math.round(myFarm.level * 0.7 * seasonMod.farm * coinDiffMult * diffYield));
             w.resources.food += foodGain;
             myFarm.storedFood = Math.min(cap, myFarm.storedFood + foodGain);
             myFarm.storedCoins = Math.min(cap, myFarm.storedCoins + coinGain);
@@ -7578,7 +7585,7 @@ function updateWildlife(w: WorldState, dt: number): void {
     standingTrees.length > 0
       ? Math.min(10, Math.max(w.season === 'winter' ? 1 : 2, Math.round(Math.ceil(standingTrees.length / 2) * seasonAnimalMult)))
       : 0;
-  const spawnRate = 0.45 * seasonAnimalMult * getIslandCoinDifficultyMult(w.currentIsland);
+  const spawnRate = 0.45 * seasonAnimalMult * getIslandCoinDifficultyMult(w.currentIsland) * getDifficultyConfig(w.difficulty).regrowthSpeedMult;
   if (!w.isNight && standingTrees.length > 0 && w.wildlife.length < maxWildlife && Math.random() < dt * spawnRate) {
     const homeTree = standingTrees[Math.floor(Math.random() * standingTrees.length)];
     const spawnX = Math.max(320, Math.min(getWorldWidth(w) - 320, homeTree.x + (Math.random() - 0.5) * 30));

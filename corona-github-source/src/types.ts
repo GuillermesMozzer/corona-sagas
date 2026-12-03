@@ -20,6 +20,92 @@ export const DOCK_BUILD_COST = 30;
 export const BELL_COST = 1;
 export const MAX_CREW_PER_CLASS = 4;
 
+export type DifficultyId = 'easy' | 'normal' | 'hard';
+
+export interface DifficultyConfig {
+  id: DifficultyId;
+  labelPt: string;
+  labelEn: string;
+  labelEs: string;
+  startCoins: number;
+  startWood: number;
+  startStone: number;
+  treeDensityStep: number;
+  rockSpawnChance: number;
+  regrowthSpeedMult: number;
+  resourceYieldMult: number;
+  chestCoinsMult: number;
+  enemyCountMult: number;
+  enemyHpMult: number;
+  enemyDmgMult: number;
+  enemySpeedMult: number;
+  portalHpMult: number;
+}
+
+export const DIFFICULTY_CONFIGS: Record<DifficultyId, DifficultyConfig> = {
+  easy: {
+    id: 'easy',
+    labelPt: 'FÁCIL',
+    labelEn: 'EASY',
+    labelEs: 'FÁCIL',
+    startCoins: 18,
+    startWood: 12,
+    startStone: 8,
+    treeDensityStep: 23,
+    rockSpawnChance: 1.0,
+    regrowthSpeedMult: 1.35,
+    resourceYieldMult: 1.3,
+    chestCoinsMult: 1.35,
+    enemyCountMult: 0.7,
+    enemyHpMult: 0.76,
+    enemyDmgMult: 0.75,
+    enemySpeedMult: 0.88,
+    portalHpMult: 0.8,
+  },
+  normal: {
+    id: 'normal',
+    labelPt: 'REGULAR',
+    labelEn: 'REGULAR',
+    labelEs: 'REGULAR',
+    startCoins: 12,
+    startWood: 4,
+    startStone: 2,
+    treeDensityStep: 32,
+    rockSpawnChance: 0.86,
+    regrowthSpeedMult: 1.0,
+    resourceYieldMult: 1.0,
+    chestCoinsMult: 1.0,
+    enemyCountMult: 1.0,
+    enemyHpMult: 1.0,
+    enemyDmgMult: 1.0,
+    enemySpeedMult: 1.0,
+    portalHpMult: 1.0,
+  },
+  hard: {
+    id: 'hard',
+    labelPt: 'DIFÍCIL',
+    labelEn: 'HARD',
+    labelEs: 'DIFÍCIL',
+    startCoins: 8,
+    startWood: 1,
+    startStone: 0,
+    treeDensityStep: 48,
+    rockSpawnChance: 0.56,
+    regrowthSpeedMult: 0.65,
+    resourceYieldMult: 0.76,
+    chestCoinsMult: 0.72,
+    enemyCountMult: 1.42,
+    enemyHpMult: 1.38,
+    enemyDmgMult: 1.35,
+    enemySpeedMult: 1.15,
+    portalHpMult: 1.35,
+  },
+};
+
+export function getDifficultyConfig(diff?: DifficultyId): DifficultyConfig {
+  return DIFFICULTY_CONFIGS[diff ?? 'normal'] ?? DIFFICULTY_CONFIGS.normal;
+}
+
 export type ResourceSize = 'small' | 'medium' | 'large';
 
 export interface ResourceCost {
@@ -900,6 +986,7 @@ export interface DiscoveredHudItems {
 export interface WorldState {
   mode: GameMode;
   saveSlot: number;
+  difficulty?: DifficultyId;
   tutorial: TutorialState | null;
   spiritAdvisor?: SpiritAdvisorState;
   selectedVillagerId?: number | null;
