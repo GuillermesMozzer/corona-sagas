@@ -406,7 +406,7 @@ export class PixelRenderer {
 
     // Pixel-Art CORONA Title (layered metallic gold pixel bevel)
     ctx.textAlign = 'center';
-    ctx.font = 'bold 31px "Pixelify Sans", monospace';
+    ctx.font = 'bold 31px "Silkscreen", monospace';
     ctx.fillStyle = '#241404';
     ctx.fillText('CORONA', cx + 1.5, titleY + 2.5);
     ctx.fillStyle = '#9e6616';
@@ -417,7 +417,7 @@ export class PixelRenderer {
     ctx.fillText('CORONA', cx, titleY - 0.6);
 
     ctx.fillStyle = '#9ec4e0';
-    ctx.font = '8px "Pixelify Sans", monospace';
+    ctx.font = '8px "Silkscreen", monospace';
     ctx.fillText(t('subtitle'), cx, titleY + 14);
 
     if (isPlayerAuthorizedToPlay()) {
@@ -467,7 +467,7 @@ export class PixelRenderer {
         ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 9px "Pixelify Sans", monospace';
+        ctx.font = 'bold 9px "Silkscreen", monospace';
         ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.64), btnW - 16);
         this.addHit('login_new', bx, curY, btnW, hNew);
         curY += hNew + gap;
@@ -481,7 +481,7 @@ export class PixelRenderer {
           drawShieldEmblem(ctx, saved.crest, bx + 19, curY + Math.round(hSlots / 2), 9);
           ctx.textAlign = 'left';
           ctx.fillStyle = '#e0f2ff';
-          ctx.font = 'bold 8px "Pixelify Sans", monospace';
+          ctx.font = 'bold 8px "Silkscreen", monospace';
           ctx.fillText(
             `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
             bx + 36,
@@ -489,7 +489,7 @@ export class PixelRenderer {
             btnW - 42
           );
           ctx.fillStyle = '#9bb8d4';
-          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(
             `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
             bx + 36,
@@ -499,10 +499,10 @@ export class PixelRenderer {
         } else {
           ctx.textAlign = 'center';
           ctx.fillStyle = '#cfe2f2';
-          ctx.font = 'bold 8px "Pixelify Sans", monospace';
+          ctx.font = 'bold 8px "Silkscreen", monospace';
           ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
           ctx.fillStyle = '#8097ad';
-          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.78), btnW - 16);
         }
         this.addHit('login_slots', bx, curY, btnW, hSlots);
@@ -515,7 +515,7 @@ export class PixelRenderer {
         ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#b4ffb9';
-        ctx.font = 'bold 8px "Pixelify Sans", monospace';
+        ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.fillText('⚔ CO-OP ONLINE (CÓDIGO)', cx, curY + Math.round(hStd * 0.64), btnW - 16);
         this.addHit('login_coop', bx, curY, btnW, hStd);
         curY += hStd + gap;
@@ -528,7 +528,7 @@ export class PixelRenderer {
         drawBookIcon(bx + 9, curY + Math.round((hStd - 8) / 2));
         ctx.textAlign = 'center';
         ctx.fillStyle = '#e6f5ff';
-        ctx.font = 'bold 7.6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 7.6px "Silkscreen", monospace';
         ctx.fillText('WIKI COMPLETA DO JOGO', cx + 5, curY + Math.round(hStd * 0.64), btnW - 32);
         this.addHit('login_wiki', bx, curY, btnW, hStd);
         curY += hStd + groupGap;
@@ -553,7 +553,7 @@ export class PixelRenderer {
         }
         ctx.textAlign = 'center';
         ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
-        ctx.font = 'bold 6.8px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.8px "Silkscreen", monospace';
         ctx.fillText(
           alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
           bx + halfW / 2,
@@ -572,7 +572,7 @@ export class PixelRenderer {
         }
         ctx.textAlign = 'center';
         ctx.fillStyle = '#b8ffd2';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(
           waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
           rightX + rightW / 2 + (waClaimed ? 5 : 2),
@@ -591,7 +591,7 @@ export class PixelRenderer {
         this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hStd / 2, 1, w.elapsed + 1.2);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 7.4px "Pixelify Sans", monospace';
+        ctx.font = 'bold 7.4px "Silkscreen", monospace';
         ctx.fillText(t('invite_btn'), cx, curY + Math.round(hStd * 0.64), btnW - 34);
         this.addHit('login_invite', bx, curY, btnW, hStd);
       } else {
@@ -625,7 +625,7 @@ export class PixelRenderer {
         ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 8.5px "Silkscreen", monospace';
         ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.65), btnW - 16);
         this.addHit('login_new', bx, curY, btnW, hNew);
         curY += hNew + gap;
@@ -639,7 +639,7 @@ export class PixelRenderer {
           drawShieldEmblem(ctx, saved.crest, bx + 18, curY + Math.round(hSlots / 2), 8);
           ctx.textAlign = 'left';
           ctx.fillStyle = '#e0f2ff';
-          ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+          ctx.font = 'bold 7.5px "Silkscreen", monospace';
           ctx.fillText(
             `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
             bx + 34,
@@ -647,7 +647,7 @@ export class PixelRenderer {
             btnW - 40
           );
           ctx.fillStyle = '#9bb8d4';
-          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(
             `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
             bx + 34,
@@ -657,10 +657,10 @@ export class PixelRenderer {
         } else {
           ctx.textAlign = 'center';
           ctx.fillStyle = '#cfe2f2';
-          ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+          ctx.font = 'bold 7.5px "Silkscreen", monospace';
           ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
           ctx.fillStyle = '#8097ad';
-          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.80), btnW - 16);
         }
         this.addHit('login_slots', bx, curY, btnW, hSlots);
@@ -673,7 +673,7 @@ export class PixelRenderer {
         ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hRow - 1);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#b4ffb9';
-        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.font = 'bold 7.2px "Silkscreen", monospace';
         ctx.fillText('⚔ CO-OP ONLINE', bx + halfW / 2, curY + Math.round(hRow * 0.65), halfW - 10);
         this.addHit('login_coop', bx, curY, halfW, hRow);
 
@@ -684,7 +684,7 @@ export class PixelRenderer {
         drawBookIcon(rightX + 6, curY + Math.round((hRow - 8) / 2));
         ctx.textAlign = 'center';
         ctx.fillStyle = '#e6f5ff';
-        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.font = 'bold 7.2px "Silkscreen", monospace';
         ctx.fillText('WIKI DO JOGO', rightX + rightW / 2 + 6, curY + Math.round(hRow * 0.65), rightW - 22);
         this.addHit('login_wiki', rightX, curY, rightW, hRow);
         curY += hRow + groupGap;
@@ -700,7 +700,7 @@ export class PixelRenderer {
         }
         ctx.textAlign = 'center';
         ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
-        ctx.font = 'bold 6.6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.6px "Silkscreen", monospace';
         ctx.fillText(
           alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
           bx + halfW / 2,
@@ -719,7 +719,7 @@ export class PixelRenderer {
         }
         ctx.textAlign = 'center';
         ctx.fillStyle = '#b8ffd2';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(
           waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
           rightX + rightW / 2 + (waClaimed ? 5 : 2),
@@ -738,7 +738,7 @@ export class PixelRenderer {
         this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hRow / 2, 1, w.elapsed + 1.2);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.font = 'bold 7.2px "Silkscreen", monospace';
         ctx.fillText(t('invite_btn'), cx, curY + Math.round(hRow * 0.65), btnW - 34);
         this.addHit('login_invite', bx, curY, btnW, hRow);
       }
@@ -747,7 +747,7 @@ export class PixelRenderer {
     // Google Technology Disclaimer Badge with Pixel-Art Google "G" Logo
     const gText = t('google_tech_disclaimer');
     const isNarrow = this.viewW < 260;
-    ctx.font = isNarrow ? 'bold 5.5px "Pixelify Sans", monospace' : 'bold 6.5px "Pixelify Sans", monospace';
+    ctx.font = isNarrow ? 'bold 5.5px "Silkscreen", monospace' : 'bold 6.5px "Silkscreen", monospace';
     const gTextW = Math.ceil(ctx.measureText(gText).width);
     const badgeH = 16;
     const badgeW = Math.min(this.viewW - 14, gTextW + 24);
@@ -779,7 +779,7 @@ export class PixelRenderer {
 
     // Subtle creator & inspiration credit in small letters at the bottom footer
     ctx.fillStyle = 'rgba(186, 208, 228, 0.72)';
-    ctx.font = '5.5px "Pixelify Sans", monospace';
+    ctx.font = '5.5px "Silkscreen", monospace';
     if (this.viewW < 390) {
       ctx.fillText('Jogo criado e desenvolvido por Guillermes Mozzer,', cx, this.viewH - 14);
       ctx.fillText('inspirado por Kingdom Two Crowns, franquia da Raw Fury', cx, this.viewH - 6);
@@ -973,18 +973,18 @@ export class PixelRenderer {
     // Modal Title
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 10px "Pixelify Sans", monospace';
+    ctx.font = 'bold 10px "Silkscreen", monospace';
     ctx.fillText(t('fb_title'), cx, py + 36);
 
     // Description lines
     ctx.fillStyle = '#d3e6f7';
-    ctx.font = '6.5px "Pixelify Sans", monospace';
+    ctx.font = '6.5px "Silkscreen", monospace';
     if (feedbackUi.loginGrantedNotice) {
       ctx.fillStyle = '#7ff7c4';
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       ctx.fillText(t('fb_reward_banner_title'), cx, py + 51);
       ctx.fillStyle = '#c8e9ff';
-      ctx.font = '6.5px "Pixelify Sans", monospace';
+      ctx.font = '6.5px "Silkscreen", monospace';
       ctx.fillText(t('fb_saved_for_next'), cx, py + 62);
     } else if (feedbackUi.awaitingConfirm) {
       ctx.fillText(t('fb_wait_desc1'), cx, py + 49);
@@ -1013,7 +1013,7 @@ export class PixelRenderer {
     }
     ctx.textAlign = 'left';
     ctx.fillStyle = '#8ef6ff';
-    ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 7.5px "Silkscreen", monospace';
     ctx.fillText(t('fb_reward_label'), dBaseX + 42, stripY + 16);
 
     // Primary CTA Button
@@ -1029,7 +1029,7 @@ export class PixelRenderer {
       ctx.strokeStyle = '#7ff7c4';
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#e8fff5';
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8px "Silkscreen", monospace';
       ctx.fillText('OK', cx, ctaY + 14);
       this.addHit('feedback_close', ctaX, ctaY, ctaW, ctaH);
     } else if (feedbackUi.awaitingConfirm) {
@@ -1039,13 +1039,13 @@ export class PixelRenderer {
       ctx.strokeStyle = '#7ff7c4';
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#f2fff8';
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       ctx.fillText(t('fb_claim_btn'), cx, ctaY + 14);
       this.addHit('feedback_claim', ctaX, ctaY, ctaW, ctaH);
 
       // Reopen link below
       ctx.fillStyle = '#9ec4e0';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.fillText(t('fb_reopen_btn'), cx, ctaY + 34);
       this.addHit('feedback_open', ctaX + 18, ctaY + 25, ctaW - 36, 13);
     } else {
@@ -1054,7 +1054,7 @@ export class PixelRenderer {
       ctx.strokeStyle = '#ffe066';
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#fff2b0';
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillText(t('fb_open_btn'), cx, ctaY + 14);
       this.addHit('feedback_open', ctaX, ctaY, ctaW, ctaH);
     }
@@ -1062,11 +1062,11 @@ export class PixelRenderer {
     // Footer hint or configuration notice
     if (feedbackUi.noUrlNotice) {
       ctx.fillStyle = '#ffb380';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.fillText(t('fb_not_configured'), cx, py + ph - 9);
     } else if (!feedbackUi.awaitingConfirm) {
       ctx.fillStyle = 'rgba(162, 188, 212, 0.85)';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.fillText(t('fb_later_hint'), cx, py + ph - 9);
     }
 
@@ -1258,11 +1258,11 @@ export class PixelRenderer {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = isPortrait ? 'bold 9px "Pixelify Sans", monospace' : 'bold 11.5px "Pixelify Sans", monospace';
+    ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 11.5px "Silkscreen", monospace';
     ctx.fillText(t('slots_title'), titleCenterX, 20, titleMaxW);
 
     ctx.fillStyle = '#8eb3d1';
-    ctx.font = '6px "Pixelify Sans", monospace';
+    ctx.font = '6px "Silkscreen", monospace';
     ctx.fillText(t('slots_hint'), titleCenterX, 31, titleMaxW);
 
     const slots = listCampaignSlots();
@@ -1293,7 +1293,7 @@ export class PixelRenderer {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = info ? '#ffe58a' : '#7b92a8';
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       ctx.fillText(`SLOT ${i + 1}`, x + 5, y + 10);
 
       if (info) {
@@ -1304,7 +1304,7 @@ export class PixelRenderer {
         drawShieldEmblem(ctx, info.crest, x + 13, y + 24, 7);
 
         ctx.fillStyle = '#eef5fc';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         const islRoman = this.toRoman(info.island);
         const dayHeaderTxt = `ILHA ${islRoman} · ${t('day_short')} ${info.day}`;
         const maxHeaderW = cardW - 40;
@@ -1316,7 +1316,7 @@ export class PixelRenderer {
         // Currency strip with pixel-art Coin, Bank & Diamond icons
         let curX = x + 24;
         const curY = y + 33;
-        ctx.font = 'bold 6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6px "Silkscreen", monospace';
 
         this.drawMinimalCoinIcon(ctx, curX, curY - 6);
         const goldTxt = `${info.gold}`;
@@ -1403,7 +1403,7 @@ export class PixelRenderer {
         ctx.rect(boxX + 1, boxY + 1, boxW - 2, boxH - 2);
         ctx.clip();
 
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         const rowH = 11;
         const innerPadX = 3;
         const maxX = boxX + boxW - 3;
@@ -1444,7 +1444,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(46, 36, 12, 0.92)';
         ctx.fillRect(x + 4, y + cardH - 13, cardW - 8, 9.5);
         ctx.fillStyle = '#ffe58a';
-        ctx.font = 'bold 6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`▶ ${t('slot_play')}`, x + cardW / 2, y + cardH - 6.5);
         ctx.textAlign = 'left';
@@ -1460,17 +1460,17 @@ export class PixelRenderer {
         ctx.strokeRect(delX + 0.5, delY + 0.5, delW - 1, 10);
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffd6db';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(confirming ? 'OK?' : '×', delX + delW / 2, delY + 8);
         ctx.textAlign = 'left';
         this.addHit(`slot_del_${i}`, delX - 3, delY - 3, delW + 6, 17);
       } else {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#6f859b';
-        ctx.font = '7px "Pixelify Sans", monospace';
+        ctx.font = '7px "Silkscreen", monospace';
         ctx.fillText(t('slot_empty'), x + cardW / 2, y + Math.round(cardH * 0.48));
         ctx.fillStyle = '#9cc5e6';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(t('slot_new'), x + cardW / 2, y + Math.round(cardH * 0.72));
         ctx.textAlign = 'left';
         this.addHit(`slot_new_${i}`, x, y, cardW, cardH);
@@ -1488,7 +1488,7 @@ export class PixelRenderer {
     ctx.strokeRect(backX + 0.5, backY + 0.5, backW - 1, backH - 1);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 7.5px "Silkscreen", monospace';
     ctx.fillText(t('slot_back'), cx, backY + 13);
     this.addHit('slot_back', backX - 4, backY - 4, backW + 8, backH + 8);
     ctx.textAlign = 'left';
@@ -1506,17 +1506,17 @@ export class PixelRenderer {
     const padX = isPortrait ? 12 : 18;
 
     ctx.fillStyle = '#fff2c9';
-    ctx.font = isPortrait ? 'bold 10px "Pixelify Sans", monospace' : 'bold 12px "Pixelify Sans", monospace';
+    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
     ctx.fillText(t('choose_monarch'), padX, 20);
     ctx.fillStyle = '#8b99a8';
-    ctx.font = '7px "Pixelify Sans", monospace';
+    ctx.font = '7px "Silkscreen", monospace';
     ctx.fillText(t('starter_note'), padX, 31);
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 5;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.font = 'bold 13px "Pixelify Sans", monospace';
+    ctx.font = 'bold 13px "Silkscreen", monospace';
     ctx.fillText(`${secs}s`, this.viewW - rightSafe, 22);
     ctx.textAlign = 'left';
 
@@ -1555,7 +1555,7 @@ export class PixelRenderer {
     const customName = w.appearance.name.trim();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     ctx.fillText(customName ? `${roleTitle} ${customName.toUpperCase()}` : roleTitle, previewX, previewY + 18);
     ctx.textAlign = 'left';
 
@@ -1571,7 +1571,7 @@ export class PixelRenderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(px + 0.5, nameBoxY + 0.5, pw - 1, nameBoxH - 1);
     ctx.fillStyle = '#9ec4e0';
-    ctx.font = '5.5px "Pixelify Sans", monospace';
+    ctx.font = '5.5px "Silkscreen", monospace';
     ctx.fillText(t('monarch_name_lbl'), px + 6, nameBoxY + 8);
     this.charNameBoxRect = {
       x: px + 4,
@@ -1601,11 +1601,11 @@ export class PixelRenderer {
       ctx.strokeRect(px + 0.5, ry + 0.5, pw - 1, rowH - 1);
 
       ctx.fillStyle = '#7e8fa3';
-      ctx.font = '5.5px "Pixelify Sans", monospace';
+      ctx.font = '5.5px "Silkscreen", monospace';
       ctx.fillText(row.label, px + 24, ry + 8.5);
 
       ctx.fillStyle = '#eef4fa';
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillText(row.val, px + 24, ry + 19);
 
       const arrowH = rowH - 6;
@@ -1613,7 +1613,7 @@ export class PixelRenderer {
       ctx.fillRect(px + 3, ry + 3, 17, arrowH);
       ctx.fillStyle = '#efc462';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8.5px "Silkscreen", monospace';
       ctx.fillText('◀', px + 11.5, ry + rowH / 2 + 3);
       this.addHit(`char_prev_${row.key}`, px + 1, ry + 1, 22, rowH - 2);
 
@@ -1635,7 +1635,7 @@ export class PixelRenderer {
     ctx.strokeRect(px + 0.5, btnY + 0.5, randW - 1, 21);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#cbd8e6';
-    ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 7.5px "Silkscreen", monospace';
     ctx.fillText(t('random'), px + randW / 2, btnY + 14);
     this.addHit('char_random', px, btnY, randW, 22);
 
@@ -1648,7 +1648,7 @@ export class PixelRenderer {
     this.addHit('char_confirm', px + randW + 6, btnY, confW, 22);
 
     ctx.fillStyle = '#6f7e91';
-    ctx.font = '6.5px "Pixelify Sans", monospace';
+    ctx.font = '6.5px "Silkscreen", monospace';
     ctx.fillText(t('char_hint'), Math.round(this.viewW / 2), Math.min(this.viewH - 6, btnY + 34));
     ctx.textAlign = 'left';
   }
@@ -1666,17 +1666,17 @@ export class PixelRenderer {
     const rightSafe = 40;
 
     ctx.fillStyle = '#fff2c9';
-    ctx.font = isPortrait ? 'bold 10px "Pixelify Sans", monospace' : 'bold 12px "Pixelify Sans", monospace';
+    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
     ctx.fillText(t('forge_crest'), padX, 22);
     ctx.fillStyle = '#8b99a8';
-    ctx.font = '7px "Pixelify Sans", monospace';
+    ctx.font = '7px "Silkscreen", monospace';
     ctx.fillText(t('crest_note'), padX, 33);
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 6;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.font = 'bold 13px "Pixelify Sans", monospace';
+    ctx.font = 'bold 13px "Silkscreen", monospace';
     ctx.fillText(`${secs}s`, this.viewW - rightSafe, 24);
     ctx.textAlign = 'left';
 
@@ -1717,18 +1717,18 @@ export class PixelRenderer {
       ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 31);
 
       ctx.fillStyle = '#7e8fa3';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(title, x + width / 2, y + 9);
       ctx.fillStyle = '#eef4fa';
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       ctx.fillText(value, x + width / 2, y + 23);
 
       ctx.fillStyle = '#1c2432';
       ctx.fillRect(x + 3, y + 12, 16, 16);
       ctx.fillRect(x + width - 19, y + 12, 16, 16);
       ctx.fillStyle = '#efc462';
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8px "Silkscreen", monospace';
       ctx.fillText('◀', x + 11, y + 23);
       ctx.fillText('▶', x + width - 11, y + 23);
       ctx.textAlign = 'left';
@@ -1753,7 +1753,7 @@ export class PixelRenderer {
       ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 39);
 
       ctx.fillStyle = '#7e8fa3';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.fillText(title, x + 7, y + 10);
 
       const avail = width - 14;
@@ -1794,7 +1794,7 @@ export class PixelRenderer {
       // Flag preview under centered shield
       const flagY = shieldY + shieldR + 18;
       ctx.fillStyle = '#6f7e91';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(t('flag_preview'), cx, flagY);
       ctx.fillStyle = '#7a6855';
@@ -1816,12 +1816,12 @@ export class PixelRenderer {
     ctx.strokeStyle = '#efc462';
     ctx.strokeRect(cbX + 0.5, confirmY + 0.5, cbW - 1, 23);
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     ctx.fillText(t('seal_crest'), cx, confirmY + 15);
     this.addHit('crest_confirm', cbX, confirmY, cbW, 24);
 
     ctx.fillStyle = '#6f7e91';
-    ctx.font = '7px "Pixelify Sans", monospace';
+    ctx.font = '7px "Silkscreen", monospace';
     ctx.fillText(t('crest_hint'), cx, Math.min(this.viewH - 8, confirmY + 36));
     ctx.textAlign = 'left';
   }
@@ -3067,7 +3067,7 @@ export class PixelRenderer {
           ctx.fillRect(bx - 11, GROUND_Y - 30, Math.max(1, Math.round(22 * Math.min(1, tr.chopProgress))), 2);
           if (workers > 1) {
             ctx.fillStyle = '#ffe58a';
-            ctx.font = 'bold 6px "Pixelify Sans", monospace';
+            ctx.font = 'bold 6px "Silkscreen", monospace';
             ctx.textAlign = 'center';
             ctx.fillText(`x${workers}`, bx, GROUND_Y - 33);
             ctx.textAlign = 'left';
@@ -3135,7 +3135,7 @@ export class PixelRenderer {
           ctx.fillRect(bx - 12, GROUND_Y - rh - 16, Math.max(1, Math.round(24 * Math.min(1, r.mineProgress))), 2);
           if (workers > 1) {
             ctx.fillStyle = '#ffe58a';
-            ctx.font = 'bold 6px "Pixelify Sans", monospace';
+            ctx.font = 'bold 6px "Silkscreen", monospace';
             ctx.textAlign = 'center';
             ctx.fillText(`x${workers}`, bx, GROUND_Y - rh - 19);
             ctx.textAlign = 'left';
@@ -3395,7 +3395,7 @@ export class PixelRenderer {
     ctx.fillStyle = 'rgba(8, 14, 24, 0.86)';
     ctx.fillRect(sx - 34, GROUND_Y - 144, 68, 9);
     ctx.fillStyle = '#7eff9e';
-    ctx.font = 'bold 6px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
     ctx.textAlign = 'center';
     ctx.fillText('YGGDRASIL', sx, GROUND_Y - 137);
     ctx.textAlign = 'left';
@@ -3450,7 +3450,7 @@ export class PixelRenderer {
       ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
       ctx.fillRect(sx - 17, GROUND_Y - 38, 34, 7);
       ctx.fillStyle = altar.forged ? stoneDef.highlight : wDef.color;
-      ctx.font = 'bold 5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(wDef.shortTag, sx, GROUND_Y - 32.5);
       ctx.textAlign = 'left';
@@ -3581,7 +3581,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.84)';
         ctx.fillRect(sx - 26, stoneY - 20, 52, 8);
         ctx.fillStyle = stoneDef.highlight;
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(stoneDef.shortName.toUpperCase(), sx, stoneY - 14);
         ctx.textAlign = 'left';
@@ -3724,7 +3724,7 @@ export class PixelRenderer {
       ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
       ctx.fillRect(sx - 15, pillY, 30, 8);
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 6px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(`NV.${lvl}`, sx, pillY + 6);
       ctx.textAlign = 'left';
@@ -3883,7 +3883,7 @@ export class PixelRenderer {
       ctx.fillStyle = 'rgba(8, 14, 24, 0.8)';
       ctx.fillRect(sx - 20, GROUND_Y - 41, 40, 8);
       ctx.fillStyle = buff.active ? '#82e08a' : accent;
-      ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5.5px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(isCon ? (buff.active ? 'OBRA ✓' : 'BUFF OBRA') : buff.active ? 'FORJA ✓' : 'BUFF FORJA', sx, GROUND_Y - 35);
       ctx.textAlign = 'left';
@@ -3949,7 +3949,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.76)';
         ctx.fillRect(sx - 14, badgeY, 28, 7);
         ctx.fillStyle = '#ffe58a';
-        ctx.font = '5.5px "Pixelify Sans", monospace';
+        ctx.font = '5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`T${tw.level} ${occ}/${cap}`, sx, badgeY + 5.5);
         ctx.textAlign = 'left';
@@ -4124,7 +4124,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
         ctx.fillRect(sx - 20, badgeY, 40, 8);
         ctx.fillStyle = count >= maxF ? '#ffe066' : '#a7e89b';
-        ctx.font = '5.5px "Pixelify Sans", monospace';
+        ctx.font = '5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`F${farm.level} ${count}/${maxF}`, sx, badgeY + 6);
         ctx.textAlign = 'left';
@@ -4318,7 +4318,7 @@ export class PixelRenderer {
       const startX = Math.round(bx - totalW / 2);
       const rowY = baseY - 49;
 
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       ctx.textAlign = 'left';
       for (let i = 0; i < crewItems.length; i++) {
         const item = crewItems[i];
@@ -4401,7 +4401,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
         ctx.fillRect(sx - 18, GROUND_Y - 50, 36, 8);
         ctx.fillStyle = def.color;
-        ctx.font = 'bold 6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(def.name.toUpperCase(), sx, GROUND_Y - 44);
 
@@ -4412,7 +4412,7 @@ export class PixelRenderer {
           ctx.fillStyle = 'rgba(8, 14, 24, 0.88)';
           ctx.fillRect(sx - 24, GROUND_Y - 60, 48, 8);
           ctx.fillStyle = '#ffe58a';
-          ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+          ctx.font = 'bold 5.5px "Silkscreen", monospace';
           ctx.fillText(`TRIBUTO ${done}/${need}`, sx, GROUND_Y - 54);
         }
         ctx.textAlign = 'left';
@@ -4455,7 +4455,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
         ctx.fillRect(sx - 24, GROUND_Y - 42, 48, 8);
         ctx.fillStyle = def.accentColor;
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(def.name[lang].slice(0, 12).toUpperCase(), sx, GROUND_Y - 36);
         ctx.textAlign = 'left';
@@ -4576,7 +4576,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
         ctx.fillRect(sx - 28, GROUND_Y - 47, 56, 8);
         ctx.fillStyle = heldBySomeone ? '#8fa3b8' : def.color;
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(heldBySomeone ? `${def.shortTag} (EM USO)` : def.name.slice(0, 14).toUpperCase(), sx, GROUND_Y - 41);
         ctx.textAlign = 'left';
@@ -4641,7 +4641,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.82)';
         ctx.fillRect(sx - 28, GROUND_Y - 45, 56, 8);
         ctx.fillStyle = metalDef.highlight;
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`MINA: ${metalDef.name.toUpperCase()}`, sx, GROUND_Y - 39);
         ctx.textAlign = 'left';
@@ -4710,7 +4710,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(8, 14, 24, 0.84)';
         ctx.fillRect(sx - 26, GROUND_Y - 43, 52, 8);
         ctx.fillStyle = def.accentColor;
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`ANCIÃO: ${def.shortTitle}`, sx, GROUND_Y - 37);
         ctx.textAlign = 'left';
@@ -4733,7 +4733,7 @@ export class PixelRenderer {
       ctx.fillStyle = 'rgba(8, 14, 24, 0.72)';
       ctx.fillRect(sx - 15, GROUND_Y - 29 - bob, 30, 7);
       ctx.fillStyle = def.accentColor;
-      ctx.font = 'bold 5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(def.shortTitle, sx, GROUND_Y - 23.5 - bob);
       ctx.textAlign = 'left';
@@ -4806,7 +4806,7 @@ export class PixelRenderer {
       ctx.fillRect(sx + facing * 4, baseY - 12, 1, 4);
       const noteY = Math.round(Math.sin(w.elapsed * 5 + sx) * 2);
       ctx.fillStyle = def.accentColor;
-      ctx.font = 'bold 6px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6px "Silkscreen", monospace';
       ctx.fillText('♪', sx + facing * 5, baseY - 17 + noteY);
     } else if (id === 'forge_elder') {
       // Iron Blacksmith Headband
@@ -4955,13 +4955,13 @@ export class PixelRenderer {
     // Header
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = isPortrait ? 'bold 10px "Pixelify Sans", monospace' : 'bold 13px "Pixelify Sans", monospace';
+    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 13px "Silkscreen", monospace';
     ctx.fillText(t('map_title'), Math.round(this.viewW / 2), 20);
 
     const openNewCount = w.islands.filter((i) => i.id > 1 && i.revealed && !i.conquered).length;
     const cloudCount = w.islands.filter((i) => !isIslandSelectableOnMap(w, i.id)).length;
     ctx.fillStyle = '#9ec4e0';
-    ctx.font = '6.5px "Pixelify Sans", monospace';
+    ctx.font = '6.5px "Silkscreen", monospace';
     const subHint =
       w.worldMapContext === 'sail'
         ? cloudCount > 0
@@ -5073,7 +5073,7 @@ export class PixelRenderer {
 
         // Mystical "???" shimmer (no spoiler!)
         ctx.fillStyle = 'rgba(195, 220, 242, 0.72)';
-        ctx.font = 'bold 6px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6px "Silkscreen", monospace';
         ctx.fillText('???', cxCloud, cyCloud + 14);
         return; // Unclickable while covered in clouds!
       }
@@ -5121,7 +5121,7 @@ export class PixelRenderer {
         ctx.fillRect(pos.x + 3, pos.y - 11, 6, 1);
       } else if (!isCurrent) {
         ctx.fillStyle = '#8ef5ff';
-        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText('?', pos.x, pos.y - 9);
       }
       if (isCurrent) {
@@ -5130,7 +5130,7 @@ export class PixelRenderer {
 
       // Roman numeral label
       ctx.fillStyle = isSelected ? '#ffe58a' : isOpenNew ? '#aef6ff' : '#d6e5f2';
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       ctx.fillText(romans[idx] ?? String(def.id), pos.x, pos.y + 15);
 
       this.addHit(`map_island_${def.id}`, pos.x - 16, pos.y - 16, 32, 34);
@@ -5153,7 +5153,7 @@ export class PixelRenderer {
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     const cardTitle = selCurrent
       ? `ILHA ${selRoman} · BASE ATUAL`
       : selConquered
@@ -5168,12 +5168,12 @@ export class PixelRenderer {
         : 'NOVA ROTA';
     ctx.textAlign = 'right';
     ctx.fillStyle = selCurrent ? '#ffe066' : selConquered ? '#7ee08f' : '#7ef5ff';
-    ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
     ctx.fillText(statusTxt, cardX + cardW - 9, cardY + 14);
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#c8dceb';
-    ctx.font = '6.2px "Pixelify Sans", monospace';
+    ctx.font = '6.2px "Silkscreen", monospace';
     const line1 = selCurrent
       ? selDef.id === 1
         ? 'Ilha inicial básica · Construa o Drakkar e zarpe para desbravar novas terras.'
@@ -5184,7 +5184,7 @@ export class PixelRenderer {
     ctx.fillText(line1, cardX + 9, cardY + 26, cardW - 18);
 
     ctx.fillStyle = '#f7d265';
-    ctx.font = '6px "Pixelify Sans", monospace';
+    ctx.font = '6px "Silkscreen", monospace';
     const line2 =
       w.worldMapContext === 'sail'
         ? 'No Drakkar vão apenas Ouro, Diamantes e Tripulação (madeira, pedra e minérios ficam na ilha).'
@@ -5206,7 +5206,7 @@ export class PixelRenderer {
       ctx.strokeRect(bx + 0.5, by + 0.5, btnW - 1, 19);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillText(t('map_sail_btn'), bx + btnW / 2, by + 13);
       this.addHit('map_sail_confirm', bx, by, btnW, 20);
     }
@@ -5220,7 +5220,7 @@ export class PixelRenderer {
     ctx.strokeRect(closeX + 0.5, closeY + 0.5, closeW - 1, 19);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#d4e4f2';
-    ctx.font = 'bold 7px "Pixelify Sans", monospace';
+    ctx.font = 'bold 7px "Silkscreen", monospace';
     ctx.fillText(t('map_close'), closeX + closeW / 2, closeY + 13);
     this.addHit('map_close', closeX, closeY, closeW, 20);
     ctx.textAlign = 'left';
@@ -5332,7 +5332,7 @@ export class PixelRenderer {
           ctx.fillStyle = 'rgba(8, 14, 24, 0.74)';
           ctx.fillRect(sx - 7, GROUND_Y - 9, 14, 7);
           ctx.fillStyle = '#ffe58a';
-          ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+          ctx.font = 'bold 5.5px "Silkscreen", monospace';
           ctx.textAlign = 'center';
           ctx.fillText(`${wall.level}`, sx, GROUND_Y - 3.5);
           ctx.textAlign = 'left';
@@ -5653,7 +5653,7 @@ export class PixelRenderer {
 
     if (v.orderFlashTimer > 0) {
       ctx.fillStyle = secondary;
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(v.orderDir < 0 ? '◀' : '▶', sx, baseY - 22 - walkBob);
       ctx.textAlign = 'left';
@@ -5732,7 +5732,7 @@ export class PixelRenderer {
 
     ctx.textAlign = 'left';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 6px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
     ctx.fillText(roleLabel, px + 5, py + 9);
 
     // Tiny close [x] button on top-right
@@ -5742,7 +5742,7 @@ export class PixelRenderer {
     ctx.fillRect(cxX, cxY, 10, 9);
     ctx.fillStyle = '#ffd4dc';
     ctx.textAlign = 'center';
-    ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
     ctx.fillText('×', cxX + 5, cxY + 7);
     this.addHit('villager_dir_close', cxX - 2, cxY - 2, 14, 13);
 
@@ -5757,7 +5757,7 @@ export class PixelRenderer {
     ctx.strokeStyle = leftActive ? '#7ef5ff' : '#efc462';
     ctx.strokeRect(px + 4.5, btnY + 0.5, btnW - 1, btnH - 1);
     ctx.fillStyle = leftActive ? '#b8f7ff' : '#ffe58a';
-    ctx.font = 'bold 7px "Pixelify Sans", monospace';
+    ctx.font = 'bold 7px "Silkscreen", monospace';
     ctx.fillText(`◀ ${t('dir_left_short')}`, px + 4 + btnW / 2, btnY + 10.5);
     this.addHit('villager_dir_left', px + 2, btnY - 1, btnW + 3, btnH + 3);
 
@@ -6220,7 +6220,7 @@ export class PixelRenderer {
       const tag = (m.playerName || app.name || '').trim();
       if (tag) {
         ctx.textAlign = 'center';
-        ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
         ctx.fillStyle = m.playerUid === w.localPlayerUid ? '#ffe58a' : '#8ef7ff';
         ctx.fillText(tag.slice(0, 14), 0, -34 - bob + riderYOffset);
         ctx.textAlign = 'left';
@@ -6585,10 +6585,10 @@ export class PixelRenderer {
       const cx = Math.max(54, Math.min(this.viewW - 54, sx));
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffab91';
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       ctx.fillText(pr.label, cx, coinRowY - 2);
       ctx.fillStyle = '#ffe0b2';
-      ctx.font = 'bold 5.8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5.8px "Silkscreen", monospace';
       ctx.fillText(pr.blockedReason, cx, coinRowY + 7);
       ctx.textAlign = 'left';
       return;
@@ -6605,9 +6605,9 @@ export class PixelRenderer {
       const balTxt = `${balance}`;
       const pctTxt = `+${ratePct}%`;
 
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8px "Silkscreen", monospace';
       const balW = Math.ceil(ctx.measureText(balTxt).width);
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       const pctW = Math.ceil(ctx.measureText(pctTxt).width);
       const infoTotalW = 8 + balW + 7 + pctW;
       const infoStartX = Math.round(centerX - infoTotalW / 2);
@@ -6616,12 +6616,12 @@ export class PixelRenderer {
       // Coin icon + total coins in the bank
       this.drawMinimalCoinIcon(ctx, infoStartX, infoY - 6);
       ctx.textAlign = 'left';
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
+      ctx.font = 'bold 8px "Silkscreen", monospace';
       ctx.fillStyle = '#ffe58a';
       ctx.fillText(balTxt, infoStartX + 9, infoY);
 
       // Green yield percentage right beside it
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillStyle = '#6fe87b';
       ctx.fillText(pctTxt, infoStartX + 9 + balW + 6, infoY);
 
@@ -6714,7 +6714,7 @@ export class PixelRenderer {
     // CTA label ONLY appears before the player has executed this action class once!
     if (showCta) {
       ctx.fillStyle = isDiamond ? '#b5fbff' : '#f2f7fc';
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       ctx.fillText(pr.label, centerX, coinRowY - (isMobile ? 9 : 5));
     }
@@ -6735,7 +6735,7 @@ export class PixelRenderer {
 
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       ctx.fillText(`${pr.paid}/${pr.cost}`, barX + barW + 4, coinRowY + (isMobile ? 8 : 6));
     } else {
       const startX = Math.round(centerX - slotsW / 2);
@@ -6767,7 +6767,7 @@ export class PixelRenderer {
       let mx = Math.round(centerX - matsW / 2 + 2);
       const my = coinRowY + slotSize + (isMobile ? 7 : 4);
       ctx.textAlign = 'left';
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       for (const item of matItems) {
         this.drawMaterialIcon(ctx, item.kind, mx, my);
         ctx.fillStyle = item.have >= item.need ? '#a7f0ad' : '#ff7b7b';
@@ -7005,7 +7005,7 @@ export class PixelRenderer {
 
     // 1. TOP-RIGHT: Pixel-art Season Icon + Current Day Roman Numeral directly to the left of the Menu button
     const dayRoman = this.toRoman(w.day);
-    ctx.font = 'bold 10px "Pixelify Sans", monospace';
+    ctx.font = 'bold 10px "Silkscreen", monospace';
     const romanW = Math.ceil(ctx.measureText(dayRoman).width);
     const romanRightX = this.viewW - menuReserve - 4;
     const activeSeason: Season = w.season ?? getSeasonForDay(w.day);
@@ -7047,7 +7047,7 @@ export class PixelRenderer {
 
     // 2. TOP-LEFT GROUP 1: Coin & Diamond at the top (NO dark backgrounds!)
     let drewGroup1 = false;
-    ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8.5px "Silkscreen", monospace';
 
     if (isMobileHud) {
       // Mobile: Coin first at (8, row1Y), Diamond right beside it at the top!
@@ -7100,7 +7100,7 @@ export class PixelRenderer {
     if (disc.iron) resItems.push({ kind: 'iron', count: w.resources.iron, color: '#9ed2ff' });
 
     if (resItems.length > 0) {
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
         for (const item of resItems) {
           this.drawMaterialIcon(ctx, item.kind, stackX, stackY - 5);
@@ -7136,7 +7136,7 @@ export class PixelRenderer {
     const curOreQty = w.resources.preciousOres?.[curMetalId] ?? 0;
     const armorCount = Object.keys(monarch.armor ?? {}).length;
     if (curOreQty > 0 || armorCount > 0) {
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
         if (curOreQty > 0) {
           ctx.fillStyle = curMetal.color;
@@ -7191,7 +7191,7 @@ export class PixelRenderer {
       (k) => (w.resources.elementalStones?.[k] ?? 0) > 0
     );
     if (yggQty > 0 || ownedStones.length > 0) {
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
         if (yggQty > 0) {
           ctx.fillStyle = '#805226';
@@ -7264,7 +7264,7 @@ export class PixelRenderer {
     if (disc.seed) unitItems.push({ id: 'hud_cmd_produce', icon: 'seed', cmd: 'produce', counts: producers });
 
     if (unitItems.length > 0) {
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       const measureUnit = (u: (typeof unitItems)[number]) => {
         const lw = Math.ceil(ctx.measureText(`${u.counts.left}`).width);
         const rw = Math.ceil(ctx.measureText(`${u.counts.right}`).width);
@@ -7344,14 +7344,14 @@ export class PixelRenderer {
       const msgY = isMobileHud ? row1Y + 15 : cy + 14;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 7px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7px "Silkscreen", monospace';
       const feedbackTxt = w.commandFeedback ? w.commandFeedback.text : t('cmd_hint');
       ctx.fillText(feedbackTxt, Math.round(this.viewW / 2), msgY);
 
       if (w.touchCommandMode !== 'none') {
         const closeX = Math.round(this.viewW / 2 + ctx.measureText(feedbackTxt).width / 2 + 8);
         ctx.fillStyle = '#ff9aa2';
-        ctx.font = 'bold 8px "Pixelify Sans", monospace';
+        ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.fillText('×', closeX, msgY);
         this.addHit('hud_cmd_close', closeX - 8, msgY - 9, 16, 14);
       }
@@ -7370,7 +7370,7 @@ export class PixelRenderer {
       ctx.arc(ti.x, ti.y, 10 + (0.35 - ti.timer) * 18, 0, Math.PI * 2);
       ctx.stroke();
       ctx.fillStyle = ti.sprinting ? '#ffe066' : '#e6f2ff';
-      ctx.font = 'bold 9px "Pixelify Sans", monospace';
+      ctx.font = 'bold 9px "Silkscreen", monospace';
       ctx.textAlign = 'center';
       const arrow = ti.side < 0 ? (ti.sprinting ? '««' : '◀') : ti.sprinting ? '»»' : '▶';
       ctx.fillText(arrow, ti.x, ti.y + 3);
@@ -7407,11 +7407,11 @@ export class PixelRenderer {
 
       ctx.textAlign = 'center';
       ctx.fillStyle = eReady ? eDef.accentColor : '#7e91a6';
-      ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5.5px "Silkscreen", monospace';
       ctx.fillText(eDef.powerShortTag.slice(0, 6), bx + Math.floor(eBtnW / 2), by + 10);
 
       ctx.fillStyle = eReady ? '#ffe58a' : '#9bb0c4';
-      ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5.5px "Silkscreen", monospace';
       ctx.fillText(eReady ? '[G] USAR' : `${Math.ceil(eCd)}s`, bx + Math.floor(eBtnW / 2), by + 18);
       ctx.textAlign = 'left';
       ctx.restore();
@@ -7443,11 +7443,11 @@ export class PixelRenderer {
 
       ctx.textAlign = 'center';
       ctx.fillStyle = ready ? wDef.color : '#7e91a6';
-      ctx.font = 'bold 6px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6px "Silkscreen", monospace';
       ctx.fillText(wDef.shortTag.slice(0, 6), bx + Math.floor(wBtnW / 2), by + 10);
 
       ctx.fillStyle = ready ? '#ffe58a' : '#9bb0c4';
-      ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 5.5px "Silkscreen", monospace';
       ctx.fillText(ready ? '[F] USAR' : `${Math.ceil(cd)}s`, bx + Math.floor(wBtnW / 2), by + 18);
       ctx.textAlign = 'left';
       ctx.restore();
@@ -7462,7 +7462,7 @@ export class PixelRenderer {
       this.addHit('hud_mount_power', px - 12, py - 12, 24, 22);
       ctx.textAlign = 'center';
       ctx.fillStyle = ready ? mDef.accentColor : '#8ba0b5';
-      ctx.font = 'bold 9px "Pixelify Sans", monospace';
+      ctx.font = 'bold 9px "Silkscreen", monospace';
       ctx.fillText(ready ? '⚡' : `${Math.ceil(monarch.mountPowerCooldown)}s`, px, py);
       ctx.textAlign = 'left';
     }
@@ -7501,7 +7501,7 @@ export class PixelRenderer {
         ctx.fillStyle = 'rgba(110, 238, 255, 0.26)';
         ctx.fillRect(bx + 4, by + 4, bw - 8, bh - 8);
         ctx.fillStyle = '#c8fbff';
-        ctx.font = 'bold 9px "Pixelify Sans", monospace';
+        ctx.font = 'bold 9px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText('✕', sBtn.x, sBtn.y + 3.5);
         ctx.textAlign = 'left';
@@ -7640,7 +7640,7 @@ export class PixelRenderer {
       const farFromTarget = m ? Math.abs(targetX - m.x) >= 58 : true;
       if (farFromTarget || tut?.step === 'farewell') {
         ctx.fillStyle = '#d4fbff';
-        ctx.font = 'bold 8px "Pixelify Sans", monospace';
+        ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.textAlign = 'center';
         ctx.fillText(f > 0 ? '»' : '«', sx + f * (18 + pulse), sy - 6);
         ctx.textAlign = 'left';
@@ -7703,7 +7703,7 @@ export class PixelRenderer {
     const maxTextW = Math.max(96, maxBubbleW - padX * 2);
 
     // Measure & wrap dialogue lines accurately so the comic bubble fits snugly around text
-    ctx.font = 'bold 6.8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6.8px "Silkscreen", monospace';
     const words = text.split(' ');
     const lines: string[] = [];
     let cur = '';
@@ -7727,7 +7727,7 @@ export class PixelRenderer {
       if (lw > contentW) contentW = lw;
     });
     if (controlsText) {
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       const cw = ctx.measureText(controlsText).width;
       if (cw > contentW) contentW = cw;
     }
@@ -7789,14 +7789,14 @@ export class PixelRenderer {
     // Dialogue text lines inside bubble
     ctx.textAlign = 'left';
     ctx.fillStyle = '#d8f9ff';
-    ctx.font = 'bold 6.8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6.8px "Silkscreen", monospace';
     lines.forEach((line, idx) => {
       ctx.fillText(line, bx + padX, by + 10.5 + idx * lineStep);
     });
 
     if (showControls) {
       ctx.fillStyle = '#8ec0d8';
-      ctx.font = '6px "Pixelify Sans", monospace';
+      ctx.font = '6px "Silkscreen", monospace';
       ctx.fillText(controlsText, bx + padX, by + 10.5 + lines.length * lineStep + 0.5, bw - padX * 2);
     }
 
@@ -7809,7 +7809,7 @@ export class PixelRenderer {
     ctx.strokeRect(skipX + 0.5, skipY + 0.5, skipW - 1, 9);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#9fe8ff';
-    ctx.font = 'bold 5.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 5.5px "Silkscreen", monospace';
     ctx.fillText(tut ? t('tut_skip') : 'OK ✕', skipX + skipW / 2, skipY + 7);
     this.addHit('tutorial_skip', skipX - 4, skipY - 4, skipW + 8, 18);
 
@@ -7829,9 +7829,9 @@ export class PixelRenderer {
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     const titleW = ctx.measureText(b.title).width;
-    ctx.font = '6.5px "Pixelify Sans", monospace';
+    ctx.font = '6.5px "Silkscreen", monospace';
     const subW = ctx.measureText(b.subtitle).width;
     const maxAllowedW = this.viewW - 14;
     const bw = Math.round(Math.min(maxAllowedW, Math.max(240, Math.max(titleW, subW) + 22)));
@@ -7846,11 +7846,11 @@ export class PixelRenderer {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = b.accent;
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     ctx.fillText(b.title, Math.round(this.viewW / 2), yOff + 14, bw - 12);
 
     ctx.fillStyle = '#e0ecf7';
-    ctx.font = '6.5px "Pixelify Sans", monospace';
+    ctx.font = '6.5px "Silkscreen", monospace';
     ctx.fillText(b.subtitle, Math.round(this.viewW / 2), yOff + 28, bw - 12);
     ctx.restore();
     ctx.textAlign = 'left';
@@ -7864,10 +7864,10 @@ export class PixelRenderer {
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f7d265';
-    ctx.font = 'bold 16px "Pixelify Sans", monospace';
+    ctx.font = 'bold 16px "Silkscreen", monospace';
     ctx.fillText(t('paused'), cx, cy - 22);
     ctx.fillStyle = '#d4e2ef';
-    ctx.font = '8px "Pixelify Sans", monospace';
+    ctx.font = '8px "Silkscreen", monospace';
     ctx.fillText(t('paused_hint'), cx, cy - 4);
 
     const bw = Math.min(168, this.viewW - 28);
@@ -7876,7 +7876,7 @@ export class PixelRenderer {
     ctx.strokeStyle = 'rgba(239, 196, 98, 0.6)';
     ctx.strokeRect(cx - bw / 2 + 0.5, cy + 12.5, bw - 1, 21);
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     ctx.fillText(t('back_main_menu'), cx, cy + 26);
     this.addHit('pause_menu', cx - bw / 2, cy + 12, bw, 22);
     ctx.textAlign = 'left';
@@ -8046,14 +8046,14 @@ export class PixelRenderer {
     // Pixel-art beveled title "A COROA CAIU"
     const titleY = topBaseY + 12;
     ctx.textAlign = 'center';
-    ctx.font = 'bold 20px "Pixelify Sans", monospace';
+    ctx.font = 'bold 20px "Silkscreen", monospace';
     ctx.fillStyle = '#290a12';
     ctx.fillText(t('crown_fell'), cx + 1.5, titleY + 2);
     ctx.fillStyle = '#ff6b78';
     ctx.fillText(t('crown_fell'), cx, titleY);
 
     ctx.fillStyle = '#d4dde8';
-    ctx.font = '7.5px "Pixelify Sans", monospace';
+    ctx.font = '7.5px "Silkscreen", monospace';
     ctx.fillText(t('crown_fell_sub'), cx, titleY + 13);
 
     // Compute comprehensive campaign stats
@@ -8171,12 +8171,12 @@ export class PixelRenderer {
 
       this.drawSummaryStatIcon(ctx, item.icon, ix, iy, w);
 
-      ctx.font = '7px "Pixelify Sans", monospace';
+      ctx.font = '7px "Silkscreen", monospace';
       ctx.fillStyle = '#aebfd1';
       ctx.fillText(`${item.label}:`, ix + 13, iy + 7);
 
       const labelW = ctx.measureText(`${item.label}: `).width;
-      ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillStyle = item.color;
       ctx.fillText(item.value, ix + 13 + labelW, iy + 7);
     }
@@ -8187,16 +8187,16 @@ export class PixelRenderer {
     ctx.fillRect(cardX + 10, divY, sw - 20, 1);
 
     ctx.textAlign = 'center';
-    ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
     ctx.fillStyle = '#efc462';
     ctx.fillText('PODERES ATIVADOS', cx, divY + 11);
 
     if (activatedPowers.length === 0) {
-      ctx.font = '7px "Pixelify Sans", monospace';
+      ctx.font = '7px "Silkscreen", monospace';
       ctx.fillStyle = '#7e93a8';
       ctx.fillText('Nenhum poder ativado nesta saga', cx, divY + 25);
     } else {
-      ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+      ctx.font = 'bold 6.5px "Silkscreen", monospace';
       const maxRowW = sw - 18;
       const rows: PowerBadge[][] = [[]];
       let curW = 0;
@@ -8236,7 +8236,7 @@ export class PixelRenderer {
     ctx.strokeRect(cx - bw / 2 + 0.5, btnY + 0.5, bw - 1, 21);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Pixelify Sans", monospace';
+    ctx.font = 'bold 8px "Silkscreen", monospace';
     ctx.fillText(t('back_main_menu'), cx, btnY + 14);
     this.addHit('gameover_menu', cx - bw / 2, btnY, bw, 22);
     ctx.textAlign = 'left';

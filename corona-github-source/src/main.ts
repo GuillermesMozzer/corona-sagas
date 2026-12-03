@@ -172,8 +172,8 @@ function setFontLevel(nextLevel: number): void {
 }
 
 /**
- * Enhances every canvas text draw with crisp pixel-art typography & player-chosen 6-level Font Scale:
- * - Maps all canvas fonts to Google Fonts `Pixelify Sans` (authentic pixel-art geometry with full PT/ES accents)
+ * Enhances every canvas text draw with crisp straight-edged pixel-art typography (`Silkscreen`) & 6-level Font Scale:
+ * - Maps all canvas fonts to Google Fonts `Silkscreen` (straight pixel geometry, zero awkward curves, full PT/ES accents)
  * - Scales all text cleanly according to the 6-level Font Scale (Level 2 = original 1.00x, Level 4 default = 1.28x)
  * - Adds a crisp 1-logical-pixel dark drop shadow behind light text so labels pop over snow, torches, sky, and water
  */
@@ -185,17 +185,19 @@ function installCrispPixelText(targetCtx: CanvasRenderingContext2D): void {
       (_match, weight = '', sizeStr: string, familyRest: string) => {
         const size = parseFloat(sizeStr);
         // Preserve gentle minimum boost for microscopic <=6px labels at Level 2+,
-        // and gently dampen giant decorative splash titles (>16px) so they never overflow.
-        const effectiveScale = size > 16 ? 1 + (scale - 1) * 0.45 : scale;
+        // dampen giant splash titles (>16px), and optically normalize Silkscreen's tall square x-height (0.86x).
+        const effectiveScale = (size > 16 ? 1 + (scale - 1) * 0.45 : scale) * 0.86;
         let baseSize = size;
         if (size <= 5.6) baseSize = 6.2;
         else if (size <= 6.1) baseSize = 6.6;
         else if (size <= 6.6) baseSize = 7.0;
         const scaledSize = Math.max(5.5, Math.round(baseSize * effectiveScale * 2) / 2);
-        const family = familyRest.includes('Pixelify Sans')
+        // Silkscreen's 400 weight is already crisp and bold-proportioned at tiny logical sizes; reserve 700 bold for larger headings
+        const cleanWeight = scaledSize < 8.5 ? '' : weight;
+        const family = familyRest.includes('Silkscreen')
           ? familyRest
-          : ' "Pixelify Sans", "Trebuchet MS", ui-monospace, monospace';
-        return `${weight}${scaledSize}px${family}`;
+          : ' "Silkscreen", "Chakra Petch", ui-monospace, monospace';
+        return `${cleanWeight}${scaledSize}px${family}`;
       }
     );
   };
