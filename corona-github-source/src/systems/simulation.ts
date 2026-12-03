@@ -5254,6 +5254,9 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
   if (prevTime < 0.47 && w.timeOfDay >= 0.47) {
     sound.playHorn(!isFirstNightPeaceful);
   }
+  if (prevTime < 0.5 && w.timeOfDay >= 0.5) {
+    sound.advanceToNextTrack();
+  }
 
   // Progressive Night Sub-Waves:
   // - Moons 1..3: small single sub-wave of slow, weak Draugr (1-3 per portal)

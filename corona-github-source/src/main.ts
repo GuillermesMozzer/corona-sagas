@@ -3253,7 +3253,12 @@ function frame(now: number): void {
       if (world.monarchs[0]) world.monarchs[0].animTime += FIXED_DT * 8;
     } else if (coopState.active && coopState.role === 'guest' && world.mode === 'playing') {
       // Guest client: sync authoritative Host world & send local inputs
+      const wasNight = world.isNight;
       world = guestSyncCoopFrame(world, input);
+      sound.setNightMood(world.isNight);
+      if (!wasNight && world.isNight) {
+        sound.advanceToNextTrack();
+      }
       const localM = world.monarchs.find((m) => m.playerUid === authCloudState.user?.uid);
       if (localM) {
         world.activePrompt = computeActivePrompt(world, localM);

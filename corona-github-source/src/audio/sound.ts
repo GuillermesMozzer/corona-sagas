@@ -202,6 +202,32 @@ class ProceduralAudio {
     return track;
   }
 
+  /**
+   * Advances to the next track in the playlist (wrapping around after the last track).
+   * Invoked automatically every nightfall so each night brings the next composition.
+   */
+  public advanceToNextTrack(): MusicTrack {
+    const currentId = this.shuffleEnabled ? this.activeShuffleTrackId : this.selectedTrackId;
+    const curIdx = MUSIC_TRACKS.findIndex((tr) => tr.id === currentId);
+    const nextTrack = MUSIC_TRACKS[(curIdx + 1) % MUSIC_TRACKS.length];
+    this.selectedTrackId = nextTrack.id;
+    this.activeShuffleTrackId = nextTrack.id;
+    this.loopCount = 0;
+    try {
+      window.localStorage.setItem(MUSIC_TRACK_KEY, nextTrack.id);
+    } catch {
+      // Ignore storage errors
+    }
+    if (this.previewTrackId === null) {
+      this.musicStep = 0;
+      if (this.musicEnabled && this.musicVolume > 0) {
+        this.restartMusicLoop(false);
+      }
+    }
+    this.notifyMusicChange();
+    return nextTrack;
+  }
+
   private syncMasterGains(): void {
     if (!this.ctx) return;
     const now = this.ctx.currentTime;
