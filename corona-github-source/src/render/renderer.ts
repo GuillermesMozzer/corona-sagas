@@ -7669,9 +7669,9 @@ export class PixelRenderer {
       }
     };
 
-    // Mobile vertical stack cursor: starts cleanly below the Coin & Diamond row on the left edge!
+    // Mobile vertical stack cursor: starts at top-left (Diamonds above Coins, then materials, then workers)
     let stackX = 8;
-    const stackStartY = row1Y + 17;
+    const stackStartY = row1Y;
     let stackY = stackStartY;
     const stackStep = 16;
     const advanceStack = (extraGap = 0) => {
@@ -7682,7 +7682,7 @@ export class PixelRenderer {
       }
     };
 
-    // 2. TOP-LEFT GROUP 1: Coin & Diamond at the top (NO dark backgrounds!)
+    // 2. TOP-LEFT GROUP 1: Diamond & Coin at the top (NO dark backgrounds!)
     let drewGroup1 = false;
     ctx.font = 'bold 8.5px "Silkscreen", monospace';
     const coinShake = this.getResourceShake(w, 'coin');
@@ -7691,23 +7691,21 @@ export class PixelRenderer {
     const showDiam = disc.diamond || diamShake.active;
 
     if (isMobileHud) {
-      // Mobile: Coin first at (8, row1Y), Diamond with comfortable breathing room right beside it!
-      if (showCoin) {
-        const txt = `${monarch.coins}`;
-        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-        this.drawMinimalCoinIcon(ctx, cx + coinShake.dx, cy - 6 + coinShake.dy);
-        ctx.fillStyle = coinShake.active ? '#ff7b7b' : '#ffe58a';
-        ctx.fillText(txt, cx + 9 + coinShake.dx, cy + coinShake.dy);
-        cx += wItem + 13;
-        drewGroup1 = true;
-      }
+      // Mobile: Diamond stacked cleanly ABOVE Coin in the left vertical HUD column!
       if (showDiam) {
         const txt = `${monarch.diamonds}`;
-        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-        this.drawMinimalDiamondIcon(ctx, cx + diamShake.dx, cy - 6 + diamShake.dy);
+        this.drawMinimalDiamondIcon(ctx, stackX + diamShake.dx, stackY - 6 + diamShake.dy);
         ctx.fillStyle = diamShake.active ? '#ff7b7b' : '#a8f8ff';
-        ctx.fillText(txt, cx + 9 + diamShake.dx, cy + diamShake.dy);
-        cx += wItem + 10;
+        ctx.fillText(txt, stackX + 9 + diamShake.dx, stackY + diamShake.dy);
+        advanceStack();
+        drewGroup1 = true;
+      }
+      if (showCoin) {
+        const txt = `${monarch.coins}`;
+        this.drawMinimalCoinIcon(ctx, stackX + coinShake.dx, stackY - 6 + coinShake.dy);
+        ctx.fillStyle = coinShake.active ? '#ff7b7b' : '#ffe58a';
+        ctx.fillText(txt, stackX + 9 + coinShake.dx, stackY + coinShake.dy);
+        advanceStack();
         drewGroup1 = true;
       }
     } else {
@@ -7938,10 +7936,12 @@ export class PixelRenderer {
 
       if (isMobileHud) {
         if (stackY > stackStartY) {
-          // Clear visual separation between Resources group and Workers group!
-          ctx.fillStyle = 'rgba(239, 196, 98, 0.28)';
-          ctx.fillRect(stackX, stackY - 4, 18, 1);
+          // Clean spacing between Resources group and Workers group (no divider line)
           stackY += 14;
+          if (stackY > this.viewH - 42) {
+            stackX += 46;
+            stackY = stackStartY;
+          }
         }
         for (const u of unitItems) {
           const { lw, totalW } = measureUnit(u);
