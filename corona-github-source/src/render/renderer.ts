@@ -6141,15 +6141,15 @@ export class PixelRenderer {
     const cx = Math.round(this.viewW / 2);
     const cy = Math.round(this.viewH / 2);
 
-    const arrowW = isPortrait ? 30 : 24;
-    const arrowH = isPortrait ? 24 : 20;
-    const gap = isPortrait ? 24 : 20;
+    const triW = isPortrait ? 24 : 20;
+    const triH = isPortrait ? 26 : 22;
+    const gap = isPortrait ? 26 : 22;
 
-    const leftX = Math.round(cx - gap / 2 - arrowW);
+    const leftX = Math.round(cx - gap / 2 - triW);
     const rightX = Math.round(cx + gap / 2);
-    const topY = Math.round(cy - arrowH / 2);
+    const topY = Math.round(cy - triH / 2);
 
-    const drawDirectionArrow = (
+    const drawDirectionTriangle = (
       x: number,
       y: number,
       width: number,
@@ -6158,43 +6158,25 @@ export class PixelRenderer {
       selected: boolean
     ) => {
       const midY = y + height / 2;
-      const headW = Math.round(width * 0.52);
-      const shaftH = Math.round(height * 0.42);
-      const shaftTop = midY - shaftH / 2;
-      const shaftBot = midY + shaftH / 2;
 
-      const traceArrow = (ox = 0, oy = 0) => {
+      const traceTriangle = (ox = 0, oy = 0) => {
         ctx.beginPath();
         if (dir < 0) {
-          // Pointing LEFT (←)
-          const tipX = x + ox;
-          const headBackX = x + headW + ox;
-          const tailX = x + width + ox;
-          ctx.moveTo(tipX, midY + oy);
-          ctx.lineTo(headBackX, y + oy);
-          ctx.lineTo(headBackX, shaftTop + oy);
-          ctx.lineTo(tailX, shaftTop + oy);
-          ctx.lineTo(tailX, shaftBot + oy);
-          ctx.lineTo(headBackX, shaftBot + oy);
-          ctx.lineTo(headBackX, y + height + oy);
+          // Pure triangle pointing LEFT (◀)
+          ctx.moveTo(x + ox, midY + oy);
+          ctx.lineTo(x + width + ox, y + oy);
+          ctx.lineTo(x + width + ox, y + height + oy);
         } else {
-          // Pointing RIGHT (→)
-          const tipX = x + width + ox;
-          const headBackX = x + width - headW + ox;
-          const tailX = x + ox;
-          ctx.moveTo(tipX, midY + oy);
-          ctx.lineTo(headBackX, y + oy);
-          ctx.lineTo(headBackX, shaftTop + oy);
-          ctx.lineTo(tailX, shaftTop + oy);
-          ctx.lineTo(tailX, shaftBot + oy);
-          ctx.lineTo(headBackX, shaftBot + oy);
-          ctx.lineTo(headBackX, y + height + oy);
+          // Pure triangle pointing RIGHT (▶)
+          ctx.moveTo(x + width + ox, midY + oy);
+          ctx.lineTo(x + ox, y + oy);
+          ctx.lineTo(x + ox, y + height + oy);
         }
         ctx.closePath();
       };
 
       ctx.save();
-      // Subtle glow behind the active blue arrow
+      // Subtle warm gold glow behind the active triangle
       if (selected) {
         const pulse = 0.22 + 0.1 * Math.sin(w.elapsed * 5);
         const glow = ctx.createRadialGradient(
@@ -6205,26 +6187,26 @@ export class PixelRenderer {
           midY,
           Math.max(width, height) * 0.78
         );
-        glow.addColorStop(0, `rgba(72, 184, 255, ${pulse.toFixed(2)})`);
-        glow.addColorStop(1, 'rgba(72, 184, 255, 0)');
+        glow.addColorStop(0, `rgba(255, 212, 76, ${pulse.toFixed(2)})`);
+        glow.addColorStop(1, 'rgba(255, 212, 76, 0)');
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(x + width / 2, midY, Math.max(width, height) * 0.78, 0, Math.PI * 2);
         ctx.fill();
       }
 
-      // Soft ground drop shadow so arrows stay crisp over bright snow or dark night
-      traceArrow(1, 2);
+      // Soft drop shadow so triangles stay crisp over bright snow or dark night
+      traceTriangle(1, 2);
       ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
       ctx.fill();
 
-      // Main arrow body (vibrant blue when selected, neutral gray when unselected)
-      traceArrow(0, 0);
+      // Main triangle body (rich gold when selected, neutral gray when unselected)
+      traceTriangle(0, 0);
       const bodyGrad = ctx.createLinearGradient(0, y, 0, y + height);
       if (selected) {
-        bodyGrad.addColorStop(0, '#78ceff');
-        bodyGrad.addColorStop(0.45, '#2b95f6');
-        bodyGrad.addColorStop(1, '#155eb8');
+        bodyGrad.addColorStop(0, '#fff099');
+        bodyGrad.addColorStop(0.45, '#f5c138');
+        bodyGrad.addColorStop(1, '#b87e12');
       } else {
         bodyGrad.addColorStop(0, '#b0b8c2');
         bodyGrad.addColorStop(0.5, '#7f8994');
@@ -6236,27 +6218,20 @@ export class PixelRenderer {
       // Crisp dark contour outline
       ctx.lineWidth = 1.6;
       ctx.lineJoin = 'miter';
-      ctx.strokeStyle = selected ? '#08264d' : '#1a2028';
+      ctx.strokeStyle = selected ? '#4a2f04' : '#1a2028';
       ctx.stroke();
 
-      // Subtle top bevel gleam along the shaft
-      ctx.fillStyle = selected ? 'rgba(220, 246, 255, 0.75)' : 'rgba(230, 236, 244, 0.45)';
-      if (dir < 0) {
-        ctx.fillRect(Math.round(x + headW), Math.round(shaftTop + 1), Math.max(2, width - headW - 2), 1.5);
-      } else {
-        ctx.fillRect(Math.round(x + 2), Math.round(shaftTop + 1), Math.max(2, width - headW - 2), 1.5);
-      }
       ctx.restore();
     };
 
     const leftActive = v.side === -1;
     const rightActive = v.side === 1;
 
-    drawDirectionArrow(leftX, topY, arrowW, arrowH, -1, leftActive);
-    this.addHit('villager_dir_left', leftX - 8, topY - 8, arrowW + 16, arrowH + 16);
+    drawDirectionTriangle(leftX, topY, triW, triH, -1, leftActive);
+    this.addHit('villager_dir_left', leftX - 8, topY - 8, triW + 16, triH + 16);
 
-    drawDirectionArrow(rightX, topY, arrowW, arrowH, 1, rightActive);
-    this.addHit('villager_dir_right', rightX - 8, topY - 8, arrowW + 16, arrowH + 16);
+    drawDirectionTriangle(rightX, topY, triW, triH, 1, rightActive);
+    this.addHit('villager_dir_right', rightX - 8, topY - 8, triW + 16, triH + 16);
   }
 
   private drawEnemies(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
@@ -8088,30 +8063,7 @@ export class PixelRenderer {
 
         ctx.save();
 
-        // Soft glowing aura & tactile circular medallion behind the centered worker icon
-        if (ease > 0.12) {
-          const ringAlpha = ease;
-          const pulse = 0.24 + 0.12 * Math.sin(w.elapsed * 5.2);
-          const halo = ctx.createRadialGradient(curX, curY, medR * 0.45, curX, curY, medR + 11);
-          halo.addColorStop(0, `rgba(255, 224, 102, ${(pulse * ringAlpha).toFixed(2)})`);
-          halo.addColorStop(1, 'rgba(255, 224, 102, 0)');
-          ctx.fillStyle = halo;
-          ctx.beginPath();
-          ctx.arc(curX, curY, medR + 11, 0, Math.PI * 2);
-          ctx.fill();
-
-          ctx.globalAlpha = 0.92 * ringAlpha;
-          ctx.fillStyle = 'rgba(10, 18, 30, 0.88)';
-          ctx.beginPath();
-          ctx.arc(curX, curY, medR, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.strokeStyle = '#ffe066';
-          ctx.lineWidth = 1.6;
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-        }
-
-        // Crisp enlarged pixel-art worker icon centered at (curX, curY)
+        // Crisp enlarged pixel-art worker icon centered at (curX, curY) — no circle around it!
         ctx.save();
         ctx.translate(Math.round(curX), Math.round(curY));
         ctx.scale(curScale, curScale);
