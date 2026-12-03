@@ -8625,19 +8625,19 @@ export class PixelRenderer {
     const isNarrow = this.viewW < 420;
     const maxBubbleW = Math.min(232, this.viewW - 18);
     const padX = 7;
-    const skipW = 28;
+    const skipW = 32;
+    const skipH = 12;
+    const skipGap = 3;
     const maxTextW = Math.max(96, maxBubbleW - padX * 2);
 
-    // Measure & wrap dialogue lines accurately so the comic bubble fits snugly around text
+    // Measure & wrap dialogue lines accurately using full bubble width (OK ✕ sits cleanly ABOVE the bubble!)
     ctx.font = 'bold 6.8px "Silkscreen", monospace';
     const words = text.split(' ');
     const lines: string[] = [];
     let cur = '';
     for (const word of words) {
       const candidate = (cur + ' ' + word).trim();
-      // Reserve space on the first line for the top-right Skip/Dismiss chip so text never overlaps it
-      const lineLimit = lines.length === 0 ? maxTextW - skipW - 5 : maxTextW;
-      if (ctx.measureText(candidate).width > lineLimit && cur.length > 0) {
+      if (ctx.measureText(candidate).width > maxTextW && cur.length > 0) {
         lines.push(cur.trim());
         cur = word;
       } else {
@@ -8648,8 +8648,8 @@ export class PixelRenderer {
 
     // Measure actual widest line to size the comic bubble cleanly
     let contentW = 0;
-    lines.forEach((line, idx) => {
-      const lw = ctx.measureText(line).width + (idx === 0 ? skipW + 6 : 0);
+    lines.forEach((line) => {
+      const lw = ctx.measureText(line).width;
       if (lw > contentW) contentW = lw;
     });
     if (controlsText) {
@@ -8658,17 +8658,18 @@ export class PixelRenderer {
       if (cw > contentW) contentW = cw;
     }
 
-    const bw = Math.round(Math.max(122, Math.min(maxBubbleW, contentW + padX * 2 + 4)));
+    const bw = Math.round(Math.max(108, Math.min(maxBubbleW, contentW + padX * 2 + 4)));
     const lineStep = 9;
     const boxH = 10 + lines.length * lineStep + (showControls ? 9 : 1);
     const tailH = 7;
 
-    // Anchor comic speech bubble right above the Spirit's head!
+    // Anchor comic speech bubble right above the Spirit's head, leaving top room for the external OK ✕ button!
     const spiritScreenX = Math.round(spiritX - camX);
     const spiritHeadY = Math.round(spiritY + this.worldOffsetY - 23);
     const spiritOnScreen = spiritScreenX >= 6 && spiritScreenX <= this.viewW - 6;
 
-    const topMinY = (isNarrow ? 40 : 24) + (w.activeCommand !== 'none' || w.commandFeedback ? 16 : 0);
+    const topMinY =
+      (isNarrow ? 38 : 22) + skipH + skipGap + (w.activeCommand !== 'none' || w.commandFeedback ? 14 : 0);
     // Slightly favor the side the spirit is facing, while keeping the bubble cleanly within screen bounds
     const desiredBx = Math.round(spiritScreenX - bw * 0.5 + spiritFacing * 10);
     const bx = Math.max(8, Math.min(this.viewW - bw - 8, desiredBx));
@@ -8717,7 +8718,7 @@ export class PixelRenderer {
     ctx.fillStyle = '#d8f9ff';
     ctx.font = 'bold 6.8px "Silkscreen", monospace';
     lines.forEach((line, idx) => {
-      ctx.fillText(line, bx + padX, by + 10.5 + idx * lineStep);
+      ctx.fillText(line, bx + padX, by + 10.5 + idx * lineStep, bw - padX * 2);
     });
 
     if (showControls) {
@@ -8726,18 +8727,18 @@ export class PixelRenderer {
       ctx.fillText(controlsText, bx + padX, by + 10.5 + lines.length * lineStep + 0.5, bw - padX * 2);
     }
 
-    // Subtle Skip / Dismiss button on top-right of speech bubble (sends Spirit back to blue button!)
-    const skipX = bx + bw - skipW - 3;
-    const skipY = by + 3;
-    ctx.fillStyle = 'rgba(20, 36, 56, 0.88)';
-    ctx.fillRect(skipX, skipY, skipW, 10);
-    ctx.strokeStyle = 'rgba(126, 245, 255, 0.55)';
-    ctx.strokeRect(skipX + 0.5, skipY + 0.5, skipW - 1, 9);
+    // External Skip / Dismiss ("OK ✕") button cleanly ABOVE the top-right corner of the speech bubble!
+    const skipX = bx + bw - skipW;
+    const skipY = Math.max(4, by - skipH - skipGap);
+    ctx.fillStyle = 'rgba(12, 24, 40, 0.94)';
+    ctx.fillRect(skipX, skipY, skipW, skipH);
+    ctx.strokeStyle = 'rgba(126, 245, 255, 0.78)';
+    ctx.strokeRect(skipX + 0.5, skipY + 0.5, skipW - 1, skipH - 1);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#9fe8ff';
-    ctx.font = 'bold 5.5px "Silkscreen", monospace';
-    ctx.fillText(tut ? t('tut_skip') : 'OK ✕', skipX + skipW / 2, skipY + 7);
-    this.addHit('tutorial_skip', skipX - 4, skipY - 4, skipW + 8, 18);
+    ctx.fillStyle = '#aef0ff';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
+    ctx.fillText(tut ? t('tut_skip') : 'OK ✕', skipX + skipW / 2, skipY + 8.5, skipW - 4);
+    this.addHit('tutorial_skip', skipX - 5, skipY - 5, skipW + 10, skipH + 9);
 
     ctx.restore();
     ctx.textAlign = 'left';
