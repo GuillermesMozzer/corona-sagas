@@ -341,12 +341,9 @@ export class PixelRenderer {
     }
     this.drawSnowParticles(ctx, w);
 
-    // 4. Floating Coin Placeholder, Flying Coins, Selected Villager Picker & Guiding Spirit (rendered above water so it swoops out of/into the bottom-right blue button!)
+    // 4. Floating Coin Placeholder, Flying Coins & Guiding Spirit (rendered above water so it swoops out of/into the bottom-right blue button!)
     if (w.mode === 'playing' && w.activePrompt) {
       this.drawFloatingPrompt(ctx, w, camX);
-    }
-    if (w.mode === 'playing' && w.selectedVillagerId) {
-      this.drawSelectedVillagerPicker(ctx, w, camX);
     }
     this.drawFlyingCoins(ctx, w, camX);
     if (w.mode === 'playing') {
@@ -363,6 +360,9 @@ export class PixelRenderer {
       this.drawLoginOverlay(ctx, w);
     } else {
       this.drawHud(ctx, w);
+      if (w.mode === 'playing' && w.selectedVillagerId) {
+        this.drawSelectedVillagerPicker(ctx, w);
+      }
       const spiritSpeaking =
         w.mode === 'playing' &&
         (Boolean(w.tutorial?.active) || Boolean(w.spiritAdvisor && w.spiritAdvisor.phase === 'active'));
@@ -6106,95 +6106,132 @@ export class PixelRenderer {
     }
   }
 
-  private drawSelectedVillagerPicker(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+  private drawSelectedVillagerPicker(ctx: CanvasRenderingContext2D, w: WorldState): void {
     const v = w.villagers.find(
       (item) => item.id === w.selectedVillagerId && item.role !== 'wanderer' && item.state !== 'embarked'
     );
     if (!v) return;
 
-    let baseY = GROUND_Y;
-    if (v.role === 'archer' && v.assignedTowerId) {
-      const tw = w.towers.find((item) => item.id === v.assignedTowerId && item.level > 0 && !item.destroyed);
-      if (tw && Math.abs(v.x - tw.x) < 11) {
-        baseY = GROUND_Y - getTowerHeight(tw.level) - 2;
+    const isPortrait = this.viewH > this.viewW;
+    const cx = Math.round(this.viewW / 2);
+    const cy = Math.round(this.viewH / 2);
+
+    const arrowW = isPortrait ? 30 : 24;
+    const arrowH = isPortrait ? 24 : 20;
+    const gap = isPortrait ? 24 : 20;
+
+    const leftX = Math.round(cx - gap / 2 - arrowW);
+    const rightX = Math.round(cx + gap / 2);
+    const topY = Math.round(cy - arrowH / 2);
+
+    const drawDirectionArrow = (
+      x: number,
+      y: number,
+      width: number,
+      height: number,
+      dir: -1 | 1,
+      selected: boolean
+    ) => {
+      const midY = y + height / 2;
+      const headW = Math.round(width * 0.52);
+      const shaftH = Math.round(height * 0.42);
+      const shaftTop = midY - shaftH / 2;
+      const shaftBot = midY + shaftH / 2;
+
+      const traceArrow = (ox = 0, oy = 0) => {
+        ctx.beginPath();
+        if (dir < 0) {
+          // Pointing LEFT (←)
+          const tipX = x + ox;
+          const headBackX = x + headW + ox;
+          const tailX = x + width + ox;
+          ctx.moveTo(tipX, midY + oy);
+          ctx.lineTo(headBackX, y + oy);
+          ctx.lineTo(headBackX, shaftTop + oy);
+          ctx.lineTo(tailX, shaftTop + oy);
+          ctx.lineTo(tailX, shaftBot + oy);
+          ctx.lineTo(headBackX, shaftBot + oy);
+          ctx.lineTo(headBackX, y + height + oy);
+        } else {
+          // Pointing RIGHT (→)
+          const tipX = x + width + ox;
+          const headBackX = x + width - headW + ox;
+          const tailX = x + ox;
+          ctx.moveTo(tipX, midY + oy);
+          ctx.lineTo(headBackX, y + oy);
+          ctx.lineTo(headBackX, shaftTop + oy);
+          ctx.lineTo(tailX, shaftTop + oy);
+          ctx.lineTo(tailX, shaftBot + oy);
+          ctx.lineTo(headBackX, shaftBot + oy);
+          ctx.lineTo(headBackX, y + height + oy);
+        }
+        ctx.closePath();
+      };
+
+      ctx.save();
+      // Subtle glow behind the active blue arrow
+      if (selected) {
+        const pulse = 0.22 + 0.1 * Math.sin(w.elapsed * 5);
+        const glow = ctx.createRadialGradient(
+          x + width / 2,
+          midY,
+          2,
+          x + width / 2,
+          midY,
+          Math.max(width, height) * 0.78
+        );
+        glow.addColorStop(0, `rgba(72, 184, 255, ${pulse.toFixed(2)})`);
+        glow.addColorStop(1, 'rgba(72, 184, 255, 0)');
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(x + width / 2, midY, Math.max(width, height) * 0.78, 0, Math.PI * 2);
+        ctx.fill();
       }
-    }
 
-    const sx = Math.round(v.x - camX);
-    const screenY = baseY + this.worldOffsetY;
+      // Soft ground drop shadow so arrows stay crisp over bright snow or dark night
+      traceArrow(1, 2);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+      ctx.fill();
 
-    const pw = 88;
-    const ph = 32;
-    const px = Math.max(6, Math.min(this.viewW - pw - 6, Math.round(sx - pw / 2)));
-    const py = Math.max(46, Math.round(screenY - 56));
+      // Main arrow body (vibrant blue when selected, neutral gray when unselected)
+      traceArrow(0, 0);
+      const bodyGrad = ctx.createLinearGradient(0, y, 0, y + height);
+      if (selected) {
+        bodyGrad.addColorStop(0, '#78ceff');
+        bodyGrad.addColorStop(0.45, '#2b95f6');
+        bodyGrad.addColorStop(1, '#155eb8');
+      } else {
+        bodyGrad.addColorStop(0, '#b0b8c2');
+        bodyGrad.addColorStop(0.5, '#7f8994');
+        bodyGrad.addColorStop(1, '#545d68');
+      }
+      ctx.fillStyle = bodyGrad;
+      ctx.fill();
 
-    // Pixel-art selector box
-    ctx.fillStyle = 'rgba(7, 14, 24, 0.94)';
-    ctx.fillRect(px, py, pw, ph);
-    ctx.strokeStyle = '#efc462';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(px + 0.5, py + 0.5, pw - 1, ph - 1);
+      // Crisp dark contour outline
+      ctx.lineWidth = 1.6;
+      ctx.lineJoin = 'miter';
+      ctx.strokeStyle = selected ? '#08264d' : '#1a2028';
+      ctx.stroke();
 
-    // Small downward pointer triangle toward the villager
-    const tipX = Math.max(px + 8, Math.min(px + pw - 8, sx));
-    ctx.fillStyle = '#efc462';
-    ctx.fillRect(tipX - 2, py + ph, 5, 1);
-    ctx.fillRect(tipX - 1, py + ph + 1, 3, 1);
-    ctx.fillRect(tipX, py + ph + 2, 1, 1);
-
-    const roleLabel =
-      v.role === 'archer'
-        ? t('role_archer')
-        : v.role === 'builder'
-          ? t('role_builder')
-          : v.role === 'warrior'
-            ? t('role_warrior')
-            : v.role === 'producer'
-              ? t('role_producer')
-              : t('role_peasant');
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 6px "Silkscreen", monospace';
-    ctx.fillText(roleLabel, px + 5, py + 9);
-
-    // Tiny close [x] button on top-right
-    const cxX = px + pw - 12;
-    const cxY = py + 2;
-    ctx.fillStyle = '#3b1822';
-    ctx.fillRect(cxX, cxY, 10, 9);
-    ctx.fillStyle = '#ffd4dc';
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 6.5px "Silkscreen", monospace';
-    ctx.fillText('×', cxX + 5, cxY + 7);
-    this.addHit('villager_dir_close', cxX - 2, cxY - 2, 14, 13);
-
-    // Left [◀ ESQ] and Right [DIR ▶] arrow buttons
-    const btnY = py + 13;
-    const btnH = 15;
-    const btnW = 38;
+      // Subtle top bevel gleam along the shaft
+      ctx.fillStyle = selected ? 'rgba(220, 246, 255, 0.75)' : 'rgba(230, 236, 244, 0.45)';
+      if (dir < 0) {
+        ctx.fillRect(Math.round(x + headW), Math.round(shaftTop + 1), Math.max(2, width - headW - 2), 1.5);
+      } else {
+        ctx.fillRect(Math.round(x + 2), Math.round(shaftTop + 1), Math.max(2, width - headW - 2), 1.5);
+      }
+      ctx.restore();
+    };
 
     const leftActive = v.side === -1;
-    ctx.fillStyle = leftActive ? '#2c4466' : '#142033';
-    ctx.fillRect(px + 4, btnY, btnW, btnH);
-    ctx.strokeStyle = leftActive ? '#7ef5ff' : '#efc462';
-    ctx.strokeRect(px + 4.5, btnY + 0.5, btnW - 1, btnH - 1);
-    ctx.fillStyle = leftActive ? '#b8f7ff' : '#ffe58a';
-    ctx.font = 'bold 7px "Silkscreen", monospace';
-    ctx.fillText(`◀ ${t('dir_left_short')}`, px + 4 + btnW / 2, btnY + 10.5);
-    this.addHit('villager_dir_left', px + 2, btnY - 1, btnW + 3, btnH + 3);
-
-    const rightX = px + pw - btnW - 4;
     const rightActive = v.side === 1;
-    ctx.fillStyle = rightActive ? '#2c4466' : '#142033';
-    ctx.fillRect(rightX, btnY, btnW, btnH);
-    ctx.strokeStyle = rightActive ? '#7ef5ff' : '#efc462';
-    ctx.strokeRect(rightX + 0.5, btnY + 0.5, btnW - 1, btnH - 1);
-    ctx.fillStyle = rightActive ? '#b8f7ff' : '#ffe58a';
-    ctx.fillText(`${t('dir_right_short')} ▶`, rightX + btnW / 2, btnY + 10.5);
-    this.addHit('villager_dir_right', rightX - 1, btnY - 1, btnW + 3, btnH + 3);
 
-    ctx.textAlign = 'left';
+    drawDirectionArrow(leftX, topY, arrowW, arrowH, -1, leftActive);
+    this.addHit('villager_dir_left', leftX - 8, topY - 8, arrowW + 16, arrowH + 16);
+
+    drawDirectionArrow(rightX, topY, arrowW, arrowH, 1, rightActive);
+    this.addHit('villager_dir_right', rightX - 8, topY - 8, arrowW + 16, arrowH + 16);
   }
 
   private drawEnemies(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
