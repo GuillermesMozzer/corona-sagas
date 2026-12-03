@@ -7094,19 +7094,6 @@ export class PixelRenderer {
       const depCenterX = centerX - btnOffset;
       const wdCenterX = centerX + btnOffset;
 
-      // Subtle tactile touch pads behind Banker Deposit & Withdraw on mobile
-      if (isMobile) {
-        ctx.fillStyle = 'rgba(10, 18, 30, 0.56)';
-        ctx.fillRect(depCenterX - 15, coinRowY - 5, 30, 22);
-        ctx.strokeStyle = 'rgba(247, 210, 101, 0.55)';
-        ctx.strokeRect(depCenterX - 14.5, coinRowY - 4.5, 29, 21);
-
-        ctx.fillStyle = 'rgba(10, 18, 30, 0.56)';
-        ctx.fillRect(wdCenterX - 15, coinRowY - 5, 30, 22);
-        ctx.strokeStyle = balance > 0 ? 'rgba(111, 232, 123, 0.55)' : 'rgba(130, 150, 170, 0.35)';
-        ctx.strokeRect(wdCenterX - 14.5, coinRowY - 4.5, 29, 21);
-      }
-
       // Left control: Deposit Slot (1 coin per click, jumping from monarch into this slot!)
       const depSize = isMobile ? 11 : 7;
       const depSlotX = Math.round(depCenterX - depSize / 2);
@@ -7135,7 +7122,7 @@ export class PixelRenderer {
       return;
     }
 
-    // 3. STANDARD COMMAND PROMPTS — pure iconic coin/diamond slots & material icons (zero floating text phrases!)
+    // 3. STANDARD COMMAND PROMPTS — pure iconic coin/diamond slots & material icons (zero floating text phrases or dark backing box!)
     const isLargeCost = pr.cost > 10;
     const slotSize = isMobile ? 10 : 7;
     const slotStep = isMobile ? 13 : 10;
@@ -7161,19 +7148,6 @@ export class PixelRenderer {
       : 18 + (matItems.length > 0 ? 12 : 0);
     const hitTop = isMobile ? coinRowY - 18 : coinRowY - 5;
     this.addHit('prompt_coin_slot', Math.round(centerX - hitW / 2), hitTop, hitW, hitH);
-
-    // Subtle tactile touch-pad halo around the coin slots on mobile so players can clearly see & hit the tap zone!
-    if (isMobile) {
-      const padW = Math.max(slotsW + 18, 52);
-      const padH = slotSize + 10;
-      const padX = Math.round(centerX - padW / 2);
-      const padY = coinRowY - 5;
-      ctx.fillStyle = 'rgba(10, 18, 30, 0.50)';
-      ctx.fillRect(padX, padY, padW, padH);
-      ctx.strokeStyle = isDiamond ? 'rgba(126, 245, 255, 0.50)' : 'rgba(247, 210, 101, 0.50)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(padX + 0.5, padY + 0.5, padW - 1, padH - 1);
-    }
 
     // Floating Coin / Diamond Slots
     if (isLargeCost) {
