@@ -25,6 +25,9 @@ class ProceduralAudio {
   private musicVolume = 3; // 0..5
   private sfxVolume = 4; // 0..5
   private lastHoofTime = 0;
+  private lastAnimalSoundTime = 0;
+  private listenerX = 0;
+  private listenerViewHalfW = 240;
   private musicInterval: number | null = null;
   private currentIntervalMs = 0;
   private musicStep = 0;
@@ -808,15 +811,65 @@ class ProceduralAudio {
     }
   }
 
-  private getSfxTarget(): { ctx: AudioContext; out: GainNode } | null {
+  public setListener(worldX: number, viewWidth = 480): void {
+    this.listenerX = worldX;
+    this.listenerViewHalfW = Math.max(120, viewWidth * 0.5);
+  }
+
+  private getSfxTarget(
+    worldX?: number,
+    maxDistOverride?: number
+  ): { ctx: AudioContext; out: AudioNode } | null {
     if (!this.sfxEnabled || this.sfxVolume <= 0) return null;
     if (!this.ctx) this.unlock();
     if (!this.ctx || !this.sfxMasterGain || this.ctx.state !== 'running') return null;
-    return { ctx: this.ctx, out: this.sfxMasterGain };
+
+    if (worldX === undefined) {
+      return { ctx: this.ctx, out: this.sfxMasterGain };
+    }
+
+    const dx = worldX - this.listenerX;
+    const dist = Math.abs(dx);
+    const nearDist = 52;
+    const farDist = maxDistOverride ?? Math.max(300, Math.min(440, this.listenerViewHalfW * 1.75));
+    if (dist >= farDist) return null;
+
+    let atten = 1;
+    if (dist > nearDist) {
+      const t = 1 - (dist - nearDist) / Math.max(1, farDist - nearDist);
+      // Smooth quadratic falloff: crisp nearby, progressively softer as you ride away, silent off-screen
+      atten = t * t;
+    }
+    if (atten < 0.025) return null;
+
+    const spatialGain = this.ctx.createGain();
+    spatialGain.gain.value = atten;
+
+    // Gentle distance low-pass filter so distant hammering/animals sound naturally muffled by air
+    let entry: AudioNode = spatialGain;
+    if (atten < 0.72) {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 520 + atten * 3600;
+      lp.connect(spatialGain);
+      entry = lp;
+    }
+
+    // Subtle stereo panning toward the sound's side relative to the monarch
+    if (typeof this.ctx.createStereoPanner === 'function') {
+      const panner = this.ctx.createStereoPanner();
+      panner.pan.value = Math.max(-0.78, Math.min(0.78, dx / Math.max(150, this.listenerViewHalfW * 1.1)));
+      spatialGain.connect(panner);
+      panner.connect(this.sfxMasterGain);
+    } else {
+      spatialGain.connect(this.sfxMasterGain);
+    }
+
+    return { ctx: this.ctx, out: entry };
   }
 
-  public playCoinDrop(): void {
-    const t = this.getSfxTarget();
+  public playCoinDrop(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -833,8 +886,8 @@ class ProceduralAudio {
     osc.stop(now + 0.15);
   }
 
-  public playCoinPickup(): void {
-    const t = this.getSfxTarget();
+  public playCoinPickup(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -852,8 +905,8 @@ class ProceduralAudio {
     });
   }
 
-  public playBuildComplete(): void {
-    const t = this.getSfxTarget();
+  public playBuildComplete(worldX?: number): void {
+    const t = this.getSfxTarget(worldX, worldX !== undefined ? 520 : undefined);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -872,8 +925,8 @@ class ProceduralAudio {
     });
   }
 
-  public playHammer(): void {
-    const t = this.getSfxTarget();
+  public playHammer(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -890,8 +943,8 @@ class ProceduralAudio {
     osc.stop(now + 0.08);
   }
 
-  public playBowShot(): void {
-    const t = this.getSfxTarget();
+  public playBowShot(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -908,8 +961,8 @@ class ProceduralAudio {
     osc.stop(now + 0.1);
   }
 
-  public playHit(): void {
-    const t = this.getSfxTarget();
+  public playHit(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -926,8 +979,8 @@ class ProceduralAudio {
     osc.stop(now + 0.11);
   }
 
-  public playHorn(dark = false): void {
-    const t = this.getSfxTarget();
+  public playHorn(dark = false, worldX?: number): void {
+    const t = this.getSfxTarget(worldX, worldX !== undefined ? 900 : undefined);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -962,8 +1015,8 @@ class ProceduralAudio {
     osc2.stop(now + 1.1);
   }
 
-  public playCrownKnock(): void {
-    const t = this.getSfxTarget();
+  public playCrownKnock(worldX?: number): void {
+    const t = this.getSfxTarget(worldX, worldX !== undefined ? 950 : undefined);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -982,8 +1035,8 @@ class ProceduralAudio {
     });
   }
 
-  public playHoof(sprinting: boolean): void {
-    const t = this.getSfxTarget();
+  public playHoof(sprinting: boolean, worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -1004,8 +1057,68 @@ class ProceduralAudio {
     osc.stop(now + 0.05);
   }
 
-  public playCoinSlot(): void {
-    const t = this.getSfxTarget();
+  public playAnimalSound(kind: 'deer' | 'rabbit', mode: 'move' | 'hit', worldX?: number): void {
+    const t = this.getSfxTarget(worldX, 340);
+    if (!t) return;
+    const { ctx, out } = t;
+    const now = ctx.currentTime;
+    if (mode === 'move') {
+      if (now - this.lastAnimalSoundTime < 0.75) return;
+      this.lastAnimalSoundTime = now;
+    }
+
+    if (mode === 'hit') {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const startF = kind === 'deer' ? 320 : 620;
+      const endF = kind === 'deer' ? 160 : 340;
+      osc.frequency.setValueAtTime(startF, now);
+      osc.frequency.exponentialRampToValueAtTime(endF, now + 0.11);
+      gain.gain.setValueAtTime(0.045, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.13);
+      return;
+    }
+
+    if (kind === 'deer') {
+      // Soft woodland hoof step / muted deer snort in grass
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(165 + Math.random() * 35, now);
+      osc.frequency.exponentialRampToValueAtTime(82, now + 0.07);
+      gain.gain.setValueAtTime(0.024, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(now);
+      osc.stop(now + 0.095);
+      return;
+    }
+
+    // Rabbit: delicate grass rustle / hop
+    const src = ctx.createBufferSource();
+    src.buffer = this.ensureNoiseBuffer(ctx);
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1900 + Math.random() * 600, now);
+    filter.Q.value = 1.6;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0.022, now);
+    gain.gain.exponentialRampToValueAtTime(0.0005, now + 0.065);
+    src.connect(filter);
+    filter.connect(gain);
+    gain.connect(out);
+    src.start(now);
+    src.stop(now + 0.075);
+  }
+
+  public playCoinSlot(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;
@@ -1022,8 +1135,8 @@ class ProceduralAudio {
     osc.stop(now + 0.13);
   }
 
-  public playOrder(side: -1 | 1): void {
-    const t = this.getSfxTarget();
+  public playOrder(side: -1 | 1, worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
     if (!t) return;
     const { ctx, out } = t;
     const now = ctx.currentTime;

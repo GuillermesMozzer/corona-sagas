@@ -1981,7 +1981,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
     if (m && m.coins < m.maxCoins) {
       m.coins += 1;
       w.resources.gold = m.coins;
-      sound.playCoinPickup();
+      sound.playCoinPickup(fc.targetX);
       spawnBurst(w, m.x, GROUND_Y - 16 - m.flyY, 4, '#ffe066', 'spark', 24);
     } else {
       w.banker.balance += 1;
@@ -1999,7 +1999,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       if (fc.targetId === 0 || m === w.monarchs[0]) {
         w.resources.gold = m.coins;
       }
-      sound.playCoinPickup();
+      sound.playCoinPickup(fc.targetX);
       spawnBurst(w, m.x, GROUND_Y - 18 - m.flyY, 5, '#ffe066', 'spark', 28);
     } else if (m) {
       // Pouch filled mid-flight: drop gently on the ground so no coin is ever lost
@@ -2008,7 +2008,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
     return;
   }
 
-  sound.playCoinSlot();
+  sound.playCoinSlot(fc.targetX);
   spawnBurst(w, fc.targetX, fc.targetY, 6, fc.currency === 'diamond' ? '#7ef5ff' : '#ffe066', 'spark', 28);
 
   if (fc.targetType === 'banker') {
@@ -2025,7 +2025,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       v.state = 'walking_to_center';
       w.stats.villagersRecruited += 1;
       markActionClassCompleted(w, 'wanderer');
-      sound.playCoinPickup();
+      sound.playCoinPickup(fc.targetX);
       spawnBurst(w, v.x, GROUND_Y - 12, 8, '#f7d265', 'spark', 32);
     } else {
       spawnCoin(w, fc.targetX, GROUND_Y - 14, 0, -40, true, 0.2);
@@ -2061,7 +2061,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.hall.coinsPaid = 0;
       w.hall.level += 1;
       markActionClassCompleted(w, prevLevel === 0 ? 'hall_fire' : 'hall_upgrade');
-      sound.playBuildComplete();
+      sound.playBuildComplete(fc.targetX);
       spawnBurst(w, w.hall.x, GROUND_Y - 26, 20, '#ffba52', 'ember', 60);
       if (w.hall.level === 1) {
         for (const shop of w.shops) {
@@ -2117,7 +2117,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.forge.buildProgress = 0;
       w.forge.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'forge_build');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       showBanner(w, 'FORJA EM CONSTRUÇÃO!', 'Construtores erguendo a Forja de Ferro!', '#ff9b52');
     }
     return;
@@ -2141,7 +2141,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.forge.smeltQueue += 1;
       w.forge.smelting = true;
       markActionClassCompleted(w, 'forge_smelt');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       spawnBurst(w, w.forge.x, GROUND_Y - 18, 10, '#ff8f3b', 'ember', 40);
     }
     return;
@@ -2167,7 +2167,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         buff.coinsPaid = 0;
         buff.active = true;
         markActionClassCompleted(w, fc.targetType);
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         spawnBurst(w, buff.x, GROUND_Y - 24, 24, kind === 'construction' ? '#7ef5ff' : '#ff9b52', 'spark', 70);
         syncCurrentIslandProgress(w);
         const bothActive = isConstructionBuffActive(w) && isForgeBuffActive(w);
@@ -2205,7 +2205,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         shop.built = true;
         shop.stock += 1;
         markActionClassCompleted(w, `shop_${shop.kind}`);
-        sound.playBuildComplete();
+        sound.playBuildComplete(fc.targetX);
         spawnBurst(w, shop.x, GROUND_Y - 18, 10, '#f3d478', 'spark', 36);
       }
     }
@@ -2233,7 +2233,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         farm.buildProgress = 0;
         farm.orderedAt = stampOrderSeq(w);
         markActionClassCompleted(w, farm.level === 0 ? 'farm_build' : 'farm_upgrade');
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
       }
     }
     return;
@@ -2270,7 +2270,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w,
           tower.destroyed ? 'tower_reform' : tower.level === 0 ? 'tower_build' : 'tower_upgrade'
         );
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
         const hasBuilders = w.villagers.some((v) => v.role === 'builder');
         if (!hasBuilders) {
           showBanner(w, 'CONSTRUTOR NECESSÁRIO', 'Contrate um errante e forje um Martelo!', '#8fd3ff');
@@ -2299,7 +2299,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         w.boat.underConstruction = true;
         w.boat.orderedAt = stampOrderSeq(w);
         markActionClassCompleted(w, 'boat_build');
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
         showBanner(w, 'CASCO DO DRAKKAR PAGO!', 'Seus construtores estão finalizando o barco!', '#efc462');
       }
     }
@@ -2325,7 +2325,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         w.dock.underConstruction = true;
         w.dock.orderedAt = stampOrderSeq(w);
         markActionClassCompleted(w, 'dock_build');
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
         showBanner(w, 'PORTO PAGO!', 'Seus construtores estão erguendo o cais!', '#efc462');
       }
     }
@@ -2343,7 +2343,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.boat.sailCoinsPaid = Math.min(BOAT_SAIL_COST, w.boat.sailCoinsPaid + 1);
       if (w.boat.sailCoinsPaid >= BOAT_SAIL_COST) {
         markActionClassCompleted(w, 'boat_sail');
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         syncCurrentIslandProgress(w);
         w.worldMapContext = 'sail';
         w.mode = 'world_map';
@@ -2394,8 +2394,8 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         m.maxCoins = Math.max(30, 30 + Math.max(0, w.hall.level - 1) * 5 + armorBonuses.pouchBonus);
         if (armorDef.crownShield) m.crownShieldReady = true;
         markActionClassCompleted(w, 'forge_armor');
-        sound.playHorn(false);
-        sound.playBuildComplete();
+        sound.playHorn(false, fc.targetX);
+        sound.playBuildComplete(fc.targetX);
         spawnBurst(w, w.forge.x, GROUND_Y - 26, 26, metalDef.highlight, 'spark', 72);
         showBanner(
           w,
@@ -2432,8 +2432,8 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         m.weapon = wDef.id;
         m.weaponCooldown = 0;
         markActionClassCompleted(w, 'weapon_shrine');
-        sound.playHorn(false);
-        sound.playBuildComplete();
+        sound.playHorn(false, fc.targetX);
+        sound.playBuildComplete(fc.targetX);
         spawnBurst(w, w.weaponShrine.x, GROUND_Y - 26, 26, wDef.color, 'spark', 74);
         showBanner(
           w,
@@ -2477,7 +2477,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.preciousMine.mineProgress = 0;
       w.preciousMine.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'precious_mine');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       spawnBurst(w, w.preciousMine.x, GROUND_Y - 16, 12, metalDef.highlight, 'spark', 44);
       showBanner(
         w,
@@ -2497,7 +2497,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       w.yggdrasilTree.harvestProgress = 0;
       w.yggdrasilTree.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'yggdrasil');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       spawnBurst(w, w.yggdrasilTree.x, GROUND_Y - 34, 18, '#7eff9e', 'leaf', 52);
       showBanner(
         w,
@@ -2538,7 +2538,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       if (altar.forged) {
         m.weapon = altar.staffId;
         m.weaponCooldown = 0;
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         spawnBurst(w, altar.x, GROUND_Y - 24, 22, wDef.color, 'spark', 64);
         showBanner(w, `${wDef.name.toUpperCase()} EQUIPADO!`, `${wDef.desc} · Use [F] ou o botão no HUD!`, wDef.color);
         saveCampaign(w);
@@ -2547,7 +2547,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
 
       if (fc.currency === 'diamond') {
         altar.diamondsPaid = Math.min(rec.diamondCost, altar.diamondsPaid + 1);
-        sound.playCoinPickup();
+        sound.playCoinPickup(fc.targetX);
         spawnBurst(w, altar.x, GROUND_Y - 24, 14, wDef.color, 'spark', 46);
         if (altar.diamondsPaid >= rec.diamondCost) {
           showBanner(
@@ -2593,8 +2593,8 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         m.weapon = altar.staffId;
         m.weaponCooldown = 0;
         markActionClassCompleted(w, 'staff_forge');
-        sound.playHorn(true);
-        sound.playBuildComplete();
+        sound.playHorn(true, fc.targetX);
+        sound.playBuildComplete(fc.targetX);
         w.screenShake = 0.28;
         spawnBurst(w, altar.x, GROUND_Y - 28, 34, wDef.color, 'spark', 86);
         showBanner(
@@ -2622,8 +2622,8 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         elder.x = elder.cottageX;
         elder.targetX = getCenterX(w);
         markActionClassCompleted(w, 'elder_rescue');
-        sound.playHorn(false);
-        sound.playBuildComplete();
+        sound.playHorn(false, fc.targetX);
+        sound.playBuildComplete(fc.targetX);
         spawnBurst(w, elder.cottageX, GROUND_Y - 18, 22, def.accentColor, 'spark', 64);
         showBanner(
           w,
@@ -2664,8 +2664,8 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       m.ridingElderId = elder.id;
       elder.x = m.x - m.facing * 7;
       markActionClassCompleted(w, 'elder_summon');
-      sound.playHorn(false);
-      sound.playCoinPickup();
+      sound.playHorn(false, fc.targetX);
+      sound.playCoinPickup(fc.targetX);
       spawnBurst(w, m.x, GROUND_Y - 20, 20, def.accentColor, 'spark', 56);
       showBanner(
         w,
@@ -2688,7 +2688,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         w.godShrine.unlocked = true;
         markActionClassCompleted(w, 'god_unlock');
         if (!w.unlockedGods.includes(godDef.id)) w.unlockedGods.push(godDef.id);
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         spawnBurst(w, w.godShrine.x, GROUND_Y - 28, 22, godDef.color, 'spark', 65);
         showBanner(
           w,
@@ -2715,7 +2715,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          sound.playHit();
+          sound.playHit(fc.targetX);
           showBanner(
             w,
             'SÚDITOS INSUFICIENTES!',
@@ -2741,7 +2741,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         w.mountShrine.diamondsPaid = mountDef.diamondCost;
         w.mountShrine.unlocked = true;
         markActionClassCompleted(w, 'mount_unlock');
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         spawnBurst(w, w.mountShrine.x, GROUND_Y - 24, 20, mountDef.accentColor, 'spark', 60);
         showBanner(
           w,
@@ -2765,7 +2765,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         m.roarTimer = 0;
         markActionClassCompleted(w, 'mount_tame');
         if (!w.unlockedMounts.includes(mountDef.id)) w.unlockedMounts.push(mountDef.id);
-        sound.playHorn(false);
+        sound.playHorn(false, fc.targetX);
         spawnBurst(w, w.mountShrine.x, GROUND_Y - 24, 24, mountDef.accentColor, 'spark', 70);
         showBanner(
           w,
@@ -2798,7 +2798,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       for (let i = 0; i < 4; i++) {
         spawnCoin(w, w.puzzle.x, GROUND_Y - 14, (Math.random() - 0.5) * 70, -70 - Math.random() * 35, false, 0.3);
       }
-      sound.playHorn(false);
+      sound.playHorn(false, fc.targetX);
       spawnBurst(w, w.puzzle.x, GROUND_Y - 26, 24, '#7ef5ff', 'spark', 72);
       showBanner(
         w,
@@ -2843,7 +2843,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w,
           wall.destroyed ? 'wall_reform' : wall.level === 0 ? 'wall_build' : 'wall_upgrade'
         );
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
         const hasBuilders = w.villagers.some((v) => v.role === 'builder');
         if (!hasBuilders) {
           showBanner(w, 'CONSTRUTOR NECESSÁRIO', 'Contrate um errante e forje um Martelo!', '#8fd3ff');
@@ -2859,7 +2859,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       tree.marked = true;
       tree.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'tree');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       spawnBurst(w, tree.x, GROUND_Y - 18, 6, '#e5c16b', 'spark', 22);
     }
     return;
@@ -2871,7 +2871,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       rock.marked = true;
       rock.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'rock');
-      sound.playHammer();
+      sound.playHammer(fc.targetX);
       spawnBurst(w, rock.x, GROUND_Y - 12, 6, '#cfdbe6', 'stone', 24);
     }
     return;
@@ -2883,7 +2883,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       bush.marked = true;
       bush.orderedAt = stampOrderSeq(w);
       markActionClassCompleted(w, 'berry_bush');
-      sound.playCoinPickup();
+      sound.playCoinPickup(fc.targetX);
       spawnBurst(w, bush.x, GROUND_Y - 10, 6, '#ff5c7a', 'spark', 22);
     }
     return;
@@ -2909,7 +2909,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         camp.breweryBuildProgress = 0;
         camp.orderedAt = stampOrderSeq(w);
         markActionClassCompleted(w, 'brewery_build');
-        sound.playHammer();
+        sound.playHammer(fc.targetX);
         showBanner(w, 'CERVEJARIA ENCOMENDADA!', 'Construtores irão transformar a barraca em Cervejaria!', '#f5c469');
       }
     }
@@ -2924,7 +2924,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         camp.beerCoinsPaid = 0;
         camp.beerStock = Math.min(BREWERY_MAX_BEERS, (camp.beerStock ?? 0) + 1);
         markActionClassCompleted(w, 'brewery_beer');
-        sound.playCoinPickup();
+        sound.playCoinPickup(fc.targetX);
         spawnBurst(w, camp.x, GROUND_Y - 18, 10, '#f7d265', 'spark', 32);
       }
     }
@@ -4020,7 +4020,7 @@ export function triggerMonarchWeapon(w: WorldState, monarchIndex = 0): boolean {
 
 function detonateFireball(w: WorldState, x: number, y: number, primaryEnemy: Enemy | null, damage: number): void {
   w.screenShake = Math.max(w.screenShake, 0.24);
-  sound.playHit();
+  sound.playHit(x);
   spawnBurst(w, x, y, 28, '#ff6a2b', 'ember', 84);
   spawnBurst(w, x, y, 14, '#ffe066', 'spark', 60);
 
@@ -4049,7 +4049,7 @@ function detonateFireball(w: WorldState, x: number, y: number, primaryEnemy: Ene
 
 function detonateIceOrb(w: WorldState, x: number, y: number, primaryEnemy: Enemy | null, damage: number): void {
   w.screenShake = Math.max(w.screenShake, 0.18);
-  sound.playHit();
+  sound.playHit(x);
   spawnBurst(w, x, y, 24, '#7ef2ff', 'spark', 76);
 
   if (primaryEnemy && primaryEnemy.hp > 0) {
@@ -4148,7 +4148,7 @@ function updateMagicProjectiles(w: WorldState, dt: number): void {
         hitEnemy.frozenTimer = 2.0;
         hitEnemy.hp = 0;
         hitEnemy.hitFlash = 0.24;
-        sound.playHit();
+        sound.playHit(hitEnemy.x);
         spawnBurst(w, hitEnemy.x, hitEnemy.y - 10, 14, '#c4f7ff', 'spark', 64);
         handleEnemyKilled(w, hitEnemy);
       }
@@ -4276,8 +4276,8 @@ function damagePortal(w: WorldState, portal: WorldState['portals'][number], dmg:
     portal.destroyed = true;
     portal.spawnQueue = 0;
     w.screenShake = 0.45;
-    sound.playHorn(true);
-    sound.playBuildComplete();
+    sound.playHorn(true, portal.x);
+    sound.playBuildComplete(portal.x);
     spawnBurst(w, portal.x, GROUND_Y - 26, 36, '#7ef5ff', 'shadow', 92);
     spawnBurst(w, portal.x, GROUND_Y - 22, 24, '#ffe58a', 'spark', 75);
     for (let c = 0; c < 10; c++) {
@@ -4553,7 +4553,7 @@ function updateElders(w: WorldState, dt: number): void {
         elder.x = m.x < safe.left ? safe.left + 8 : safe.right - 8;
         elder.targetX = cx + (m.x < cx ? -45 : 45);
         elder.vx = 0;
-        sound.playCoinDrop();
+        sound.playCoinDrop(elder.x);
         spawnBurst(w, elder.x, GROUND_Y - 14, 14, def.accentColor, 'spark', 42);
         showBanner(
           w,
@@ -4704,7 +4704,7 @@ function updateMonarch(
         e.hitFlash = 0.16;
         e.x += m.facing * 12;
         m.wolfBiteCooldown = 0.28;
-        sound.playHit();
+        sound.playHit(e.x);
         spawnBurst(w, e.x, GROUND_Y - 12, 8, '#dceeff', 'spark', 40);
         if (e.hp <= 0) handleEnemyKilled(w, e);
         break;
@@ -4725,7 +4725,7 @@ function updateMonarch(
   const speedAbs = Math.abs(m.vx);
   if (speedAbs > 6) {
     m.animTime += dt * (m.sprinting ? 12.5 : 8);
-    if (isHostPrimary && m.flyY <= 2) sound.playHoof(m.sprinting);
+    if (m.flyY <= 2) sound.playHoof(m.sprinting, m.x);
     if (m.sprinting && Math.random() < dt * 12) {
       spawnParticle(w, {
         x: m.x - m.facing * 10,
@@ -4768,7 +4768,7 @@ function updateMonarch(
   for (const chest of w.chests) {
     if (!chest.opened && Math.abs(m.x - chest.x) < 22) {
       chest.opened = true;
-      sound.playBuildComplete();
+      sound.playBuildComplete(chest.x);
       spawnBurst(w, chest.x, GROUND_Y - 10, 12, '#f7d265', 'spark', 50);
       for (let i = 0; i < chest.coins; i++) {
         spawnCoin(w, chest.x, GROUND_Y - 10, (Math.random() - 0.5) * 90, -70 - Math.random() * 45, false, 0.35);
@@ -4798,7 +4798,7 @@ function updateMonarch(
     w.hall.storedTaxCoins -= take;
     m.coins += take;
     if (isHostPrimary) w.resources.gold = m.coins;
-    sound.playCoinPickup();
+    sound.playCoinPickup(w.hall.x);
     spawnBurst(w, w.hall.x, GROUND_Y - 22, 6, '#f7d265', 'spark', 32);
   }
 
@@ -4824,7 +4824,7 @@ function updateMonarch(
     if (m.hurtCooldown <= 0 && Math.abs(m.x - m.crownX) < 16) {
       m.hasCrown = true;
       m.crownGrounded = false;
-      sound.playCoinPickup();
+      sound.playCoinPickup(m.x);
       spawnBurst(w, m.x, GROUND_Y - 22, 10, '#ffde6b', 'spark', 40);
       showBanner(w, 'COROA RECUPERADA!', 'Mantenha moedas na bolsa para se proteger');
     }
@@ -4911,7 +4911,7 @@ function updateForgeAndRegrowth(w: WorldState, dt: number): void {
       w.forge.smelting = w.forge.smeltQueue > 0;
       const produced = getForgeIronOutput(w);
       w.resources.iron += produced;
-      sound.playBuildComplete();
+      sound.playBuildComplete(w.forge.x);
       spawnBurst(w, w.forge.x, GROUND_Y - 18, 12, '#b8d0e6', 'spark', 45);
       showBanner(w, 'FERRO FORJADO!', `+${produced} Ferro adicionado ao estoque!`, '#b8d0e6');
     }
@@ -5424,7 +5424,7 @@ function updateBanker(w: WorldState, dt: number): void {
     if ((b.carriedCoins ?? 0) > 0) {
       b.balance += b.carriedCoins ?? 0;
       b.carriedCoins = 0;
-      sound.playCoinPickup();
+      sound.playCoinPickup(b.x);
       spawnBurst(w, b.x, GROUND_Y - 16, 10, '#f7d265', 'spark', 36);
     }
   };
@@ -5462,7 +5462,7 @@ function updateBanker(w: WorldState, dt: number): void {
       if (walkBankerToward(fullLeft.x, 48)) {
         b.carriedCoins = (b.carriedCoins ?? 0) + fullLeft.storedCoins;
         fullLeft.storedCoins = 0;
-        sound.playCoinPickup();
+        sound.playCoinPickup(fullLeft.x);
         spawnBurst(w, fullLeft.x, GROUND_Y - 14, 8, '#f7d265', 'spark', 32);
       }
     } else {
@@ -5489,7 +5489,7 @@ function updateBanker(w: WorldState, dt: number): void {
       if (walkBankerToward(fullRight.x, 48)) {
         b.carriedCoins = (b.carriedCoins ?? 0) + fullRight.storedCoins;
         fullRight.storedCoins = 0;
-        sound.playCoinPickup();
+        sound.playCoinPickup(fullRight.x);
         spawnBurst(w, fullRight.x, GROUND_Y - 14, 8, '#f7d265', 'spark', 32);
       }
     } else {
@@ -5521,7 +5521,7 @@ function updateBoatAndBreweries(w: WorldState, dt: number): void {
       const nextDrop = Math.min(1, prevDrop + dt * 0.85);
       w.boat.waterDropProgress = nextDrop;
       if (prevDrop < 0.72 && nextDrop >= 0.72) {
-        sound.playCoinPickup();
+        sound.playCoinPickup(w.boat.x);
         spawnBurst(w, w.boat.x, GROUND_Y + 6, 18, '#a6e4ff', 'breath', 52);
       }
     }
@@ -5574,7 +5574,7 @@ function updateBoatAndBreweries(w: WorldState, dt: number): void {
           const dmg = (w.activeGod === 'thor' ? 20 : 14) * Math.min(2, w.boat.crewWarriors);
           closeGroundEnemy.hp -= dmg;
           closeGroundEnemy.hitFlash = 0.14;
-          sound.playHit();
+          sound.playHit(closeGroundEnemy.x);
           spawnBurst(w, closeGroundEnemy.x, GROUND_Y - 12, 8, '#ffd15c', 'spark', 40);
           if (closeGroundEnemy.hp <= 0) handleEnemyKilled(w, closeGroundEnemy);
           if (!attacked) {
@@ -5666,7 +5666,7 @@ function deliverCarriedCoinsToBanker(w: WorldState, v: Villager, dt: number): bo
       w.hall.storedTaxCoins = Math.min(60, w.hall.storedTaxCoins + v.carriedCoins);
     }
     v.carriedCoins = 0;
-    sound.playCoinPickup();
+    sound.playCoinPickup(targetX);
     spawnBurst(w, targetX, GROUND_Y - 16, 6, '#ffe066', 'spark', 26);
     v.state = 'idle';
   }
@@ -5700,7 +5700,7 @@ function trySweepCoinsToBanker(w: WorldState, v: Villager, dt: number, isNightTi
           const idx = w.coins.indexOf(nearbyCoin);
           if (idx >= 0) w.coins.splice(idx, 1);
           v.carriedCoins += 1;
-          sound.playCoinPickup();
+          sound.playCoinPickup(nearbyCoin.x);
         }
         return true;
       }
@@ -5735,7 +5735,7 @@ function trySweepCoinsToBanker(w: WorldState, v: Villager, dt: number, isNightTi
       const idx = w.coins.indexOf(bestCoin);
       if (idx >= 0) w.coins.splice(idx, 1);
       v.carriedCoins += 1;
-      sound.playCoinPickup();
+      sound.playCoinPickup(bestCoin.x);
     }
     return true;
   }
@@ -6002,7 +6002,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           else if (v.role === 'spearman') w.boat.crewSpearmen = (w.boat.crewSpearmen ?? 0) + 1;
           else if (v.role === 'producer') w.boat.crewProducers += 1;
           else if (v.role === 'builder') w.boat.crewBuilders += 1;
-          sound.playCoinPickup();
+          sound.playCoinPickup(w.boat.x);
           spawnBurst(w, w.boat.x, GROUND_Y - 16, 6, w.crest.secondaryColor, 'spark', 28);
         } else {
           v.state = 'idle';
@@ -6026,7 +6026,7 @@ function updateVillagers(w: WorldState, dt: number): void {
         if (v.carriedCoins <= 0 && v.state === 'returning_coins') {
           v.state = 'idle';
         }
-        sound.playCoinDrop();
+        sound.playCoinDrop(v.x);
         spawnBurst(w, v.x, GROUND_Y - 15, 5, '#ffe066', 'spark', 28);
         for (let ci = 0; ci < give; ci++) {
           w.flyingCoins.push({
@@ -6061,7 +6061,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             v.state = 'walking_to_center';
             w.stats.villagersRecruited += 1;
             markActionClassCompleted(w, 'wanderer');
-            sound.playCoinPickup();
+            sound.playCoinPickup(nearestBrewery.x);
             spawnBurst(w, nearestBrewery.x, GROUND_Y - 14, 10, '#f7d265', 'spark', 36);
           }
         }
@@ -6088,7 +6088,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           v.state = 'walking_to_center';
           w.stats.villagersRecruited += 1;
           markActionClassCompleted(w, 'wanderer');
-          sound.playCoinPickup();
+          sound.playCoinPickup(v.x);
           spawnBurst(w, v.x, GROUND_Y - 12, 8, '#f7d265', 'spark', 32);
         }
         continue;
@@ -6146,7 +6146,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               v.side = pickBalancedSide(w, v.role);
             }
             v.state = 'idle';
-            sound.playBuildComplete();
+            sound.playBuildComplete(v.x);
             spawnBurst(w, v.x, GROUND_Y - 14, 8, w.crest.secondaryColor, 'spark', 30);
           }
         }
@@ -6188,7 +6188,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             buildWall.buildProgress += dt * 0.34 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
-              sound.playHammer();
+              sound.playHammer(buildWall.x);
               spawnBurst(w, buildWall.x, GROUND_Y - 16, 4, '#c7935b', 'wood', 28);
             }
             if (buildWall.buildProgress >= 1) {
@@ -6201,7 +6201,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               buildWall.hp = buildWall.maxHp;
               w.stats.wallsBuilt += 1;
               clearPriorityIfMatches(w, 'wall', buildWall.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(buildWall.x);
               spawnBurst(w, buildWall.x, GROUND_Y - 22, 14, '#f0c66c', 'spark', 45);
             }
           }
@@ -6220,7 +6220,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             buildTower.buildProgress += dt * 0.3 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
-              sound.playHammer();
+              sound.playHammer(buildTower.x);
               spawnBurst(w, buildTower.x, GROUND_Y - 18, 4, '#c7935b', 'wood', 28);
             }
             if (buildTower.buildProgress >= 1) {
@@ -6232,7 +6232,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               buildTower.maxHp = getTowerMaxHp(buildTower.level, w.activeGod === 'odin');
               buildTower.hp = buildTower.maxHp;
               clearPriorityIfMatches(w, 'tower', buildTower.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(buildTower.x);
               spawnBurst(w, buildTower.x, GROUND_Y - 26, 14, '#f0c66c', 'spark', 45);
             }
           }
@@ -6249,7 +6249,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           w.forge.buildProgress += dt * 0.28 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.42;
-            sound.playHammer();
+            sound.playHammer(w.forge.x);
             spawnBurst(w, w.forge.x, GROUND_Y - 14, 4, '#bcc9d6', 'stone', 26);
           }
           if (w.forge.buildProgress >= 1) {
@@ -6257,7 +6257,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             w.forge.underConstruction = false;
             w.forge.built = true;
             clearPriorityIfMatches(w, 'forge', 0);
-            sound.playBuildComplete();
+            sound.playBuildComplete(w.forge.x);
             spawnBurst(w, w.forge.x, GROUND_Y - 20, 16, '#ff9b52', 'ember', 50);
             showBanner(
               w,
@@ -6279,7 +6279,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           w.boat.buildProgress += dt * 0.2 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.4;
-            sound.playHammer();
+            sound.playHammer(w.boat.x);
             spawnBurst(w, w.boat.x, GROUND_Y - 16, 4, '#c7935b', 'wood', 30);
           }
           if (w.boat.buildProgress >= 1) {
@@ -6288,7 +6288,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             w.boat.built = true;
             w.boat.waterDropProgress = 0;
             clearPriorityIfMatches(w, 'boat', 0);
-            sound.playBuildComplete();
+            sound.playBuildComplete(w.boat.x);
             spawnBurst(w, w.boat.x, GROUND_Y - 24, 18, '#ffe066', 'spark', 55);
             showBanner(w, 'DRAKKAR NA ÁGUA!', 'Toque o Sino (1🪙) e pague 10🪙 para zarpar!', '#ffe066');
             syncCurrentIslandProgress(w);
@@ -6306,7 +6306,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           w.dock.buildProgress += dt * 0.22 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.4;
-            sound.playHammer();
+            sound.playHammer(w.dock.x);
             spawnBurst(w, w.dock.x, GROUND_Y - 12, 4, '#c7935b', 'wood', 28);
           }
           if (w.dock.buildProgress >= 1) {
@@ -6314,7 +6314,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             w.dock.underConstruction = false;
             w.dock.built = true;
             clearPriorityIfMatches(w, 'dock', 0);
-            sound.playBuildComplete();
+            sound.playBuildComplete(w.dock.x);
             spawnBurst(w, w.dock.x, GROUND_Y - 18, 16, '#ffe066', 'spark', 50);
             showBanner(w, 'PORTO CONSTRUÍDO!', 'Agora você pode navegar entre ilhas colonizadas ou novas!', '#ffe066');
             syncCurrentIslandProgress(w);
@@ -6334,7 +6334,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             buildFarm.buildProgress += dt * 0.36 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.45;
-              sound.playHammer();
+              sound.playHammer(buildFarm.x);
               spawnBurst(w, buildFarm.x, GROUND_Y - 10, 4, '#c7935b', 'wood', 24);
             }
             if (buildFarm.buildProgress >= 1) {
@@ -6342,7 +6342,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               buildFarm.buildProgress = 0;
               buildFarm.level += 1;
               clearPriorityIfMatches(w, 'farm', buildFarm.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(buildFarm.x);
               spawnBurst(w, buildFarm.x, GROUND_Y - 16, 12, '#82e08a', 'spark', 40);
             }
           }
@@ -6361,7 +6361,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             buildBrew.breweryBuildProgress = (buildBrew.breweryBuildProgress ?? 0) + dt * 0.25 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.45;
-              sound.playHammer();
+              sound.playHammer(buildBrew.x);
               spawnBurst(w, buildBrew.x, GROUND_Y - 14, 4, '#c7935b', 'wood', 26);
             }
             if ((buildBrew.breweryBuildProgress ?? 0) >= 1) {
@@ -6371,7 +6371,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               buildBrew.beerStock = 0;
               buildBrew.beerCoinsPaid = 0;
               clearPriorityIfMatches(w, 'brewery', buildBrew.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(buildBrew.x);
               spawnBurst(w, buildBrew.x, GROUND_Y - 20, 16, '#f7d265', 'spark', 48);
               showBanner(
                 w,
@@ -6400,7 +6400,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.52;
               markedRock.hitShake = 0.16;
-              sound.playHammer();
+              sound.playHammer(markedRock.x);
               spawnBurst(w, markedRock.x, GROUND_Y - 8, 4, '#a6b5c4', 'stone', 32);
             }
             if (markedRock.mineProgress >= 1) {
@@ -6409,7 +6409,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedRock.mineProgress = 0;
               w.resources.stone += spec.stone;
               clearPriorityIfMatches(w, 'rock', markedRock.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(markedRock.x);
               spawnBurst(w, markedRock.x, GROUND_Y - 10, 14, '#bcc9d6', 'stone', 50);
               for (let c = 0; c < spec.coins; c++) {
                 const vx = ((c - (spec.coins - 1) / 2) * 18) + (Math.random() - 0.5) * 10;
@@ -6435,7 +6435,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.48;
               mine.hitShake = 0.16;
-              sound.playHammer();
+              sound.playHammer(mine.x);
               spawnBurst(w, mine.x, GROUND_Y - 12, 5, metalDef.highlight, 'spark', 36);
             }
             if (mine.mineProgress >= 1) {
@@ -6444,7 +6444,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               w.resources.preciousOres = w.resources.preciousOres ?? {};
               w.resources.preciousOres[mine.metalId] = (w.resources.preciousOres[mine.metalId] ?? 0) + 3;
               clearPriorityIfMatches(w, 'mine', mine.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(mine.x);
               spawnBurst(w, mine.x, GROUND_Y - 14, 18, metalDef.highlight, 'spark', 56);
               showBanner(
                 w,
@@ -6472,7 +6472,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.5;
               ygg.hitShake = 0.16;
-              sound.playHammer();
+              sound.playHammer(ygg.x);
               spawnBurst(w, ygg.x, GROUND_Y - 26, 6, '#7eff9e', 'leaf', 38);
             }
             if (ygg.harvestProgress >= 1) {
@@ -6480,7 +6480,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               ygg.marked = false;
               w.resources.yggdrasilWood = (w.resources.yggdrasilWood ?? 0) + 3;
               clearPriorityIfMatches(w, 'yggdrasil', ygg.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(ygg.x);
               spawnBurst(w, ygg.x, GROUND_Y - 36, 24, '#ffe58a', 'spark', 64);
               spawnBurst(w, ygg.x, GROUND_Y - 30, 16, '#7eff9e', 'leaf', 52);
               showBanner(
@@ -6510,7 +6510,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.52;
               markedTree.hitShake = 0.16;
-              sound.playHammer();
+              sound.playHammer(markedTree.x);
               spawnBurst(w, markedTree.x, GROUND_Y - 12, 4, '#b8834b', 'wood', 30);
             }
             if (markedTree.chopProgress >= 1) {
@@ -6519,7 +6519,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedTree.chopProgress = 0;
               w.resources.wood += spec.wood;
               clearPriorityIfMatches(w, 'tree', markedTree.id);
-              sound.playBuildComplete();
+              sound.playBuildComplete(markedTree.x);
               spawnBurst(w, markedTree.x, GROUND_Y - 22, 14, '#69946b', 'leaf', 48);
               for (let c = 0; c < spec.coins; c++) {
                 const vx = ((c - (spec.coins - 1) / 2) * 16) + (Math.random() - 0.5) * 10;
@@ -6543,7 +6543,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           damagedWall.hp = Math.min(damagedWall.maxHp, damagedWall.hp + dt * 22 * workMult);
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.5;
-            sound.playHammer();
+            sound.playHammer(damagedWall.x);
             spawnBurst(w, damagedWall.x, GROUND_Y - 14, 3, '#c7935b', 'wood', 22);
           }
         }
@@ -6561,7 +6561,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           damagedTower.hp = Math.min(damagedTower.maxHp, damagedTower.hp + dt * 22 * workMult);
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.5;
-            sound.playHammer();
+            sound.playHammer(damagedTower.x);
             spawnBurst(w, damagedTower.x, GROUND_Y - 14, 3, '#c7935b', 'wood', 22);
           }
         }
@@ -6611,7 +6611,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               plantSpot.chopProgress = 0;
               plantSpot.hitShake = 0.22;
               v.targetId = null;
-              sound.playBuildComplete();
+              sound.playBuildComplete(plantSpot.x);
               spawnBurst(w, plantSpot.x, GROUND_Y - 14, 10, '#78c272', 'leaf', 36);
             }
           }
@@ -6689,7 +6689,7 @@ function updateVillagers(w: WorldState, dt: number): void {
                       : 14;
                 blocker.hp -= dmg;
                 blocker.hitFlash = 0.14;
-                sound.playHit();
+                sound.playHit(blocker.x);
                 spawnBurst(w, blocker.x, GROUND_Y - 12, 6, '#ffe066', 'shadow', 38);
                 if (blocker.hp <= 0) handleEnemyKilled(w, blocker);
               }
@@ -6720,7 +6720,7 @@ function updateVillagers(w: WorldState, dt: number): void {
                   : w.activeGod === 'thor'
                     ? 20
                     : 14;
-              sound.playHit();
+              sound.playHit(targetPortal.x);
               spawnBurst(w, targetPortal.x, GROUND_Y - 18, 6, '#7ef5ff', 'spark', 44);
               damagePortal(w, targetPortal, dmg);
             }
@@ -6759,7 +6759,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             v.actionTimer = 0.62;
             targetEnemy.hp -= w.activeGod === 'thor' ? 25 : 18;
             targetEnemy.hitFlash = 0.14;
-            sound.playHit();
+            sound.playHit(targetEnemy.x);
             spawnBurst(w, targetEnemy.x, GROUND_Y - 12, 6, '#aef4ff', 'shadow', 40);
             if (targetEnemy.hp <= 0) handleEnemyKilled(w, targetEnemy);
           }
@@ -6810,7 +6810,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             v.actionTimer = 0.65;
             targetEnemy.hp -= w.activeGod === 'thor' ? 21 : 14;
             targetEnemy.hitFlash = 0.14;
-            sound.playHit();
+            sound.playHit(targetEnemy.x);
             spawnBurst(w, targetEnemy.x, GROUND_Y - 12, 6, w.activeGod === 'thor' ? '#ffd15c' : '#7cf7ff', 'shadow', 38);
             if (targetEnemy.hp <= 0) handleEnemyKilled(w, targetEnemy);
           }
@@ -6842,7 +6842,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             digSpot.mineProgress += dt * 0.18 * rockSeasonMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.58;
-              sound.playHammer();
+              sound.playHammer(digSpot.x);
               spawnBurst(w, digSpot.x, GROUND_Y - 6, 4, '#b8c8d8', 'stone', 24);
             }
             if (digSpot.mineProgress >= 1) {
@@ -6854,7 +6854,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               digSpot.mineProgress = 0;
               digSpot.hitShake = 0.22;
               v.targetId = null;
-              sound.playBuildComplete();
+              sound.playBuildComplete(digSpot.x);
               spawnBurst(w, digSpot.x, GROUND_Y - 10, 10, '#cfdbe6', 'stone', 38);
             }
           }
@@ -7038,7 +7038,7 @@ function updateVillagers(w: WorldState, dt: number): void {
                   0.2
                 );
               }
-              sound.playCoinPickup();
+              sound.playCoinPickup(markedBush.x);
               spawnBurst(w, markedBush.x, GROUND_Y - 12, 10, '#ff6b8a', 'spark', 34);
             }
           }
@@ -7060,7 +7060,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             v.actionTimer = 17 + (w.currentIsland - 1) * 2.5;
             w.resources.food += 1;
             spawnCoin(w, v.x + v.facing * 10, GROUND_Y - 4, -v.facing * 14, -56, false, 0.2);
-            sound.playCoinPickup();
+            sound.playCoinPickup(v.x);
             spawnBurst(w, v.x + v.facing * 12, GROUND_Y + 3, 6, '#9be2ff', 'breath', 24);
           }
         }
@@ -7091,7 +7091,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             v.actionTimer = 15 + (w.currentIsland - 1) * 2;
             w.resources.food += 1;
             spawnCoin(w, v.x + v.facing * 10, GROUND_Y - 4, -v.facing * 14, -56, false, 0.2);
-            sound.playCoinPickup();
+            sound.playCoinPickup(v.x);
             spawnBurst(w, v.x + v.facing * 12, GROUND_Y + 3, 5, '#89dcff', 'breath', 24);
           }
         }
@@ -7112,7 +7112,7 @@ function updateVillagers(w: WorldState, dt: number): void {
             w.resources.food += foodGain;
             myFarm.storedFood = Math.min(cap, myFarm.storedFood + foodGain);
             myFarm.storedCoins = Math.min(cap, myFarm.storedCoins + coinGain);
-            sound.playCoinPickup();
+            sound.playCoinPickup(myFarm.x);
             spawnBurst(w, myFarm.x, GROUND_Y - 12, 8, '#f7d265', 'spark', 32);
           }
         }
@@ -7164,7 +7164,7 @@ function fireArrow(
     alive: true,
     stuckTimer: 0,
   });
-  sound.playBowShot();
+  sound.playBowShot(fromX);
 }
 
 function updateEnemies(w: WorldState, dt: number): void {
@@ -7220,12 +7220,12 @@ function updateEnemies(w: WorldState, dt: number): void {
           w.resources.gold = monarch.coins;
           e.stolenLoot = 'coin';
           e.retreating = true;
-          sound.playHit();
+          sound.playHit(e.x);
         } else if (monarch.hasCrown) {
           if (monarch.crownShieldReady) {
             monarch.crownShieldReady = false;
             e.retreating = true;
-            sound.playBuildComplete();
+            sound.playBuildComplete(monarch.x);
             spawnBurst(w, monarch.x, GROUND_Y - 22, 16, '#84e8ff', 'spark', 54);
             showBanner(w, 'ESCUDO DA COROA ATIVADO!', 'Sua armadura forjada absorveu o golpe na coroa!', '#84e8ff');
           } else {
@@ -7249,7 +7249,7 @@ function updateEnemies(w: WorldState, dt: number): void {
       if (idx >= 0) w.coins.splice(idx, 1);
       e.stolenLoot = 'coin';
       e.retreating = true;
-      sound.playCoinPickup();
+      sound.playCoinPickup(e.x);
       continue;
     }
 
@@ -7283,7 +7283,7 @@ function updateEnemies(w: WorldState, dt: number): void {
         e.attackCooldown = e.kind === 'frost_troll' ? 1.3 : 0.9;
         const baseDmg = e.kind === 'frost_troll' ? 24 : e.kind === 'draugr_brute' ? 14 : 7;
         blockingWarrior.hp -= Math.round(baseDmg * enemyDmgScale);
-        sound.playHit();
+        sound.playHit(blockingWarrior.x);
         spawnBurst(w, blockingWarrior.x, GROUND_Y - 12, 4, '#d9e3ed', 'spark', 26);
         if (blockingWarrior.hp <= 0) {
           blockingWarrior.role = 'peasant';
@@ -7315,7 +7315,7 @@ function updateEnemies(w: WorldState, dt: number): void {
         const baseDmg = e.kind === 'frost_troll' ? 32 : e.kind === 'draugr_brute' ? 18 : 8;
         blockingWall.hp -= Math.round(baseDmg * enemyDmgScale);
         blockingWall.hitFlash = 0.14;
-        sound.playHit();
+        sound.playHit(blockingWall.x);
         spawnBurst(w, blockingWall.x - dirToCenter * 4, GROUND_Y - 14, 5, '#c48f58', 'wood', 32);
         if (blockingWall.hp <= 0) {
           blockingWall.hp = 0;
@@ -7351,7 +7351,7 @@ function updateEnemies(w: WorldState, dt: number): void {
         const baseDmg = e.kind === 'frost_troll' ? 30 : e.kind === 'draugr_brute' ? 16 : 7;
         blockingTower.hp -= Math.round(baseDmg * enemyDmgScale);
         blockingTower.hitFlash = 0.14;
-        sound.playHit();
+        sound.playHit(blockingTower.x);
         spawnBurst(w, blockingTower.x - dirToCenter * 4, GROUND_Y - 16, 5, '#c48f58', 'wood', 30);
         if (blockingTower.hp <= 0) {
           blockingTower.hp = 0;
@@ -7378,13 +7378,13 @@ function updateEnemies(w: WorldState, dt: number): void {
         w.resources.gold = monarch.coins;
         e.stolenLoot = 'coin';
         e.retreating = true;
-        sound.playHit();
+        sound.playHit(monarch.x);
         spawnBurst(w, monarch.x, GROUND_Y - 16, 8, '#f7d265', 'spark', 46);
       } else if (monarch.hasCrown) {
         if (monarch.crownShieldReady) {
           monarch.crownShieldReady = false;
           e.retreating = true;
-          sound.playBuildComplete();
+          sound.playBuildComplete(monarch.x);
           spawnBurst(w, monarch.x, GROUND_Y - 22, 16, '#84e8ff', 'spark', 54);
           showBanner(w, 'ESCUDO DA COROA ATIVADO!', 'Sua armadura forjada absorveu o golpe na coroa!', '#84e8ff');
         } else {
@@ -7425,7 +7425,7 @@ function updateEnemies(w: WorldState, dt: number): void {
           v.assaultPortalId = null;
           e.stolenLoot = 'coin';
           e.retreating = true;
-          sound.playHit();
+          sound.playHit(v.x);
           spawnBurst(w, v.x, GROUND_Y - 12, 8, '#7cf7ff', 'shadow', 36);
         }
         break;
@@ -7466,7 +7466,7 @@ function updateArrows(w: WorldState, dt: number): void {
       if (Math.abs(a.x - e.x) < (e.kind === 'frost_troll' ? 14 : 10) && a.y >= topY && a.y <= botY) {
         e.hp -= a.damage;
         e.hitFlash = 0.14;
-        sound.playHit();
+        sound.playHit(a.x);
         spawnBurst(w, a.x, a.y, 6, '#6bf3ff', 'shadow', 42);
         if (e.hp <= 0) handleEnemyKilled(w, e);
         w.arrows.splice(i, 1);
@@ -7480,7 +7480,7 @@ function updateArrows(w: WorldState, dt: number): void {
     for (const portal of w.portals) {
       if (portal.destroyed) continue;
       if (Math.abs(a.x - portal.x) < 18 && a.y >= GROUND_Y - 46 && a.y <= GROUND_Y) {
-        sound.playHit();
+        sound.playHit(a.x);
         spawnBurst(w, a.x, a.y, 6, '#7ef5ff', 'spark', 38);
         damagePortal(w, portal, a.damage);
         w.arrows.splice(i, 1);
@@ -7494,7 +7494,8 @@ function updateArrows(w: WorldState, dt: number): void {
       const prey = w.wildlife[j];
       if (Math.abs(a.x - prey.x) < 9 && a.y >= GROUND_Y - 14 && a.y <= GROUND_Y) {
         prey.hp -= a.damage;
-        sound.playHit();
+        sound.playHit(prey.x);
+        sound.playAnimalSound(prey.kind, 'hit', prey.x);
         if (prey.hp <= 0) {
           const dropCount = prey.kind === 'deer' ? 2 : 1;
           w.resources.food += dropCount;
@@ -7553,7 +7554,7 @@ function updateCoins(w: WorldState, dt: number): void {
           if (m.coins < m.maxCoins && Math.abs(m.x - c.x) < 16) {
             m.coins += 1;
             if (mi === 0) w.resources.gold = m.coins;
-            sound.playCoinPickup();
+            sound.playCoinPickup(c.x);
             spawnBurst(w, c.x, c.y - 4, 4, '#ffe169', 'spark', 25);
             w.coins.splice(i, 1);
             picked = true;
@@ -7618,6 +7619,9 @@ function updateWildlife(w: WorldState, dt: number): void {
       } else {
         prey.vx = 0;
       }
+    }
+    if (Math.abs(prey.vx) > 8 && Math.random() < dt * (prey.kind === 'deer' ? 0.55 : 0.45)) {
+      sound.playAnimalSound(prey.kind, 'move', prey.x);
     }
     prey.x += prey.vx * dt;
     prey.x = Math.max(320, Math.min(getWorldWidth(w) - 320, prey.x));
@@ -8792,6 +8796,12 @@ export function stepWorld(
 
   updateTacticalCommands(w, input, dt);
 
+  const syncSpatialListener = () => {
+    const lm = (w.localPlayerUid ? w.monarchs.find((mon) => mon.playerUid === w.localPlayerUid) : null) ?? w.monarchs[0];
+    if (lm) sound.setListener(lm.x, w.viewWidth || 480);
+  };
+  syncSpatialListener();
+
   const monarch = w.monarchs[0];
   if (monarch) updateMonarch(w, monarch, input, dt, true);
 
@@ -8801,6 +8811,7 @@ export function stepWorld(
     const gInput = (gm.playerUid ? remoteInputs?.get(gm.playerUid) : undefined) ?? IDLE_REMOTE_INPUT;
     updateMonarch(w, gm, gInput, dt, false);
   }
+  syncSpatialListener();
 
   updateFlyingCoins(w, dt);
   updateForgeAndRegrowth(w, dt);
