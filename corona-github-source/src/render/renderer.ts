@@ -4749,18 +4749,76 @@ export class PixelRenderer {
       }
     }
 
-    // 3. Ship Crew Bell (Sino — 1 coin to call up to 4 of each class!)
+    // 3. Ship Crew Bell (Sino — 1 coin to ring the brass bell & call up to 4 of each class!)
     if (w.boat.built && w.dock.built) {
       const bellX = Math.round(w.boat.bellX - camX);
-      if (bellX > -24 && bellX < this.viewW + 24) {
-        ctx.fillStyle = '#4f3523';
-        ctx.fillRect(bellX - 1, GROUND_Y - 20, 2, 20);
-        ctx.fillRect(bellX - 5, GROUND_Y - 20, 10, 2);
-        const swing = w.boat.bellRung ? Math.round(Math.sin(w.elapsed * 8) * 1) : 0;
-        ctx.fillStyle = '#f2c74e';
-        ctx.fillRect(bellX - 2 + swing, GROUND_Y - 18, 5, 5);
-        ctx.fillStyle = '#fff3b0';
-        ctx.fillRect(bellX - 1 + swing, GROUND_Y - 17, 2, 2);
+      if (bellX > -28 && bellX < this.viewW + 28) {
+        const ringT = w.boat.bellRingTimer ?? 0;
+        const ringingNow = ringT > 0;
+        const ringAmp = ringingNow ? Math.min(2.6, 0.8 + ringT * 1.4) : w.boat.bellRung ? 0.8 : 0;
+        const swing = ringAmp > 0 ? Math.round(Math.sin(w.elapsed * (ringingNow ? 22 : 7)) * ringAmp) : 0;
+        const clapperSwing = ringAmp > 0 ? Math.round(Math.sin(w.elapsed * (ringingNow ? 22 : 7) - 0.5) * (ringAmp + 0.8)) : 0;
+
+        // Carved timber bell post, stone foot, top crossbeam & diagonal brace
+        ctx.fillStyle = '#5c6a78';
+        ctx.fillRect(bellX - 5, GROUND_Y - 3, 10, 3);
+        ctx.fillStyle = '#3f2818';
+        ctx.fillRect(bellX - 7, GROUND_Y - 29, 3, 27);
+        ctx.fillRect(bellX - 8, GROUND_Y - 30, 17, 3);
+        ctx.fillStyle = '#634127';
+        ctx.fillRect(bellX - 6, GROUND_Y - 29, 1, 25);
+        ctx.fillRect(bellX - 7, GROUND_Y - 30, 15, 1);
+        // Diagonal brace
+        ctx.fillStyle = '#4e3320';
+        ctx.fillRect(bellX - 4, GROUND_Y - 27, 2, 2);
+        ctx.fillRect(bellX - 3, GROUND_Y - 25, 2, 2);
+
+        // Iron hanging ring & yoke
+        const bx = bellX + 2 + swing;
+        const by = GROUND_Y - 26;
+        ctx.fillStyle = '#252e3a';
+        ctx.fillRect(bx - 1, by - 1, 3, 2);
+
+        // Classic flared brass/gold Ship Bell silhouette
+        ctx.fillStyle = '#b87d14'; // Bronze outer outline / deep shade
+        ctx.fillRect(bx - 2, by + 1, 5, 2);
+        ctx.fillRect(bx - 4, by + 3, 9, 4);
+        ctx.fillRect(bx - 5, by + 7, 11, 3);
+        ctx.fillRect(bx - 6, by + 10, 13, 2);
+
+        ctx.fillStyle = '#f5c742'; // Bright warm brass body
+        ctx.fillRect(bx - 2, by + 1, 4, 2);
+        ctx.fillRect(bx - 3, by + 3, 7, 4);
+        ctx.fillRect(bx - 4, by + 7, 9, 3);
+        ctx.fillRect(bx - 5, by + 10, 10, 2);
+
+        ctx.fillStyle = '#fff5bd'; // Golden metallic specular gleam on left curve
+        ctx.fillRect(bx - 2, by + 3, 2, 4);
+        ctx.fillRect(bx - 3, by + 7, 2, 3);
+        ctx.fillRect(bx - 4, by + 10, 3, 1);
+
+        // Dark bell mouth underside & swinging brass clapper
+        ctx.fillStyle = '#4f3309';
+        ctx.fillRect(bx - 4, by + 12, 9, 1);
+        ctx.fillStyle = '#ffe27a';
+        ctx.fillRect(bx - 1 + clapperSwing, by + 12, 3, 2);
+
+        // Animated golden acoustic sound-wave arcs while ringing!
+        if (ringingNow) {
+          const waveP = (w.elapsed * 3.2) % 1;
+          const waveAlpha = Math.max(0, (1 - waveP) * Math.min(1, ringT));
+          ctx.save();
+          ctx.strokeStyle = `rgba(255, 232, 128, ${(waveAlpha * 0.9).toFixed(2)})`;
+          ctx.lineWidth = 1.2;
+          const rWave = 7 + waveP * 9;
+          ctx.beginPath();
+          ctx.arc(bx, by + 7, rWave, -0.55, 0.55);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(bx, by + 7, rWave, Math.PI - 0.55, Math.PI + 0.55);
+          ctx.stroke();
+          ctx.restore();
+        }
       }
     }
   }
@@ -5535,7 +5593,7 @@ export class PixelRenderer {
         : 'Segredos ocultos na névoa — deuses, anciões, montarias e forjas só se revelam ao desembarcar!';
     const line2 =
       w.worldMapContext === 'sail'
-        ? 'No Drakkar vão apenas Ouro, Diamantes e Tripulação (madeira, pedra e minérios ficam na ilha).'
+        ? 'No Drakkar vão Ouro, Diamantes, Tripulação e até 30 Madeiras + 30 Pedras.'
         : 'Toque em uma ilha revelada para ver seu status · Ilhas sob nuvens abrem após conquista.';
 
     const line1Font = isPortrait ? '5.6px "Silkscreen", monospace' : '6px "Silkscreen", monospace';

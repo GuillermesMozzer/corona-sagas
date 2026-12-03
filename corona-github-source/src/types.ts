@@ -445,6 +445,7 @@ export interface BoatState {
   underConstruction: boolean;
   sailCoinsPaid: number; // 0..10 to depart!
   bellRung: boolean;
+  bellRingTimer?: number; // Countdown (seconds) for lively bell swing + sound wave arcs after ringing
   crewArchers: number;
   crewWarriors: number;
   crewSpearmen?: number;

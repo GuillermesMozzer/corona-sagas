@@ -635,6 +635,12 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
   const departingBankerBalance =
     (w.banker.balance ?? 0) + (w.banker.carriedCoins && w.banker.carriedCoins > 0 ? w.banker.carriedCoins : 0);
 
+  // Drakkar cargo hold: transports up to 30 Wood and 30 Stone to the destination island!
+  const MAX_BOAT_CARGO_WOOD = 30;
+  const MAX_BOAT_CARGO_STONE = 30;
+  const cargoWood = Math.min(MAX_BOAT_CARGO_WOOD, Math.max(0, Math.floor(w.resources.wood)));
+  const cargoStone = Math.min(MAX_BOAT_CARGO_STONE, Math.max(0, Math.floor(w.resources.stone)));
+
   const curProgress = w.islands.find((i) => i.id === w.currentIsland);
   if (curProgress) {
     // Reset sail payment on departed island so future sailings cost 10 coins again
@@ -642,6 +648,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
       ...w.boat,
       sailCoinsPaid: 0,
       bellRung: false,
+      bellRingTimer: 0,
       crewArchers: 0,
       crewWarriors: 0,
       crewSpearmen: 0,
@@ -651,10 +658,10 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     curProgress.snapshot = {
       worldWidth: getWorldWidth(w),
       centerX: getCenterX(w),
-      // Resources gathered on this island stay stored on this island!
+      // Surplus wood/stone (above 30 carried aboard) & other local resources remain stored on this island!
       islandResources: {
-        wood: w.resources.wood,
-        stone: w.resources.stone,
+        wood: Math.max(0, w.resources.wood - cargoWood),
+        stone: Math.max(0, w.resources.stone - cargoStone),
         iron: w.resources.iron,
         food: w.resources.food,
         preciousOres: { ...(w.resources.preciousOres ?? {}) },
@@ -774,9 +781,9 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.treeRegrowQueue = nextSnap.treeRegrowQueue ?? 0;
     w.treeRegrowTimer = nextSnap.treeRegrowTimer ?? 0;
 
-    // Restore this island's own saved resources & banker vault!
-    w.resources.wood = nextSnap.islandResources?.wood ?? 0;
-    w.resources.stone = nextSnap.islandResources?.stone ?? 0;
+    // Restore this island's own saved resources + unload Drakkar cargo (up to 30 wood & 30 stone)!
+    w.resources.wood = (nextSnap.islandResources?.wood ?? 0) + cargoWood;
+    w.resources.stone = (nextSnap.islandResources?.stone ?? 0) + cargoStone;
     w.resources.iron = nextSnap.islandResources?.iron ?? 0;
     w.resources.food = nextSnap.islandResources?.food ?? 0;
     w.resources.preciousOres = { ...(nextSnap.islandResources?.preciousOres ?? {}) };
@@ -797,7 +804,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
       });
     });
   } else {
-    // Fresh unexplored island! Boat arrives floating by shore; only Gold, Diamonds & Crew travel with you!
+    // Fresh unexplored island! Boat arrives with Gold, Diamonds, Crew, and up to 30 Wood + 30 Stone!
     const fresh = generateIslandSnapshot(
       targetIslandId,
       () => uid(w),
@@ -815,7 +822,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.towers = fresh.towers;
     w.farms = fresh.farms;
     w.islandBuffs = fresh.islandBuffs;
-    w.boat = { ...fresh.boat, waterDropProgress: fresh.boat.built ? 1 : 0, attackCooldown: 0 };
+    w.boat = { ...fresh.boat, waterDropProgress: fresh.boat.built ? 1 : 0, attackCooldown: 0, bellRingTimer: 0 };
     w.dock = fresh.dock;
     w.godShrine = fresh.godShrine;
     w.weaponShrine = fresh.weaponShrine ?? null;
@@ -837,14 +844,19 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.treeRegrowQueue = fresh.treeRegrowQueue;
     w.treeRegrowTimer = fresh.treeRegrowTimer;
 
-    // Fresh island starts with zero local resources — resources gathered on previous island remain there!
-    w.resources.wood = 0;
-    w.resources.stone = 0;
+    // Fresh island starts with the cargo unloaded from the Drakkar (up to 30 Wood & 30 Stone)!
+    w.resources.wood = cargoWood;
+    w.resources.stone = cargoStone;
     w.resources.iron = 0;
     w.resources.food = 0;
     w.resources.preciousOres = {};
     w.banker.balance = 0;
   }
+
+  // Reveal HUD icons immediately if wood or stone arrived aboard the Drakkar
+  w.discoveredHud = w.discoveredHud ?? {};
+  if (w.resources.wood > 0) w.discoveredHud.wood = true;
+  if (w.resources.stone > 0) w.discoveredHud.stone = true;
 
   // Sync berry bushes with active season on destination island
   const curSeasonMod = getSeasonModifiers(w.season);
@@ -995,8 +1007,9 @@ export function withdrawFromBanker(w: WorldState): boolean {
 
 function ringShipBell(w: WorldState): void {
   w.boat.bellRung = true;
-  sound.playHorn(false);
-  spawnBurst(w, w.boat.bellX, GROUND_Y - 22, 10, '#ffe066', 'spark', 40);
+  w.boat.bellRingTimer = 1.8;
+  sound.playBell(w.boat.bellX);
+  spawnBurst(w, w.boat.bellX + 2, GROUND_Y - 20, 12, '#ffe066', 'spark', 44);
 
   const limits: Array<{ role: VillagerRole; current: () => number }> = [
     { role: 'archer', current: () => w.boat.crewArchers },
@@ -5541,6 +5554,9 @@ function updateBoatAndBreweries(w: WorldState, dt: number): void {
 
     // 2. Embarked crew defense (archers shoot passing enemies, warriors strike nearby ground enemies!)
     w.boat.attackCooldown = Math.max(0, (w.boat.attackCooldown ?? 0) - dt);
+    if ((w.boat.bellRingTimer ?? 0) > 0) {
+      w.boat.bellRingTimer = Math.max(0, (w.boat.bellRingTimer ?? 0) - dt);
+    }
     if (w.boat.attackCooldown <= 0 && w.enemies.length > 0) {
       let attacked = false;
 

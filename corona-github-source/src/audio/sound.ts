@@ -1204,6 +1204,44 @@ class ProceduralAudio {
       osc.stop(ts + 0.08);
     });
   }
+
+  /**
+   * Authentic resonant bronze ship's bell ("DING — DING!") using metallic inharmonic partials.
+   */
+  public playBell(worldX?: number): void {
+    const t = this.getSfxTarget(worldX, 900);
+    if (!t) return;
+    const { ctx, out } = t;
+    const now = ctx.currentTime;
+
+    const strikeOffsets = [0, 0.25];
+    const partials: Array<{ freq: number; gain: number; dur: number; type: OscillatorType }> = [
+      { freq: 523.25, gain: 0.095, dur: 1.35, type: 'sine' },     // Hum fundamental (C5)
+      { freq: 1046.5, gain: 0.125, dur: 1.05, type: 'sine' },     // Prime (C6)
+      { freq: 1244.5, gain: 0.068, dur: 0.78, type: 'sine' },     // Minor-third tierce (Eb6)
+      { freq: 1568.0, gain: 0.052, dur: 0.56, type: 'sine' },     // Fifth overtone (G6)
+      { freq: 2093.0, gain: 0.042, dur: 0.42, type: 'triangle' }, // Nominal shimmer (C7)
+      { freq: 3136.0, gain: 0.032, dur: 0.07, type: 'triangle' }, // Bright metallic clapper strike
+    ];
+
+    for (let s = 0; s < strikeOffsets.length; s++) {
+      const start = now + strikeOffsets[s];
+      const strikeVol = s === 0 ? 1.0 : 0.86;
+      for (const p of partials) {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = p.type;
+        osc.frequency.setValueAtTime(p.freq, start);
+        gain.gain.setValueAtTime(0.0001, start);
+        gain.gain.linearRampToValueAtTime(p.gain * strikeVol, start + 0.006);
+        gain.gain.exponentialRampToValueAtTime(0.0006, start + p.dur);
+        osc.connect(gain);
+        gain.connect(out);
+        osc.start(start);
+        osc.stop(start + p.dur + 0.02);
+      }
+    }
+  }
 }
 
 export const sound = new ProceduralAudio();
