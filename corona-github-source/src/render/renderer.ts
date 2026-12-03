@@ -389,7 +389,7 @@ export class PixelRenderer {
     const isPortrait = this.viewW < 380;
     const cx = Math.round(this.viewW / 2);
     const saved = getSavedCampaignSummary();
-    const footerTopY = this.viewW < 390 ? this.viewH - 42 : this.viewH - 36;
+    const footerTopY = this.viewH - 28;
 
     const titleY = isPortrait
       ? Math.max(70, Math.min(108, Math.round(this.viewH * 0.17)))
@@ -849,52 +849,32 @@ export class PixelRenderer {
       }
     }
 
-    // Google Technology Disclaimer Badge with Pixel-Art Google "G" Logo
+    // Ultra-minimalist Google credit (no background box, just crisp Google "G" logo + concise text)
     const gText = t('google_tech_disclaimer');
     const isNarrow = this.viewW < 260;
-    ctx.font = isNarrow ? 'bold 5.5px "Silkscreen", monospace' : 'bold 6.5px "Silkscreen", monospace';
+    ctx.font = isNarrow ? '5.5px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
     const gTextW = Math.ceil(ctx.measureText(gText).width);
-    const badgeH = 16;
-    const badgeW = Math.min(this.viewW - 14, gTextW + 24);
-    const badgeX = Math.round(cx - badgeW / 2);
-    const badgeY = this.viewW < 390 ? this.viewH - 38 : this.viewH - 32;
+    const logoW = 9;
+    const logoGap = 4;
+    const totalRowW = Math.min(this.viewW - 14, logoW + logoGap + gTextW);
+    const rowX = Math.round(cx - totalRowW / 2);
+    const gBaselineY = this.viewH - 16;
 
-    ctx.fillStyle = 'rgba(9, 16, 28, 0.86)';
-    ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
-    ctx.strokeStyle = 'rgba(205, 226, 245, 0.28)';
-    ctx.lineWidth = 1;
-    ctx.strokeRect(badgeX + 0.5, badgeY + 0.5, badgeW - 1, badgeH - 1);
-
-    // Subtle 4-color Google accent hairline on top edge of badge
-    const segW = Math.floor((badgeW - 2) / 4);
-    ctx.fillStyle = '#4285F4';
-    ctx.fillRect(badgeX + 1, badgeY + 1, segW, 1);
-    ctx.fillStyle = '#EA4335';
-    ctx.fillRect(badgeX + 1 + segW, badgeY + 1, segW, 1);
-    ctx.fillStyle = '#FBBC05';
-    ctx.fillRect(badgeX + 1 + segW * 2, badgeY + 1, segW, 1);
-    ctx.fillStyle = '#34A853';
-    ctx.fillRect(badgeX + 1 + segW * 3, badgeY + 1, badgeW - 2 - segW * 3, 1);
-
-    this.drawPixelGoogleLogo(ctx, badgeX + 4, badgeY + 3);
+    this.drawPixelGoogleLogo(ctx, rowX, gBaselineY - 7);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#e6f1fc';
-    ctx.fillText(gText, badgeX + 18, badgeY + 11, badgeW - 22);
-    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(232, 222, 205, 0.84)';
+    ctx.fillText(gText, rowX + logoW + logoGap, gBaselineY, totalRowW - logoW - logoGap);
 
-    // Subtle creator & inspiration credit in small letters at the bottom footer
-    ctx.fillStyle = 'rgba(186, 208, 228, 0.72)';
-    ctx.font = '5.5px "Silkscreen", monospace';
-    if (this.viewW < 390) {
-      ctx.fillText('Jogo criado e desenvolvido por Guillermes Mozzer,', cx, this.viewH - 14);
-      ctx.fillText('inspirado por Kingdom Two Crowns, franquia da Raw Fury', cx, this.viewH - 6);
-    } else {
-      ctx.fillText(
-        'Jogo criado e desenvolvido por Guillermes Mozzer, inspirado por Kingdom Two Crowns, franquia da Raw Fury',
-        cx,
-        this.viewH - 8
-      );
-    }
+    // Ultra-minimalist single-line creator & inspiration credit
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(196, 184, 165, 0.56)';
+    ctx.font = '5px "Silkscreen", monospace';
+    ctx.fillText(
+      'Por Guillermes Mozzer · Inspirado em Kingdom Two Crowns',
+      cx,
+      this.viewH - 6,
+      this.viewW - 14
+    );
     ctx.textAlign = 'left';
   }
 
@@ -930,34 +910,33 @@ export class PixelRenderer {
   private drawPixelGoogleLogo(ctx: CanvasRenderingContext2D, x: number, y: number): void {
     const rx = Math.round(x);
     const ry = Math.round(y);
-    // Crisp 11x11 rounded white pixel backing
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(rx + 1, ry, 9, 11);
-    ctx.fillRect(rx, ry + 1, 11, 9);
+    // Minimalist transparent-background 7x7 iconic 4-color pixel-art Google "G" (with 1px soft shadow)
+    const drawG = (ox: number, oy: number, shadow: boolean) => {
+      // Red (#EA4335) — top arc
+      ctx.fillStyle = shadow ? 'rgba(0, 0, 0, 0.55)' : '#EA4335';
+      ctx.fillRect(ox + 2, oy, 4, 1);
+      ctx.fillRect(ox + 1, oy + 1, 2, 1);
+      ctx.fillRect(ox + 6, oy + 1, 1, 1);
 
-    // 7x7 iconic 4-color pixel-art Google "G" centered at (rx + 2, ry + 2)
-    // Red (#EA4335) — top arc
-    ctx.fillStyle = '#EA4335';
-    ctx.fillRect(rx + 3, ry + 2, 4, 1);
-    ctx.fillRect(rx + 2, ry + 3, 2, 1);
-    ctx.fillRect(rx + 7, ry + 3, 1, 1);
+      // Yellow (#FBBC05) — left arc
+      ctx.fillStyle = shadow ? 'rgba(0, 0, 0, 0.55)' : '#FBBC05';
+      ctx.fillRect(ox + 1, oy + 2, 2, 2);
 
-    // Yellow (#FBBC05) — left arc
-    ctx.fillStyle = '#FBBC05';
-    ctx.fillRect(rx + 2, ry + 4, 2, 2);
+      // Green (#34A853) — bottom-left & bottom arc
+      ctx.fillStyle = shadow ? 'rgba(0, 0, 0, 0.55)' : '#34A853';
+      ctx.fillRect(ox + 1, oy + 4, 2, 1);
+      ctx.fillRect(ox + 2, oy + 5, 2, 1);
+      ctx.fillRect(ox + 3, oy + 6, 3, 1);
 
-    // Green (#34A853) — bottom-left & bottom arc
-    ctx.fillStyle = '#34A853';
-    ctx.fillRect(rx + 2, ry + 6, 2, 1);
-    ctx.fillRect(rx + 3, ry + 7, 2, 1);
-    ctx.fillRect(rx + 4, ry + 8, 3, 1);
-
-    // Blue (#4285F4) — right crossbar & lower-right arc
-    ctx.fillStyle = '#4285F4';
-    ctx.fillRect(rx + 5, ry + 5, 4, 1);
-    ctx.fillRect(rx + 8, ry + 6, 1, 1);
-    ctx.fillRect(rx + 7, ry + 7, 2, 1);
-    ctx.fillRect(rx + 7, ry + 8, 1, 1);
+      // Blue (#4285F4) — right crossbar & lower-right arc
+      ctx.fillStyle = shadow ? 'rgba(0, 0, 0, 0.55)' : '#4285F4';
+      ctx.fillRect(ox + 4, oy + 3, 4, 1);
+      ctx.fillRect(ox + 7, oy + 4, 1, 1);
+      ctx.fillRect(ox + 6, oy + 5, 2, 1);
+      ctx.fillRect(ox + 6, oy + 6, 1, 1);
+    };
+    drawG(rx + 1, ry + 1, true);
+    drawG(rx, ry, false);
   }
 
   private drawPixelStar(ctx: CanvasRenderingContext2D, cx: number, cy: number, s = 1, glow = false): void {
