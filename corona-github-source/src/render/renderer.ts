@@ -1392,24 +1392,28 @@ export class PixelRenderer {
 
     const isPortrait = this.viewW < 380;
     const cx = Math.round(this.viewW / 2);
-    const titleMaxW = isPortrait ? this.viewW - 44 : this.viewW - 60;
-    const titleCenterX = isPortrait ? Math.round((this.viewW - 22) / 2) : cx;
+    const titleMaxW = isPortrait ? this.viewW - 48 : this.viewW - 60;
+    const titleCenterX = isPortrait ? Math.round((this.viewW - 26) / 2) : cx;
 
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
     ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 11.5px "Silkscreen", monospace';
-    ctx.fillText(t('slots_title'), titleCenterX, 20, titleMaxW);
+    ctx.fillText(t('slots_title'), titleCenterX, 19, titleMaxW);
 
     ctx.fillStyle = '#8eb3d1';
-    ctx.font = '6px "Silkscreen", monospace';
-    ctx.fillText(t('slots_hint'), titleCenterX, 31, titleMaxW);
+    ctx.font = isPortrait ? '5.6px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
+    const hintMaxW = Math.max(140, this.viewW - 18);
+    const hintLines = this.wrapCanvasLines(ctx, t('slots_hint'), hintMaxW, isPortrait ? 2 : 1);
+    hintLines.forEach((line, idx) => {
+      ctx.fillText(line, cx, 30 + idx * 8.5, hintMaxW);
+    });
 
     const slots = listCampaignSlots();
 
     const cols = isPortrait ? 2 : 4;
     const rows = isPortrait ? 4 : 2;
     const padX = isPortrait ? 8 : 12;
-    const topY = 39;
+    const topY = Math.round(30 + hintLines.length * 8.5 + 4);
     const bottomReserve = 30;
     const gap = isPortrait ? 6 : 7;
     const cardW = Math.floor((this.viewW - padX * 2 - gap * (cols - 1)) / cols);
@@ -1433,7 +1437,7 @@ export class PixelRenderer {
       ctx.textAlign = 'left';
       ctx.fillStyle = info ? '#ffe58a' : '#7b92a8';
       ctx.font = 'bold 6.5px "Silkscreen", monospace';
-      ctx.fillText(`SLOT ${i + 1}`, x + 5, y + 10);
+      ctx.fillText(`SLOT ${i + 1}`, x + 5, y + 10, cardW - 34);
 
       if (info) {
         // Click main card to load & play this campaign!
@@ -1460,14 +1464,14 @@ export class PixelRenderer {
         this.drawMinimalCoinIcon(ctx, curX, curY - 6);
         const goldTxt = `${info.gold}`;
         ctx.fillStyle = '#ffe58a';
-        ctx.fillText(goldTxt, curX + 8, curY);
+        ctx.fillText(goldTxt, curX + 8, curY, Math.max(16, x + cardW - curX - 12));
         curX += 8 + Math.ceil(ctx.measureText(goldTxt).width) + 5;
 
         if (info.bankGold > 0 && curX + 18 < x + cardW - 4) {
           this.drawMaterialIcon(ctx, 'bank', curX, curY - 5);
           const bankTxt = `${info.bankGold}`;
           ctx.fillStyle = '#f7d265';
-          ctx.fillText(bankTxt, curX + 7, curY);
+          ctx.fillText(bankTxt, curX + 7, curY, Math.max(14, x + cardW - curX - 11));
           curX += 7 + Math.ceil(ctx.measureText(bankTxt).width) + 5;
         }
 
@@ -1475,7 +1479,7 @@ export class PixelRenderer {
           this.drawMinimalDiamondIcon(ctx, curX, curY - 6);
           const diamTxt = `${info.diamonds}`;
           ctx.fillStyle = '#8cf5ff';
-          ctx.fillText(diamTxt, curX + 8, curY);
+          ctx.fillText(diamTxt, curX + 8, curY, Math.max(12, x + cardW - curX - 11));
         }
 
         // Accumulated Items Icon Grid (troops, subjects, elders, resources, ores, weapons, armor, staves, gods)
@@ -1585,7 +1589,7 @@ export class PixelRenderer {
         ctx.fillStyle = '#ffe58a';
         ctx.font = 'bold 6px "Silkscreen", monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`▶ ${t('slot_play')}`, x + cardW / 2, y + cardH - 6.5);
+        ctx.fillText(`▶ ${t('slot_play')}`, x + cardW / 2, y + cardH - 6.5, cardW - 12);
         ctx.textAlign = 'left';
 
         // Delete button (2-step confirm to avoid accidental deletion!)
@@ -1600,24 +1604,24 @@ export class PixelRenderer {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#ffd6db';
         ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText(confirming ? 'OK?' : '×', delX + delW / 2, delY + 8);
+        ctx.fillText(confirming ? 'OK?' : '×', delX + delW / 2, delY + 8, delW - 2);
         ctx.textAlign = 'left';
         this.addHit(`slot_del_${i}`, delX - 3, delY - 3, delW + 6, 17);
       } else {
         ctx.textAlign = 'center';
         ctx.fillStyle = '#6f859b';
         ctx.font = '7px "Silkscreen", monospace';
-        ctx.fillText(t('slot_empty'), x + cardW / 2, y + Math.round(cardH * 0.48));
+        ctx.fillText(t('slot_empty'), x + cardW / 2, y + Math.round(cardH * 0.48), cardW - 10);
         ctx.fillStyle = '#9cc5e6';
         ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText(t('slot_new'), x + cardW / 2, y + Math.round(cardH * 0.72));
+        ctx.fillText(t('slot_new'), x + cardW / 2, y + Math.round(cardH * 0.72), cardW - 10);
         ctx.textAlign = 'left';
         this.addHit(`slot_new_${i}`, x, y, cardW, cardH);
       }
     }
 
     // Back button
-    const backW = 104;
+    const backW = Math.min(110, this.viewW - 24);
     const backH = 20;
     const backX = Math.round(cx - backW / 2);
     const backY = this.viewH - 25;
@@ -1628,7 +1632,7 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
     ctx.font = 'bold 7.5px "Silkscreen", monospace';
-    ctx.fillText(t('slot_back'), cx, backY + 13);
+    ctx.fillText(t('slot_back'), cx, backY + 13, backW - 10);
     this.addHit('slot_back', backX - 4, backY - 4, backW + 8, backH + 8);
     ctx.textAlign = 'left';
   }
@@ -1643,20 +1647,21 @@ export class PixelRenderer {
     const isPortrait = this.viewW < 380;
     const rightSafe = 40; // Reserve space for top-right Menu button
     const padX = isPortrait ? 12 : 18;
+    const headerMaxW = Math.max(100, this.viewW - padX - rightSafe - 30);
 
     ctx.fillStyle = '#fff2c9';
     ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
-    ctx.fillText(t('choose_monarch'), padX, 20);
+    ctx.fillText(t('choose_monarch'), padX, 20, headerMaxW);
     ctx.fillStyle = '#8b99a8';
     ctx.font = '7px "Silkscreen", monospace';
-    ctx.fillText(t('starter_note'), padX, 31);
+    ctx.fillText(t('starter_note'), padX, 31, this.viewW - padX * 2);
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 5;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
     ctx.font = 'bold 13px "Silkscreen", monospace';
-    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 22);
+    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 22, 34);
     ctx.textAlign = 'left';
 
     const barW = this.viewW - padX * 2;
@@ -1695,7 +1700,12 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
     ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(customName ? `${roleTitle} ${customName.toUpperCase()}` : roleTitle, previewX, previewY + 18);
+    ctx.fillText(
+      customName ? `${roleTitle} ${customName.toUpperCase()}` : roleTitle,
+      previewX,
+      previewY + 18,
+      isPortrait ? this.viewW - padX * 2 : Math.round(this.viewW * 0.44)
+    );
     ctx.textAlign = 'left';
 
     const px = isPortrait ? padX : Math.round(this.viewW * 0.48);
@@ -1711,7 +1721,7 @@ export class PixelRenderer {
     ctx.strokeRect(px + 0.5, nameBoxY + 0.5, pw - 1, nameBoxH - 1);
     ctx.fillStyle = '#9ec4e0';
     ctx.font = '5.5px "Silkscreen", monospace';
-    ctx.fillText(t('monarch_name_lbl'), px + 6, nameBoxY + 8);
+    ctx.fillText(t('monarch_name_lbl'), px + 6, nameBoxY + 8, pw - 12);
     this.charNameBoxRect = {
       x: px + 4,
       y: nameBoxY + 9,
@@ -1739,13 +1749,14 @@ export class PixelRenderer {
       ctx.strokeStyle = focused ? '#efc462' : '#252d3a';
       ctx.strokeRect(px + 0.5, ry + 0.5, pw - 1, rowH - 1);
 
+      const rowInnerMaxW = Math.max(40, pw - 48);
       ctx.fillStyle = '#7e8fa3';
       ctx.font = '5.5px "Silkscreen", monospace';
-      ctx.fillText(row.label, px + 24, ry + 8.5);
+      ctx.fillText(row.label, px + 24, ry + 8.5, rowInnerMaxW);
 
       ctx.fillStyle = '#eef4fa';
       ctx.font = 'bold 7.5px "Silkscreen", monospace';
-      ctx.fillText(row.val, px + 24, ry + 19);
+      ctx.fillText(row.val, px + 24, ry + 19, rowInnerMaxW);
 
       const arrowH = rowH - 6;
       ctx.fillStyle = '#1d2533';
@@ -1775,7 +1786,7 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#cbd8e6';
     ctx.font = 'bold 7.5px "Silkscreen", monospace';
-    ctx.fillText(t('random'), px + randW / 2, btnY + 14);
+    ctx.fillText(t('random'), px + randW / 2, btnY + 14, randW - 8);
     this.addHit('char_random', px, btnY, randW, 22);
 
     ctx.fillStyle = '#2b2412';
@@ -1783,12 +1794,12 @@ export class PixelRenderer {
     ctx.strokeStyle = '#efc462';
     ctx.strokeRect(px + randW + 6.5, btnY + 0.5, confW - 1, 21);
     ctx.fillStyle = '#ffe58a';
-    ctx.fillText(t('confirm'), px + randW + 6 + confW / 2, btnY + 14);
+    ctx.fillText(t('confirm'), px + randW + 6 + confW / 2, btnY + 14, confW - 8);
     this.addHit('char_confirm', px + randW + 6, btnY, confW, 22);
 
     ctx.fillStyle = '#6f7e91';
     ctx.font = '6.5px "Silkscreen", monospace';
-    ctx.fillText(t('char_hint'), Math.round(this.viewW / 2), Math.min(this.viewH - 6, btnY + 34));
+    ctx.fillText(t('char_hint'), Math.round(this.viewW / 2), Math.min(this.viewH - 6, btnY + 34), this.viewW - 16);
     ctx.textAlign = 'left';
   }
 
@@ -1803,20 +1814,21 @@ export class PixelRenderer {
     const isPortrait = this.viewW < 390;
     const padX = isPortrait ? 12 : 18;
     const rightSafe = 40;
+    const crestHeaderMaxW = Math.max(100, this.viewW - padX - rightSafe - 30);
 
     ctx.fillStyle = '#fff2c9';
     ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
-    ctx.fillText(t('forge_crest'), padX, 22);
+    ctx.fillText(t('forge_crest'), padX, 22, crestHeaderMaxW);
     ctx.fillStyle = '#8b99a8';
     ctx.font = '7px "Silkscreen", monospace';
-    ctx.fillText(t('crest_note'), padX, 33);
+    ctx.fillText(t('crest_note'), padX, 33, this.viewW - padX * 2);
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 6;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
     ctx.font = 'bold 13px "Silkscreen", monospace';
-    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 24);
+    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 24, 34);
     ctx.textAlign = 'left';
 
     const barW = this.viewW - padX * 2;
@@ -1858,10 +1870,10 @@ export class PixelRenderer {
       ctx.fillStyle = '#7e8fa3';
       ctx.font = '6px "Silkscreen", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(title, x + width / 2, y + 9);
+      ctx.fillText(title, x + width / 2, y + 9, width - 10);
       ctx.fillStyle = '#eef4fa';
       ctx.font = 'bold 7px "Silkscreen", monospace';
-      ctx.fillText(value, x + width / 2, y + 23);
+      ctx.fillText(value, x + width / 2, y + 23, Math.max(36, width - 44));
 
       ctx.fillStyle = '#1c2432';
       ctx.fillRect(x + 3, y + 12, 16, 16);
@@ -1893,7 +1905,7 @@ export class PixelRenderer {
 
       ctx.fillStyle = '#7e8fa3';
       ctx.font = '6px "Silkscreen", monospace';
-      ctx.fillText(title, x + 7, y + 10);
+      ctx.fillText(title, x + 7, y + 10, width - 14);
 
       const avail = width - 14;
       const step = avail / 8;
@@ -1935,7 +1947,7 @@ export class PixelRenderer {
       ctx.fillStyle = '#6f7e91';
       ctx.font = '6px "Silkscreen", monospace';
       ctx.textAlign = 'center';
-      ctx.fillText(t('flag_preview'), cx, flagY);
+      ctx.fillText(t('flag_preview'), cx, flagY, Math.max(60, this.viewW - sideW * 2 - padX * 2 - 12));
       ctx.fillStyle = '#7a6855';
       ctx.fillRect(cx - 18, flagY + 5, 2, 20);
       ctx.fillStyle = w.crest.primaryColor;
@@ -1956,7 +1968,7 @@ export class PixelRenderer {
     ctx.strokeRect(cbX + 0.5, confirmY + 0.5, cbW - 1, 23);
     ctx.fillStyle = '#ffe58a';
     ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(t('seal_crest'), cx, confirmY + 15);
+    ctx.fillText(t('seal_crest'), cx, confirmY + 15, cbW - 10);
     this.addHit('crest_confirm', cbX, confirmY, cbW, 24);
 
     ctx.fillStyle = '#6f7e91';
@@ -5057,6 +5069,44 @@ export class PixelRenderer {
   }
 
   // =========================================================================
+  /**
+   * Word-wraps text cleanly to fit inside `maxW` logical pixels using the active `ctx.font`,
+   * capping at `maxLines` so labels stay legible on narrow mobile viewports without overflowing.
+   */
+  private wrapCanvasLines(
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxW: number,
+    maxLines: number
+  ): string[] {
+    const clean = text.trim();
+    if (!clean) return [];
+    const safeMaxW = Math.max(40, maxW);
+    if (ctx.measureText(clean).width <= safeMaxW || maxLines <= 1) {
+      return [clean];
+    }
+    const words = clean.split(/\s+/);
+    const lines: string[] = [];
+    let current = '';
+    for (let i = 0; i < words.length; i++) {
+      const word = words[i];
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width > safeMaxW && current) {
+        lines.push(current);
+        current = word;
+        if (lines.length === maxLines - 1) {
+          const rest = words.slice(i).join(' ');
+          current = rest;
+          break;
+        }
+      } else {
+        current = candidate;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
   // KINGDOM TWO CROWNS STYLE WORLD MAP (7 NORDIC ISLANDS)
   // =========================================================================
   private drawWorldMapScreen(ctx: CanvasRenderingContext2D, w: WorldState): void {
@@ -5092,16 +5142,23 @@ export class PixelRenderer {
       this.selectedMapIsland = firstOpen ? firstOpen.id : w.currentIsland;
     }
 
-    // Header
+    // Header (keep clear of top-right Menu button on mobile portrait!)
+    const headerLeftSafe = 10;
+    const headerRightSafe = isPortrait ? 38 : 46;
+    const headerMaxW = Math.max(120, this.viewW - headerLeftSafe - headerRightSafe);
+    const headerCenterX = isPortrait
+      ? Math.round(headerLeftSafe + headerMaxW / 2)
+      : Math.round(this.viewW / 2);
+
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 13px "Silkscreen", monospace';
-    ctx.fillText(t('map_title'), Math.round(this.viewW / 2), 20);
+    ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
+    ctx.fillText(t('map_title'), headerCenterX, 18, headerMaxW);
 
     const openNewCount = w.islands.filter((i) => i.id > 1 && i.revealed && !i.conquered).length;
     const cloudCount = w.islands.filter((i) => !isIslandSelectableOnMap(w, i.id)).length;
     ctx.fillStyle = '#9ec4e0';
-    ctx.font = '6.5px "Silkscreen", monospace';
+    ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '6.2px "Silkscreen", monospace';
     const subHint =
       w.worldMapContext === 'sail'
         ? cloudCount > 0
@@ -5110,12 +5167,58 @@ export class PixelRenderer {
         : cloudCount > 0
           ? `${openNewCount} novas rotas abertas · ${cloudCount} territórios sob nuvens`
           : 'Todas as rotas reveladas · Ilhas conquistadas livres para reexploração';
-    ctx.fillText(subHint, Math.round(this.viewW / 2), 32, this.viewW - 20);
+    const subMaxW = Math.max(140, this.viewW - 18);
+    const subLines = this.wrapCanvasLines(ctx, subHint, subMaxW, isPortrait ? 2 : 1);
+    const subLineStep = isPortrait ? 8.5 : 9;
+    subLines.forEach((line, idx) => {
+      ctx.fillText(line, Math.round(this.viewW / 2), 29 + idx * subLineStep, subMaxW);
+    });
 
-    const chartTop = 44;
-    const chartBottom = this.viewH - 90;
-    const chartH = Math.max(96, chartBottom - chartTop);
-    const padX = isPortrait ? 20 : 28;
+    // Pre-measure Bottom Island Details Card so chartBottom adapts cleanly with zero overlap!
+    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
+    const selDef = getIslandDef(this.selectedMapIsland);
+    const selProg = w.islands.find((item) => item.id === selDef.id);
+    const selConquered = Boolean(selProg?.conquered);
+    const selCurrent = selDef.id === w.currentIsland;
+    const selRoman = romans[selDef.id - 1] ?? String(selDef.id);
+
+    const cardW = Math.min(358, this.viewW - 14);
+    const cardX = Math.round((this.viewW - cardW) / 2);
+    const cardInnerPad = 8;
+    const cardContentW = Math.max(120, cardW - cardInnerPad * 2);
+
+    const line1 = selCurrent
+      ? selDef.id === 1
+        ? 'Ilha inicial básica · Construa o Drakkar e zarpe para desbravar novas terras.'
+        : 'Você está nesta ilha · Conquiste-a para dissipar as nuvens sobre novas rotas.'
+      : selConquered
+        ? 'Ilha já conquistada e liberada para reexploração · Seus recursos locais aguardam lá.'
+        : 'Segredos ocultos na névoa — deuses, anciões, montarias e forjas só se revelam ao desembarcar!';
+    const line2 =
+      w.worldMapContext === 'sail'
+        ? 'No Drakkar vão apenas Ouro, Diamantes e Tripulação (madeira, pedra e minérios ficam na ilha).'
+        : 'Toque em uma ilha revelada para ver seu status · Ilhas sob nuvens abrem após conquista.';
+
+    const line1Font = isPortrait ? '5.6px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
+    const line2Font = isPortrait ? '5.4px "Silkscreen", monospace' : '5.8px "Silkscreen", monospace';
+    ctx.font = line1Font;
+    const line1Lines = this.wrapCanvasLines(ctx, line1, cardContentW, isPortrait ? 3 : 2);
+    ctx.font = line2Font;
+    const line2Lines = this.wrapCanvasLines(ctx, line2, cardContentW, isPortrait ? 3 : 2);
+
+    const line1Step = isPortrait ? 8.2 : 8.8;
+    const line2Step = isPortrait ? 8.0 : 8.5;
+    const titleBlockH = 19;
+    const line1BlockH = line1Lines.length * line1Step;
+    const line2BlockH = line2Lines.length * line2Step;
+    const btnRowH = 20;
+    const cardH = Math.ceil(titleBlockH + line1BlockH + 3 + line2BlockH + 6 + btnRowH + 7);
+    const cardY = Math.max(84, this.viewH - cardH - 6);
+
+    const chartTop = Math.round(29 + subLines.length * subLineStep + 6);
+    const chartBottom = cardY - 8;
+    const chartH = Math.max(76, chartBottom - chartTop);
+    const padX = isPortrait ? 22 : 28;
     const chartW = Math.max(120, this.viewW - padX * 2);
 
     const getPosById = (id: number) => {
@@ -5123,8 +5226,8 @@ export class PixelRenderer {
       const nx = isPortrait ? node.portraitX : node.mapX;
       const ny = isPortrait ? node.portraitY : node.mapY;
       return {
-        x: Math.round(padX + nx * chartW),
-        y: Math.round(chartTop + 8 + ny * Math.max(40, chartH - 18)),
+        x: Math.max(padX, Math.min(this.viewW - padX, Math.round(padX + nx * chartW))),
+        y: Math.round(chartTop + 8 + ny * Math.max(36, chartH - 18)),
       };
     };
 
@@ -5175,8 +5278,6 @@ export class PixelRenderer {
     ctx.setLineDash([]);
     ctx.lineWidth = 1;
 
-    const romans = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX'];
-
     ISLAND_DEFINITIONS.forEach((def, idx) => {
       const pos = getPosById(def.id);
       const prog = w.islands.find((item) => item.id === def.id);
@@ -5190,7 +5291,7 @@ export class PixelRenderer {
         // Animated swirling pixel-art Cloud Bank hiding this unrevealed island!
         const driftX = Math.sin(w.elapsed * 0.7 + def.id * 1.9) * 2.5;
         const driftY = Math.cos(w.elapsed * 0.55 + def.id * 1.3) * 1.2;
-        const cxCloud = Math.round(pos.x + driftX);
+        const cxCloud = Math.max(18, Math.min(this.viewW - 18, Math.round(pos.x + driftX)));
         const cyCloud = Math.round(pos.y + driftY);
 
         // Deep shadow cloud base
@@ -5212,9 +5313,10 @@ export class PixelRenderer {
         ctx.fillRect(cxCloud + 6, cyCloud - 5, 6, 2);
 
         // Mystical "???" shimmer (no spoiler!)
+        ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(195, 220, 242, 0.72)';
         ctx.font = 'bold 6px "Silkscreen", monospace';
-        ctx.fillText('???', cxCloud, cyCloud + 14);
+        ctx.fillText('???', cxCloud, cyCloud + 14, 28);
         return; // Unclickable while covered in clouds!
       }
 
@@ -5260,109 +5362,105 @@ export class PixelRenderer {
         ctx.fillStyle = w.crest.secondaryColor;
         ctx.fillRect(pos.x + 3, pos.y - 11, 6, 1);
       } else if (!isCurrent) {
+        ctx.textAlign = 'center';
         ctx.fillStyle = '#8ef5ff';
         ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText('?', pos.x, pos.y - 9);
+        ctx.fillText('?', pos.x, pos.y - 9, 16);
       }
       if (isCurrent) {
         this.drawCrownSprite(ctx, w, pos.x - 3, pos.y - 13);
       }
 
       // Roman numeral label
+      ctx.textAlign = 'center';
       ctx.fillStyle = isSelected ? '#ffe58a' : isOpenNew ? '#aef6ff' : '#d6e5f2';
       ctx.font = 'bold 6.5px "Silkscreen", monospace';
-      ctx.fillText(romans[idx] ?? String(def.id), pos.x, pos.y + 15);
+      ctx.fillText(romans[idx] ?? String(def.id), pos.x, pos.y + 15, 28);
 
       this.addHit(`map_island_${def.id}`, pos.x - 16, pos.y - 16, 32, 34);
     });
 
     // Bottom Island Details Card — STRICTLY ZERO SPOILERS (no Gods, Buffs, Cavalry, Staves, Elders, or Weapons revealed!)
-    const selDef = getIslandDef(this.selectedMapIsland);
-    const selProg = w.islands.find((item) => item.id === selDef.id);
-    const selConquered = Boolean(selProg?.conquered);
-    const selCurrent = selDef.id === w.currentIsland;
-    const selRoman = romans[selDef.id - 1] ?? String(selDef.id);
-    const cardW = Math.min(358, this.viewW - 16);
-    const cardX = Math.round((this.viewW - cardW) / 2);
-    const cardY = this.viewH - 78;
-
     ctx.fillStyle = 'rgba(8, 14, 24, 0.95)';
-    ctx.fillRect(cardX, cardY, cardW, 72);
+    ctx.fillRect(cardX, cardY, cardW, cardH);
     ctx.strokeStyle = 'rgba(239, 196, 98, 0.65)';
-    ctx.strokeRect(cardX + 0.5, cardY + 0.5, cardW - 1, 71);
-
-    ctx.textAlign = 'left';
-    ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Silkscreen", monospace';
-    const cardTitle = selCurrent
-      ? `ILHA ${selRoman} · BASE ATUAL`
-      : selConquered
-        ? `ILHA ${selRoman} · TERRITÓRIO CONQUISTADO`
-        : `ILHA ${selRoman} · TERRITÓRIO SECRETO`;
-    ctx.fillText(cardTitle, cardX + 9, cardY + 14, cardW - 92);
+    ctx.strokeRect(cardX + 0.5, cardY + 0.5, cardW - 1, cardH - 1);
 
     const statusTxt = selCurrent
       ? t('map_current')
       : selConquered
         ? 'REEXPLORAR'
         : 'NOVA ROTA';
+    const statusMaxW = Math.min(78, Math.floor(cardContentW * 0.36));
+    ctx.font = 'bold 6px "Silkscreen", monospace';
+    const statusActualW = Math.min(statusMaxW, Math.ceil(ctx.measureText(statusTxt).width));
+
     ctx.textAlign = 'right';
     ctx.fillStyle = selCurrent ? '#ffe066' : selConquered ? '#7ee08f' : '#7ef5ff';
-    ctx.font = 'bold 6.5px "Silkscreen", monospace';
-    ctx.fillText(statusTxt, cardX + cardW - 9, cardY + 14);
+    ctx.fillText(statusTxt, cardX + cardW - cardInnerPad, cardY + 13, statusMaxW);
 
+    const titleMaxW = Math.max(76, cardContentW - statusActualW - 8);
     ctx.textAlign = 'left';
-    ctx.fillStyle = '#c8dceb';
-    ctx.font = '6.2px "Silkscreen", monospace';
-    const line1 = selCurrent
-      ? selDef.id === 1
-        ? 'Ilha inicial básica · Construa o Drakkar e zarpe para desbravar novas terras.'
-        : 'Você está nesta ilha · Conquiste-a para dissipar as nuvens sobre novas rotas.'
+    ctx.fillStyle = '#ffe58a';
+    ctx.font = isPortrait ? 'bold 7.2px "Silkscreen", monospace' : 'bold 8px "Silkscreen", monospace';
+    const cardTitle = selCurrent
+      ? `ILHA ${selRoman} · BASE ATUAL`
       : selConquered
-        ? 'Ilha já conquistada e liberada para reexploração · Seus recursos locais aguardam lá.'
-        : 'Segredos ocultos na névoa — deuses, anciões, montarias e forjas só se revelam ao desembarcar!';
-    ctx.fillText(line1, cardX + 9, cardY + 26, cardW - 18);
+        ? `ILHA ${selRoman} · CONQUISTADA`
+        : `ILHA ${selRoman} · SECRETA`;
+    ctx.fillText(cardTitle, cardX + cardInnerPad, cardY + 13, titleMaxW);
 
+    let textY = cardY + titleBlockH + 4;
+    ctx.fillStyle = '#c8dceb';
+    ctx.font = line1Font;
+    for (const ln of line1Lines) {
+      ctx.fillText(ln, cardX + cardInnerPad, textY, cardContentW);
+      textY += line1Step;
+    }
+
+    textY += 3;
     ctx.fillStyle = '#f7d265';
-    ctx.font = '6px "Silkscreen", monospace';
-    const line2 =
-      w.worldMapContext === 'sail'
-        ? 'No Drakkar vão apenas Ouro, Diamantes e Tripulação (madeira, pedra e minérios ficam na ilha).'
-        : 'Toque em uma ilha revelada para ver seu status · Ilhas sob nuvens abrem após conquista.';
-    ctx.fillText(line2, cardX + 9, cardY + 37, cardW - 18);
+    ctx.font = line2Font;
+    for (const ln of line2Lines) {
+      ctx.fillText(ln, cardX + cardInnerPad, textY, cardContentW);
+      textY += line2Step;
+    }
 
-    // Action buttons: Sail (if in sail context, revealed, & different island) + Close
+    // Action buttons: Sail (if in sail context, revealed, & different island) + Close (responsive widths, zero overflow)
     const canSailHere =
       w.worldMapContext === 'sail' &&
       selDef.id !== w.currentIsland &&
       isIslandSelectableOnMap(w, selDef.id);
+    const btnY = cardY + cardH - btnRowH - 6;
+    const btnGap = 8;
+    const closeW = canSailHere
+      ? Math.floor((cardContentW - btnGap) * 0.45)
+      : Math.min(114, cardContentW);
+
     if (canSailHere) {
-      const btnW = 114;
-      const bx = cardX + cardW - btnW - 9;
-      const by = cardY + 46;
+      const sailW = cardContentW - btnGap - closeW;
+      const bx = cardX + cardW - cardInnerPad - sailW;
       ctx.fillStyle = '#2b2412';
-      ctx.fillRect(bx, by, btnW, 20);
+      ctx.fillRect(bx, btnY, sailW, btnRowH);
       ctx.strokeStyle = '#efc462';
-      ctx.strokeRect(bx + 0.5, by + 0.5, btnW - 1, 19);
+      ctx.strokeRect(bx + 0.5, btnY + 0.5, sailW - 1, btnRowH - 1);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 7.5px "Silkscreen", monospace';
-      ctx.fillText(t('map_sail_btn'), bx + btnW / 2, by + 13);
-      this.addHit('map_sail_confirm', bx, by, btnW, 20);
+      ctx.font = isPortrait ? 'bold 6.8px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
+      ctx.fillText(t('map_sail_btn'), bx + sailW / 2, btnY + 13, sailW - 8);
+      this.addHit('map_sail_confirm', bx, btnY, sailW, btnRowH);
     }
 
-    const closeW = 90;
-    const closeX = cardX + 9;
-    const closeY = cardY + 46;
+    const closeX = cardX + cardInnerPad;
     ctx.fillStyle = '#162030';
-    ctx.fillRect(closeX, closeY, closeW, 20);
+    ctx.fillRect(closeX, btnY, closeW, btnRowH);
     ctx.strokeStyle = 'rgba(180, 210, 235, 0.45)';
-    ctx.strokeRect(closeX + 0.5, closeY + 0.5, closeW - 1, 19);
+    ctx.strokeRect(closeX + 0.5, btnY + 0.5, closeW - 1, btnRowH - 1);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#d4e4f2';
-    ctx.font = 'bold 7px "Silkscreen", monospace';
-    ctx.fillText(t('map_close'), closeX + closeW / 2, closeY + 13);
-    this.addHit('map_close', closeX, closeY, closeW, 20);
+    ctx.font = isPortrait ? 'bold 6.6px "Silkscreen", monospace' : 'bold 7px "Silkscreen", monospace';
+    ctx.fillText(t('map_close'), closeX + closeW / 2, btnY + 13, closeW - 8);
+    this.addHit('map_close', closeX, btnY, closeW, btnRowH);
     ctx.textAlign = 'left';
   }
 
@@ -8285,13 +8383,15 @@ export class PixelRenderer {
 
     ctx.save();
     ctx.globalAlpha = alpha;
+    const maxAllowedW = this.viewW - 14;
     ctx.font = 'bold 8px "Silkscreen", monospace';
     const titleW = ctx.measureText(b.title).width;
-    ctx.font = '6.5px "Silkscreen", monospace';
-    const subW = ctx.measureText(b.subtitle).width;
-    const maxAllowedW = this.viewW - 14;
-    const bw = Math.round(Math.min(maxAllowedW, Math.max(240, Math.max(titleW, subW) + 22)));
-    const bh = 35;
+    ctx.font = isNarrow ? '6px "Silkscreen", monospace' : '6.5px "Silkscreen", monospace';
+    const subLines = this.wrapCanvasLines(ctx, b.subtitle, maxAllowedW - 16, 2);
+    const maxSubW = subLines.reduce((acc, ln) => Math.max(acc, ctx.measureText(ln).width), 0);
+    const bw = Math.round(Math.min(maxAllowedW, Math.max(Math.min(240, maxAllowedW), Math.max(titleW, maxSubW) + 20)));
+    const subStep = 8.5;
+    const bh = Math.round(24 + Math.max(1, subLines.length) * subStep + 3);
     const bx = Math.round((this.viewW - bw) / 2);
 
     ctx.fillStyle = 'rgba(8, 14, 24, 0.86)';
@@ -8303,11 +8403,13 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = b.accent;
     ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(b.title, Math.round(this.viewW / 2), yOff + 14, bw - 12);
+    ctx.fillText(b.title, Math.round(this.viewW / 2), yOff + 13, bw - 12);
 
     ctx.fillStyle = '#e0ecf7';
-    ctx.font = '6.5px "Silkscreen", monospace';
-    ctx.fillText(b.subtitle, Math.round(this.viewW / 2), yOff + 28, bw - 12);
+    ctx.font = isNarrow ? '6px "Silkscreen", monospace' : '6.5px "Silkscreen", monospace';
+    subLines.forEach((ln, idx) => {
+      ctx.fillText(ln, Math.round(this.viewW / 2), yOff + 25 + idx * subStep, bw - 12);
+    });
     ctx.restore();
     ctx.textAlign = 'left';
   }
@@ -8321,10 +8423,10 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#f7d265';
     ctx.font = 'bold 16px "Silkscreen", monospace';
-    ctx.fillText(t('paused'), cx, cy - 22);
+    ctx.fillText(t('paused'), cx, cy - 22, this.viewW - 18);
     ctx.fillStyle = '#d4e2ef';
     ctx.font = '8px "Silkscreen", monospace';
-    ctx.fillText(t('paused_hint'), cx, cy - 4);
+    ctx.fillText(t('paused_hint'), cx, cy - 4, this.viewW - 18);
 
     const bw = Math.min(168, this.viewW - 28);
     ctx.fillStyle = '#182436';
@@ -8333,7 +8435,7 @@ export class PixelRenderer {
     ctx.strokeRect(cx - bw / 2 + 0.5, cy + 12.5, bw - 1, 21);
     ctx.fillStyle = '#ffe58a';
     ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(t('back_main_menu'), cx, cy + 26);
+    ctx.fillText(t('back_main_menu'), cx, cy + 26, bw - 10);
     this.addHit('pause_menu', cx - bw / 2, cy + 12, bw, 22);
     ctx.textAlign = 'left';
   }
@@ -8501,16 +8603,17 @@ export class PixelRenderer {
 
     // Pixel-art beveled title "A COROA CAIU"
     const titleY = topBaseY + 12;
+    const titleMaxW = this.viewW - 18;
     ctx.textAlign = 'center';
     ctx.font = 'bold 20px "Silkscreen", monospace';
     ctx.fillStyle = '#290a12';
-    ctx.fillText(t('crown_fell'), cx + 1.5, titleY + 2);
+    ctx.fillText(t('crown_fell'), cx + 1.5, titleY + 2, titleMaxW);
     ctx.fillStyle = '#ff6b78';
-    ctx.fillText(t('crown_fell'), cx, titleY);
+    ctx.fillText(t('crown_fell'), cx, titleY, titleMaxW);
 
     ctx.fillStyle = '#d4dde8';
     ctx.font = '7.5px "Silkscreen", monospace';
-    ctx.fillText(t('crown_fell_sub'), cx, titleY + 13);
+    ctx.fillText(t('crown_fell_sub'), cx, titleY + 13, titleMaxW);
 
     // Compute comprehensive campaign stats
     const monarch = w.monarchs[0];
@@ -8627,14 +8730,15 @@ export class PixelRenderer {
 
       this.drawSummaryStatIcon(ctx, item.icon, ix, iy, w);
 
+      const maxLabelW = Math.max(36, colW - 36);
       ctx.font = '7px "Silkscreen", monospace';
       ctx.fillStyle = '#aebfd1';
-      ctx.fillText(`${item.label}:`, ix + 13, iy + 7);
+      ctx.fillText(`${item.label}:`, ix + 13, iy + 7, maxLabelW);
 
-      const labelW = ctx.measureText(`${item.label}: `).width;
+      const labelW = Math.min(maxLabelW + 3, ctx.measureText(`${item.label}: `).width);
       ctx.font = 'bold 7.5px "Silkscreen", monospace';
       ctx.fillStyle = item.color;
-      ctx.fillText(item.value, ix + 13 + labelW, iy + 7);
+      ctx.fillText(item.value, ix + 13 + labelW, iy + 7, Math.max(20, colW - 16 - labelW));
     }
 
     // Divider before Activated Powers
@@ -8645,12 +8749,12 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.font = 'bold 6.5px "Silkscreen", monospace';
     ctx.fillStyle = '#efc462';
-    ctx.fillText('PODERES ATIVADOS', cx, divY + 11);
+    ctx.fillText('PODERES ATIVADOS', cx, divY + 11, sw - 16);
 
     if (activatedPowers.length === 0) {
       ctx.font = '7px "Silkscreen", monospace';
       ctx.fillStyle = '#7e93a8';
-      ctx.fillText('Nenhum poder ativado nesta saga', cx, divY + 25);
+      ctx.fillText('Nenhum poder ativado nesta saga', cx, divY + 25, sw - 16);
     } else {
       ctx.font = 'bold 6.5px "Silkscreen", monospace';
       const maxRowW = sw - 18;
@@ -8671,13 +8775,13 @@ export class PixelRenderer {
         const rowItems = rows[r];
         const rowWidths = rowItems.map((p) => Math.ceil(ctx.measureText(p.label).width) + 16);
         const totalRowW = rowWidths.reduce((acc, val) => acc + val, 0) + (rowItems.length - 1) * 5;
-        let rx = Math.round(cx - totalRowW / 2);
+        let rx = Math.max(cardX + 8, Math.round(cx - totalRowW / 2));
         const ry = divY + 17 + r * 14;
         for (let j = 0; j < rowItems.length; j++) {
           const p = rowItems[j];
           this.drawPowerPixelIcon(ctx, p.iconKind, rx, ry, p.accent);
           ctx.fillStyle = p.accent;
-          ctx.fillText(p.label, rx + 11, ry + 7);
+          ctx.fillText(p.label, rx + 11, ry + 7, Math.max(20, cardX + sw - 8 - (rx + 11)));
           rx += rowWidths[j] + 5;
         }
       }
@@ -8693,7 +8797,7 @@ export class PixelRenderer {
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
     ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(t('back_main_menu'), cx, btnY + 14);
+    ctx.fillText(t('back_main_menu'), cx, btnY + 14, bw - 10);
     this.addHit('gameover_menu', cx - bw / 2, btnY, bw, 22);
     ctx.textAlign = 'left';
   }

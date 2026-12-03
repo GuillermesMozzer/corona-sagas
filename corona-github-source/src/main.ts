@@ -243,18 +243,44 @@ function installCrispPixelText(targetCtx: CanvasRenderingContext2D): void {
   targetCtx.fillText = (text: string, x: number, y: number, maxWidth?: number): void => {
     const rx = Math.round(x * 2) / 2;
     const ry = Math.round(y * 2) / 2;
+
+    // Global safety guarantee: NO on-screen canvas text can ever overflow left/right screen edges
+    let effMaxWidth = maxWidth;
+    const canvasW = targetCtx.canvas?.width ?? 0;
+    if (canvasW > 0) {
+      const mat = targetCtx.getTransform();
+      const scaleX = Math.abs(mat.a);
+      if (scaleX > 0.01 && Math.abs(mat.b) < 0.001) {
+        const marginPx = 4 * scaleX;
+        const screenPx = mat.a * rx + mat.e;
+        if (screenPx >= marginPx && screenPx <= canvasW - marginPx) {
+          const align = targetCtx.textAlign;
+          let availPx: number;
+          if (align === 'center') {
+            availPx = Math.min(screenPx - marginPx, canvasW - marginPx - screenPx) * 2;
+          } else if (align === 'right' || align === 'end') {
+            availPx = screenPx - marginPx;
+          } else {
+            availPx = canvasW - marginPx - screenPx;
+          }
+          const availLogical = Math.max(4, Math.floor(availPx / scaleX));
+          effMaxWidth = effMaxWidth !== undefined ? Math.min(effMaxWidth, availLogical) : availLogical;
+        }
+      }
+    }
+
     const prevFill = targetCtx.fillStyle;
     if (isLightFill(prevFill)) {
       targetCtx.fillStyle = 'rgba(2, 6, 14, 0.84)';
-      if (maxWidth !== undefined) {
-        rawFillText(text, rx + 0.5, ry + 0.75, maxWidth);
+      if (effMaxWidth !== undefined) {
+        rawFillText(text, rx + 0.5, ry + 0.75, effMaxWidth);
       } else {
         rawFillText(text, rx + 0.5, ry + 0.75);
       }
       targetCtx.fillStyle = prevFill;
     }
-    if (maxWidth !== undefined) {
-      rawFillText(text, rx, ry, maxWidth);
+    if (effMaxWidth !== undefined) {
+      rawFillText(text, rx, ry, effMaxWidth);
     } else {
       rawFillText(text, rx, ry);
     }
