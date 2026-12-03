@@ -113,7 +113,7 @@ import {
   triggerMountPower,
   withdrawFromBanker,
 } from './systems/simulation';
-import { type BuilderTaskKind, type CommandMode, type InputState, type WorldState } from './types';
+import { getSeasonTransitionHudAlpha, type BuilderTaskKind, type CommandMode, type InputState, type WorldState } from './types';
 import { createInitialWorld, getSavedDifficulty, saveDayHalfMinutes, saveDifficulty } from './world/initWorld';
 import { ISLAND_DEFINITIONS } from './world/islands';
 
@@ -3285,6 +3285,15 @@ function frame(now: number): void {
 
   renderer.render(ctx!, world);
   syncCharNameInput();
+  if (btnMenu) {
+    const hudAlpha = world.mode === 'playing' ? getSeasonTransitionHudAlpha(world.seasonTransition) : 1;
+    btnMenu.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';
+    btnMenu.style.pointerEvents = hudAlpha < 0.15 ? 'none' : '';
+    if (coopQuickRail) {
+      coopQuickRail.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';
+      coopQuickRail.style.pointerEvents = hudAlpha < 0.15 ? 'none' : '';
+    }
+  }
   requestAnimationFrame(frame);
 }
 

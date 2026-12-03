@@ -5170,7 +5170,6 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     // - Scaled by season (low in Autumn, high in Spring), Island 2+ difficulty, and Freya (+50%)
     // - Stored inside farm.storedCoins up to storageCap so full farms are collected by the Banker each morning!
     const freyaMult = w.activeGod === 'freya' ? 1.5 : 1.0;
-    let farmCoinsGenerated = 0;
     if (seasonMod.farm > 0) {
       for (const farm of w.farms) {
         if (farm.level <= 0) continue;
@@ -5180,9 +5179,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
         const rawYield = farmersHere * (1 + farm.level * 0.78) * freyaMult * seasonMod.farm * coinDiffMult;
         const yieldCoins = Math.max(1, Math.round(rawYield));
         const storageCap = getFarmStorageCap(farm.level);
-        const before = farm.storedCoins;
         farm.storedCoins = Math.min(storageCap, farm.storedCoins + yieldCoins);
-        farmCoinsGenerated += Math.max(0, farm.storedCoins - before);
         farm.storedFood = Math.min(storageCap, farm.storedFood + Math.max(1, Math.round(farmersHere * farm.level * seasonMod.farm)));
       }
     }
@@ -5237,38 +5234,17 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
       }
     }
 
-    const notes: string[] = [];
-    if (bankInterest > 0) notes.push(`Banco +${bankInterest}🪙 (${getBankerDailyRatePct(w.hall.level)}%)`);
-    if (farmCoinsGenerated > 0) notes.push(`Fazendas +${farmCoinsGenerated}🪙`);
-    const extraNotes = notes.length > 0 ? ` · ${notes.join(' · ')}` : '';
-    const seasonName = getSeasonLabel(w.season);
-
     if (seasonChanged) {
-      const seasonDesc: Record<Season, string> = {
-        spring: 'Alta produção de fazendas, animais, árvores e frutinhas!',
-        summer: 'Alta produção de animais e árvores · Sol forte sobre o reino',
-        autumn: 'Colheita desacelera · Prepare ouro e muralhas antes do Inverno',
-        winter: 'Zero fazendas! Colha frutinhas e use reservas para sobreviver',
+      w.seasonTransition = {
+        fromSeason: prevSeason ?? 'spring',
+        toSeason: nextSeason,
+        timer: 0,
+        duration: 3.6,
       };
-      const postBloodWarning =
-        getBloodMoonsPassed(w.day) >= 1 ? ' · As hordas ficaram mais fortes após a Lua de Sangue!' : '';
-      showBanner(
-        w,
-        `NOVA ESTAÇÃO: ${seasonName} · ${t('day_short')} ${w.day}`,
-        `${seasonDesc[w.season]}${postBloodWarning}${extraNotes}`,
-        w.season === 'winter' ? '#8fd8ff' : w.season === 'autumn' ? '#f09c42' : w.season === 'spring' ? '#7ce88c' : '#ffd86b'
-      );
-    } else {
-      showBanner(
-        w,
-        w.isBloodMoon
-          ? `${t('day_short')} ${w.day} — LUA DE SANGUE (${seasonName})`
-          : `${t('day_short')} ${w.day} · ${seasonName} · ${t('threat_lbl')} ${w.threatLevel}`,
-        w.isBloodMoon
-          ? `Após esta Lua de Sangue a estação muda e os inimigos ficam mais fortes!${extraNotes}`
-          : `Reino Nv.${w.hall.level}${extraNotes || ` · Dia de ${w.dayHalfMinutes} min`}`,
-        w.isBloodMoon ? '#ff6b6b' : w.crest.secondaryColor
-      );
+      w.banner = null;
+      w.selectedVillagerId = null;
+      w.touchCommandMode = 'none';
+      w.activeCommand = 'none';
     }
     syncCurrentIslandProgress(w);
     saveCampaign(w);
@@ -5281,22 +5257,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
   const isFirstNightPeaceful = w.day === 1 && w.currentIsland === 1;
 
   if (prevTime < 0.47 && w.timeOfDay >= 0.47) {
-    if (isFirstNightPeaceful) {
-      sound.playHorn(false);
-      showBanner(w, t('first_night_peace'), t('first_night_sub'), '#ffe58a');
-    } else {
-      sound.playHorn(true);
-      showBanner(
-        w,
-        w.isBloodMoon ? `LUA DE SANGUE · ${t('threat_lbl')} ${w.threatLevel}` : `NOITE ${w.day} · ${t('threat_lbl')} ${w.threatLevel}`,
-        w.isBloodMoon
-          ? 'A Lua de Sangue traz invasão intensa — ao amanhecer a estação muda!'
-          : w.day <= 5
-            ? 'Horda inicial chegando pelos portais — proteja suas muralhas!'
-            : 'Os portais de Helheim se abrem na escuridão!',
-        w.isBloodMoon ? '#ff5e6c' : '#8cc8ff'
-      );
-    }
+    sound.playHorn(!isFirstNightPeaceful);
   }
 
   // Progressive Night Sub-Waves:
@@ -7235,7 +7196,6 @@ function updateEnemies(w: WorldState, dt: number): void {
             e.retreating = true;
             sound.playBuildComplete(monarch.x);
             spawnBurst(w, monarch.x, GROUND_Y - 22, 16, '#84e8ff', 'spark', 54);
-            showBanner(w, 'ESCUDO DA COROA ATIVADO!', 'Sua armadura forjada absorveu o golpe na coroa!', '#84e8ff');
           } else {
             monarch.hasCrown = false;
             monarch.crownX = monarch.x;
@@ -7244,7 +7204,6 @@ function updateEnemies(w: WorldState, dt: number): void {
             monarch.crownVy = -100;
             monarch.crownGrounded = false;
             sound.playCrownKnock();
-            showBanner(w, 'SUA COROA CAIU!', 'Recolha a coroa antes que a levem!', '#ff5c6c');
           }
         }
       }
@@ -7271,7 +7230,6 @@ function updateEnemies(w: WorldState, dt: number): void {
       e.retreating = true;
       monarch.crownStolenByEnemyId = e.id;
       sound.playCrownKnock();
-      showBanner(w, 'UM DRAUGR ROUBOU SUA COROA!', 'Elimine-o antes que chegue ao portal!', '#ff5c6c');
       continue;
     }
 
@@ -7334,7 +7292,6 @@ function updateEnemies(w: WorldState, dt: number): void {
           blockingWall.maxHp = 0;
           w.screenShake = 0.25;
           spawnBurst(w, blockingWall.x, GROUND_Y - 16, 16, '#b57b42', 'wood', 58);
-          showBanner(w, 'MURALHA DESTRUÍDA!', 'Pague moedas e recursos para reformá-la!', '#ff6b6b');
         }
       }
       continue;
@@ -7372,7 +7329,6 @@ function updateEnemies(w: WorldState, dt: number): void {
           }
           w.screenShake = 0.25;
           spawnBurst(w, blockingTower.x, GROUND_Y - 18, 16, '#b57b42', 'wood', 58);
-          showBanner(w, 'TORRE DE ARQUEIROS DESTRUÍDA!', 'Pague moedas e recursos para reformá-la!', '#ff6b6b');
         }
       }
       continue;
@@ -7394,7 +7350,6 @@ function updateEnemies(w: WorldState, dt: number): void {
           e.retreating = true;
           sound.playBuildComplete(monarch.x);
           spawnBurst(w, monarch.x, GROUND_Y - 22, 16, '#84e8ff', 'spark', 54);
-          showBanner(w, 'ESCUDO DA COROA ATIVADO!', 'Sua armadura forjada absorveu o golpe na coroa!', '#84e8ff');
         } else {
           monarch.hasCrown = false;
           monarch.crownX = monarch.x;
@@ -7404,7 +7359,6 @@ function updateEnemies(w: WorldState, dt: number): void {
           monarch.crownGrounded = false;
           sound.playCrownKnock();
           spawnBurst(w, monarch.x, GROUND_Y - 22, 14, '#ffe169', 'spark', 58);
-          showBanner(w, 'SUA COROA CAIU!', 'Recolha a coroa antes que a levem!', '#ff5c6c');
         }
       }
       continue;
@@ -9073,6 +9027,13 @@ export function stepWorld(
   if (w.banner) {
     w.banner.timer -= dt;
     if (w.banner.timer <= 0) w.banner = null;
+  }
+
+  if (w.seasonTransition) {
+    w.seasonTransition.timer += dt;
+    if (w.seasonTransition.timer >= w.seasonTransition.duration) {
+      w.seasonTransition = null;
+    }
   }
 
   if (w.mode === 'login') {

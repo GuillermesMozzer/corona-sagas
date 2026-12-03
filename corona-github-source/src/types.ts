@@ -990,6 +990,31 @@ export interface DiscoveredHudItems {
   seed?: boolean;
 }
 
+export interface SeasonTransitionState {
+  fromSeason: Season;
+  toSeason: Season;
+  timer: number;
+  duration: number;
+}
+
+/**
+ * Returns 0..1 opacity for all HUD icons/resources during the Season Transition Carousel:
+ * smoothly fades everything out at the start, keeps the screen clean during the animation,
+ * and fades everything smoothly back in at the end.
+ */
+export function getSeasonTransitionHudAlpha(st: SeasonTransitionState | null | undefined): number {
+  if (!st) return 1;
+  const fadeOut = 0.45;
+  const fadeIn = 0.55;
+  if (st.timer < fadeOut) {
+    return Math.max(0, 1 - st.timer / fadeOut);
+  }
+  if (st.timer > st.duration - fadeIn) {
+    return Math.min(1, Math.max(0, (st.timer - (st.duration - fadeIn)) / fadeIn));
+  }
+  return 0;
+}
+
 export interface WorldState {
   mode: GameMode;
   saveSlot: number;
@@ -1021,6 +1046,7 @@ export interface WorldState {
   unlockedMounts: MountId[];
   day: number;
   season?: Season;
+  seasonTransition?: SeasonTransitionState | null;
   dayHalfMinutes: number;
   timeOfDay: number;
   threatLevel: number;

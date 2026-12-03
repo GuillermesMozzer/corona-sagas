@@ -23,6 +23,7 @@ import {
   DIFFICULTY_CONFIGS,
   getCenterX,
   getGroundScreenY,
+  getSeasonTransitionHudAlpha,
   getWorldWidth,
   GROUND_Y,
   LOGICAL_HEIGHT,
@@ -353,8 +354,10 @@ export class PixelRenderer {
     }
     this.drawSnowParticles(ctx, w);
 
+    const seasonHudAlpha = w.mode === 'playing' ? getSeasonTransitionHudAlpha(w.seasonTransition) : 1;
+
     // 4. Floating Coin Placeholder, Flying Coins & Guiding Spirit (rendered above water so it swoops out of/into the bottom-right blue button!)
-    if (w.mode === 'playing' && w.activePrompt) {
+    if (w.mode === 'playing' && w.activePrompt && seasonHudAlpha > 0.95) {
       this.drawFloatingPrompt(ctx, w, camX);
     }
     this.drawFlyingCoins(ctx, w, camX);
@@ -371,18 +374,27 @@ export class PixelRenderer {
     if (w.mode === 'login') {
       this.drawLoginOverlay(ctx, w);
     } else {
-      this.drawHud(ctx, w);
-      if (w.mode === 'playing' && w.selectedVillagerId) {
+      if (seasonHudAlpha > 0.02) {
+        ctx.save();
+        ctx.globalAlpha = seasonHudAlpha;
+        this.drawHud(ctx, w);
+        ctx.restore();
+      }
+      if (w.mode === 'playing' && w.selectedVillagerId && seasonHudAlpha > 0.95) {
         this.drawSelectedVillagerPicker(ctx, w);
       }
       const spiritSpeaking =
         w.mode === 'playing' &&
+        seasonHudAlpha > 0.95 &&
         (Boolean(w.tutorial?.active) || Boolean(w.spiritAdvisor && w.spiritAdvisor.phase === 'active'));
       if (spiritSpeaking) {
         this.drawTutorialDialogue(ctx, w, camX);
       }
-      if (w.banner && !(w.mode === 'playing' && w.tutorial?.active)) {
+      if (w.banner && seasonHudAlpha > 0.95 && !(w.mode === 'playing' && w.tutorial?.active)) {
         this.drawBanner(ctx, w);
+      }
+      if (w.mode === 'playing' && w.seasonTransition) {
+        this.drawSeasonTransitionCarousel(ctx, w);
       }
       if (w.mode === 'paused') this.drawPauseOverlay(ctx);
       if (w.mode === 'gameover') this.drawGameOverOverlay(ctx, w);
@@ -7333,36 +7345,42 @@ export class PixelRenderer {
     ctx.fillRect(rx + 2, ry + 1, 1, 2);
   }
 
-  private drawSeasonPixelIcon(ctx: CanvasRenderingContext2D, season: Season, x: number, y: number): void {
+  private drawSeasonPixelIcon(
+    ctx: CanvasRenderingContext2D,
+    season: Season,
+    x: number,
+    y: number,
+    grayscale = false
+  ): void {
     const rx = Math.round(x);
     const ry = Math.round(y);
 
     // Subtle dark pixel contour behind icon so it reads clearly against bright skies & dark nights
-    ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+    ctx.fillStyle = grayscale ? 'rgba(8, 12, 18, 0.52)' : 'rgba(8, 12, 18, 0.72)';
     ctx.fillRect(rx + 1, ry, 7, 9);
     ctx.fillRect(rx, ry + 1, 9, 7);
 
     if (season === 'spring') {
       // Primavera: 5-petal pink blossom + golden center + emerald leaf
-      ctx.fillStyle = '#ff7ec2';
+      ctx.fillStyle = grayscale ? '#848d96' : '#ff7ec2';
       ctx.fillRect(rx + 3, ry + 1, 3, 2); // top petal
       ctx.fillRect(rx + 1, ry + 3, 2, 3); // left petal
       ctx.fillRect(rx + 6, ry + 3, 2, 3); // right petal
       ctx.fillRect(rx + 2, ry + 6, 3, 2); // bottom-left petal
-      ctx.fillStyle = '#ffcce6';
+      ctx.fillStyle = grayscale ? '#b8c0c9' : '#ffcce6';
       ctx.fillRect(rx + 4, ry + 1, 1, 1);
       ctx.fillRect(rx + 2, ry + 3, 1, 1);
       ctx.fillRect(rx + 6, ry + 3, 1, 1);
-      ctx.fillStyle = '#ffe866';
+      ctx.fillStyle = grayscale ? '#cfd6de' : '#ffe866';
       ctx.fillRect(rx + 3, ry + 3, 3, 3); // golden pollen center
-      ctx.fillStyle = '#6fe87b';
+      ctx.fillStyle = grayscale ? '#6f7882' : '#6fe87b';
       ctx.fillRect(rx + 6, ry + 6, 2, 2); // spring leaf
       return;
     }
 
     if (season === 'summer') {
       // Verão: radiant golden sun with 8-way rays
-      ctx.fillStyle = '#ff9f24';
+      ctx.fillStyle = grayscale ? '#78818a' : '#ff9f24';
       ctx.fillRect(rx + 4, ry, 1, 2);     // N ray
       ctx.fillRect(rx + 4, ry + 7, 1, 2); // S ray
       ctx.fillRect(rx, ry + 4, 2, 1);     // W ray
@@ -7371,40 +7389,191 @@ export class PixelRenderer {
       ctx.fillRect(rx + 7, ry + 1, 1, 1); // NE
       ctx.fillRect(rx + 1, ry + 7, 1, 1); // SW
       ctx.fillRect(rx + 7, ry + 7, 1, 1); // SE
-      ctx.fillStyle = '#ffd84d';
+      ctx.fillStyle = grayscale ? '#9ea7b0' : '#ffd84d';
       ctx.fillRect(rx + 2, ry + 2, 5, 5); // sun disk
-      ctx.fillStyle = '#fff8c2';
+      ctx.fillStyle = grayscale ? '#d2d8df' : '#fff8c2';
       ctx.fillRect(rx + 3, ry + 3, 3, 3); // bright core
       return;
     }
 
     if (season === 'autumn') {
       // Outono: warm maple/oak autumn leaf in burnt-orange & amber + stem
-      ctx.fillStyle = '#c23e18';
+      ctx.fillStyle = grayscale ? '#626a73' : '#c23e18';
       ctx.fillRect(rx + 2, ry + 2, 5, 4);
       ctx.fillRect(rx + 1, ry + 3, 7, 2);
-      ctx.fillStyle = '#f07b24';
+      ctx.fillStyle = grayscale ? '#8a939e' : '#f07b24';
       ctx.fillRect(rx + 3, ry + 1, 3, 5);
       ctx.fillRect(rx + 2, ry + 2, 5, 3);
-      ctx.fillStyle = '#ffbe47';
+      ctx.fillStyle = grayscale ? '#bcc4ce' : '#ffbe47';
       ctx.fillRect(rx + 4, ry + 2, 2, 2);
-      ctx.fillStyle = '#7a4218';
+      ctx.fillStyle = grayscale ? '#4f5760' : '#7a4218';
       ctx.fillRect(rx + 4, ry + 6, 1, 2); // stem
       ctx.fillRect(rx + 5, ry + 7, 1, 1);
       return;
     }
 
     // Inverno: crystalline glacial snowflake (cyan + pure white)
-    ctx.fillStyle = '#7ef2ff';
+    ctx.fillStyle = grayscale ? '#8d96a1' : '#7ef2ff';
     ctx.fillRect(rx + 4, ry + 1, 1, 7); // vertical axis
     ctx.fillRect(rx + 1, ry + 4, 7, 1); // horizontal axis
     ctx.fillRect(rx + 2, ry + 2, 1, 1); // diagonals
     ctx.fillRect(rx + 6, ry + 2, 1, 1);
     ctx.fillRect(rx + 2, ry + 6, 1, 1);
     ctx.fillRect(rx + 6, ry + 6, 1, 1);
-    ctx.fillStyle = '#ffffff';
+    ctx.fillStyle = grayscale ? '#c8d0d9' : '#ffffff';
     ctx.fillRect(rx + 4, ry + 3, 1, 3);
     ctx.fillRect(rx + 3, ry + 4, 3, 1);
+  }
+
+  /**
+   * Cinematic text-free Vertical 4-Season Carousel shown when seasons change:
+   * - All 4 seasons appear vertically stacked at the center of the screen
+   * - Departing season glides smoothly to the LEFT and fades to grayscale
+   * - Incoming season glides into the exact center and blooms into full color with a soft seasonal aura
+   */
+  private drawSeasonTransitionCarousel(ctx: CanvasRenderingContext2D, w: WorldState): void {
+    const st = w.seasonTransition;
+    if (!st) return;
+
+    const tSec = Math.max(0, Math.min(st.duration, st.timer));
+    const d = Math.max(1, st.duration);
+
+    // Smooth overlay fade-in & fade-out envelope
+    let overlayAlpha = 1;
+    if (tSec < 0.55) {
+      const p = tSec / 0.55;
+      overlayAlpha = 1 - Math.pow(1 - p, 2);
+    } else if (tSec > d - 0.6) {
+      const p = (tSec - (d - 0.6)) / 0.6;
+      overlayAlpha = Math.max(0, 1 - p * p);
+    }
+    if (overlayAlpha <= 0.01) return;
+
+    // Smooth cubic ease-in-out for the carousel scroll & left-exit / center-entry transition
+    const shiftStart = 0.72;
+    const shiftDur = 1.62;
+    const rawShift = Math.max(0, Math.min(1, (tSec - shiftStart) / shiftDur));
+    const shift =
+      rawShift < 0.5
+        ? 4 * rawShift * rawShift * rawShift
+        : 1 - Math.pow(-2 * rawShift + 2, 3) / 2;
+
+    const isPortrait = this.viewH > this.viewW;
+    const cx = Math.round(this.viewW / 2);
+    const cy = Math.round(this.viewH / 2);
+    const itemGap = isPortrait ? 34 : 28;
+    const leftDrift = isPortrait ? 24 : 20;
+    const activeScale = isPortrait ? 3.2 : 2.8;
+    const inactiveScale = isPortrait ? 1.8 : 1.6;
+
+    const seasonAccent: Record<Season, string> = {
+      spring: '#ff96cf',
+      summer: '#ffd84d',
+      autumn: '#f08a30',
+      winter: '#7ef2ff',
+    };
+
+    const ORDER: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+    const fromIdx = Math.max(0, ORDER.indexOf(st.fromSeason));
+
+    ctx.save();
+
+    // Gentle atmospheric vignette behind the vertical carousel so icons shine crisply
+    const vigR = Math.max(this.viewW, this.viewH) * 0.58;
+    const vig = ctx.createRadialGradient(cx, cy, 12, cx, cy, vigR);
+    vig.addColorStop(0, `rgba(5, 11, 20, ${(0.56 * overlayAlpha).toFixed(3)})`);
+    vig.addColorStop(0.55, `rgba(5, 11, 20, ${(0.28 * overlayAlpha).toFixed(3)})`);
+    vig.addColorStop(1, 'rgba(5, 11, 20, 0)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+    // Subtle vertical carousel rail connecting the 4 stacked season icons
+    ctx.fillStyle = `rgba(205, 224, 242, ${(0.14 * overlayAlpha).toFixed(3)})`;
+    ctx.fillRect(cx, Math.round(cy - itemGap * 1.65), 1, Math.round(itemGap * 3.3));
+
+    // Soft glowing aura around the active centered season (crossfades from old season accent to new season accent)
+    const drawSeasonAura = (season: Season, ax: number, ay: number, strength: number) => {
+      if (strength <= 0.02) return;
+      const pulse = 0.24 + 0.08 * Math.sin(w.elapsed * 4.5);
+      const rAura = isPortrait ? 28 : 24;
+      const grad = ctx.createRadialGradient(ax, ay, 3, ax, ay, rAura);
+      const col = seasonAccent[season];
+      const alphaHex = Math.round(Math.min(1, pulse * strength * overlayAlpha) * 255)
+        .toString(16)
+        .padStart(2, '0');
+      grad.addColorStop(0, `${col}${alphaHex}`);
+      grad.addColorStop(1, `${col}00`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(ax, ay, rAura, 0, Math.PI * 2);
+      ctx.fill();
+    };
+
+    // Build all 4 stacked season descriptors relative to fromIdx:
+    // rel = -1 (above), 0 (fromSeason at center), +1 (toSeason below center), +2 (bottom of stack)
+    const items = [-1, 0, 1, 2].map((baseSlot) => {
+      const season = ORDER[(fromIdx + baseSlot + 4) % 4];
+      const slot = baseSlot - shift; // scrolls smoothly upward by 1 full slot
+      const y = cy + slot * itemGap;
+
+      const isFrom = baseSlot === 0;
+      const isTo = baseSlot === 1;
+
+      let x = cx;
+      let scale = inactiveScale;
+      let colorMix = 0;
+      let alpha = 0.56;
+
+      if (isFrom) {
+        // Departing season: glides LEFT + upward, shrinks, and turns GRAY
+        x = cx - leftDrift * shift;
+        scale = activeScale + (inactiveScale - activeScale) * shift;
+        colorMix = 1 - shift;
+        alpha = 1 - 0.36 * shift;
+      } else if (isTo) {
+        // Incoming season: sweeps from below/slightly right into EXACT CENTER, grows, and blooms COLORFUL
+        x = cx + leftDrift * 0.35 * (1 - shift);
+        scale = inactiveScale + (activeScale - inactiveScale) * shift;
+        colorMix = shift;
+        alpha = 0.64 + 0.36 * shift;
+      } else {
+        // Outer stacked seasons stay subtly dimmed in grayscale
+        const distFromCenter = Math.abs(slot);
+        alpha = Math.max(0.18, 0.52 - Math.max(0, distFromCenter - 1) * 0.28);
+        scale = inactiveScale * 0.9;
+      }
+
+      return { season, x, y, scale, colorMix, alpha, isFrom, isTo };
+    });
+
+    // Draw inactive outer seasons first, then departing, then incoming on top
+    items.sort((a, b) => a.colorMix - b.colorMix);
+
+    for (const it of items) {
+      if (it.colorMix > 0.04) {
+        drawSeasonAura(it.season, it.x, it.y, it.colorMix);
+      }
+
+      const finalAlpha = Math.max(0, Math.min(1, it.alpha * overlayAlpha));
+      if (finalAlpha <= 0.01) continue;
+
+      ctx.save();
+      ctx.translate(Math.round(it.x), Math.round(it.y));
+      ctx.scale(it.scale, it.scale);
+
+      // Base crisp grayscale pixel icon
+      ctx.globalAlpha = finalAlpha;
+      this.drawSeasonPixelIcon(ctx, it.season, -4.5, -4.5, true);
+
+      // Smooth crossfade to full vibrant color as colorMix approaches 1
+      if (it.colorMix > 0.01) {
+        ctx.globalAlpha = finalAlpha * it.colorMix;
+        this.drawSeasonPixelIcon(ctx, it.season, -4.5, -4.5, false);
+      }
+      ctx.restore();
+    }
+
+    ctx.restore();
   }
 
   private drawHud(ctx: CanvasRenderingContext2D, w: WorldState): void {
