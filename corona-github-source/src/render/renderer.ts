@@ -386,11 +386,14 @@ export class PixelRenderer {
     ctx.fillStyle = 'rgba(5, 9, 17, 0.56)';
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
+    const isPortrait = this.viewW < 380;
     const cx = Math.round(this.viewW / 2);
-    const cy = Math.round(this.viewH * 0.43);
     const saved = getSavedCampaignSummary();
+    const footerTopY = this.viewW < 390 ? this.viewH - 42 : this.viewH - 36;
 
-    const titleY = this.viewH < 320 ? Math.max(46, cy - 60) : Math.max(54, cy - 50);
+    const titleY = isPortrait
+      ? Math.max(70, Math.min(108, Math.round(this.viewH * 0.17)))
+      : Math.max(50, Math.min(72, Math.round(this.viewH * 0.21)));
 
     // Golden Crown Emblem
     ctx.fillStyle = '#f7c948';
@@ -415,165 +418,330 @@ export class PixelRenderer {
 
     ctx.fillStyle = '#9ec4e0';
     ctx.font = '8px "Pixelify Sans", monospace';
-    ctx.fillText(t('subtitle'), cx, titleY + 13);
+    ctx.fillText(t('subtitle'), cx, titleY + 14);
 
     if (isPlayerAuthorizedToPlay()) {
-      const btnW = Math.min(204, this.viewW - 28);
-      const btnH = 21;
-      const bx = Math.round(cx - btnW / 2);
-      const by1 = titleY + 19;
-
-      ctx.fillStyle = 'rgba(20, 32, 48, 0.92)';
-      ctx.fillRect(bx, by1, btnW, btnH);
-      ctx.strokeStyle = '#efc462';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, by1 + 0.5, btnW - 1, btnH - 1);
-      ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
-      ctx.fillText(t('new_campaign'), cx, by1 + 13.5);
-      this.addHit('login_new', bx, by1, btnW, btnH);
-
-      const by2 = by1 + 24;
       const savedCount = countSavedCampaigns();
-      ctx.fillStyle = saved ? 'rgba(16, 28, 42, 0.92)' : 'rgba(14, 20, 30, 0.85)';
-      ctx.fillRect(bx, by2, btnW, 26);
-      ctx.strokeStyle = saved ? 'rgba(140, 210, 255, 0.78)' : 'rgba(140, 175, 210, 0.42)';
-      ctx.strokeRect(bx + 0.5, by2 + 0.5, btnW - 1, 25);
-
-      if (saved) {
-        drawShieldEmblem(ctx, saved.crest, bx + 18, by2 + 13, 8);
-        ctx.textAlign = 'left';
-        ctx.fillStyle = '#d9eeff';
-        ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
-        ctx.fillText(`${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`, bx + 33, by2 + 11);
-        ctx.fillStyle = '#95b2cc';
-        ctx.font = '6.5px "Pixelify Sans", monospace';
-        ctx.fillText(
-          `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
-          bx + 33,
-          by2 + 21
-        );
-      } else {
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#c4d8eb';
-        ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
-        ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, by2 + 11);
-        ctx.fillStyle = '#7e93a8';
-        ctx.font = '6.5px "Pixelify Sans", monospace';
-        ctx.fillText(t('no_save'), cx, by2 + 21);
-      }
-      this.addHit('login_slots', bx, by2, btnW, 26);
-
-      // Co-op Online Join by Code Button
-      const byCoop = by2 + 29;
-      const coopH = 20;
-      ctx.fillStyle = 'rgba(18, 40, 32, 0.94)';
-      ctx.fillRect(bx, byCoop, btnW, coopH);
-      ctx.strokeStyle = '#6fe87b';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, byCoop + 0.5, btnW - 1, coopH - 1);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#a7ffae';
-      ctx.font = 'bold 8px "Pixelify Sans", monospace';
-      ctx.fillText('⚔ CO-OP ONLINE (CÓDIGO)', cx, byCoop + 13);
-      this.addHit('login_coop', bx, byCoop, btnW, coopH);
-
-      // Row 4: Side-by-side Rating (+3 Diamonds) & WhatsApp Community (+3 Diamonds)
-      const byRow4 = byCoop + 23;
-      const row4H = 19;
-      const halfGap = 4;
-      const halfW = Math.floor((btnW - halfGap) / 2);
-      const rightX = bx + halfW + halfGap;
-      const rightW = btnW - halfW - halfGap;
-
-      // Left half: Google Forms Rating (+3 Diamonds)
       const alreadyAnswered = isFeedbackAnswered();
-      ctx.fillStyle = alreadyAnswered ? 'rgba(16, 26, 38, 0.88)' : 'rgba(15, 36, 48, 0.94)';
-      ctx.fillRect(bx, byRow4, halfW, row4H);
-      ctx.strokeStyle = alreadyAnswered ? 'rgba(130, 175, 205, 0.55)' : '#5ce1e6';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, byRow4 + 0.5, halfW - 1, row4H - 1);
-      this.drawPixelStar(ctx, bx + 9, byRow4 + 9.5, 1, true);
-      if (!alreadyAnswered) {
-        this.drawPixelDiamondIcon(ctx, bx + halfW - 9, byRow4 + 9.5, 1, w.elapsed);
-      }
-      ctx.textAlign = 'center';
-      ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
-      ctx.font = 'bold 6.4px "Pixelify Sans", monospace';
-      ctx.fillText(
-        alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
-        bx + halfW / 2,
-        byRow4 + 12.5
-      );
-      this.addHit('login_feedback', bx, byRow4, halfW, row4H);
-
-      // Right half: WhatsApp Community (+3 Diamonds)
       const waClaimed = isWhatsappRewardClaimed();
-      ctx.fillStyle = 'rgba(11, 44, 27, 0.95)';
-      ctx.fillRect(rightX, byRow4, rightW, row4H);
-      ctx.strokeStyle = '#25d366';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(rightX + 0.5, byRow4 + 0.5, rightW - 1, row4H - 1);
-      this.drawPixelWhatsAppIcon(ctx, rightX + 4, byRow4 + 4);
-      if (!waClaimed) {
-        this.drawPixelDiamondIcon(ctx, rightX + rightW - 8, byRow4 + 9.5, 1, w.elapsed);
+
+      const drawBookIcon = (bkx: number, bky: number) => {
+        ctx.fillStyle = '#84c5ff';
+        ctx.fillRect(bkx, bky, 10, 8);
+        ctx.fillStyle = '#fff5d6';
+        ctx.fillRect(bkx + 1, bky + 1, 3, 6);
+        ctx.fillRect(bkx + 6, bky + 1, 3, 6);
+        ctx.fillStyle = '#efc462';
+        ctx.fillRect(bkx + 4, bky, 2, 8);
+        ctx.fillStyle = '#3b5c85';
+        ctx.fillRect(bkx + 2, bky + 2, 2, 1);
+        ctx.fillRect(bkx + 2, bky + 4, 2, 1);
+        ctx.fillRect(bkx + 6, bky + 2, 2, 1);
+        ctx.fillRect(bkx + 6, bky + 4, 2, 1);
+      };
+
+      if (isPortrait) {
+        // PORTRAIT MOBILE: Tall, thumb-friendly buttons with generous breathing room & clear visual grouping!
+        const btnW = Math.min(236, this.viewW - 22);
+        const bx = Math.round(cx - btnW / 2);
+        const startY = titleY + 30;
+        const availH = Math.max(170, footerTopY - startY - 8);
+        const idealH = 30 + 9 + 36 + 9 + 27 + 9 + 27 + 16 + 27 + 9 + 27; // 226px ideal
+        const k = Math.min(1, availH / idealH);
+
+        const hNew = Math.round(30 * k);
+        const hSlots = Math.round(36 * k);
+        const hStd = Math.round(27 * k);
+        const gap = Math.max(5, Math.round(9 * k));
+        const groupGap = Math.max(9, Math.round(16 * k));
+
+        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
+
+        // 1. NOVA CAMPANHA (Primary CTA)
+        ctx.fillStyle = 'rgba(26, 38, 56, 0.96)';
+        ctx.fillRect(bx, curY, btnW, hNew);
+        ctx.fillStyle = 'rgba(239, 196, 98, 0.14)';
+        ctx.fillRect(bx + 1, curY + 1, btnW - 2, Math.max(2, Math.round(hNew * 0.35)));
+        ctx.strokeStyle = '#efc462';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe999';
+        ctx.font = 'bold 9px "Pixelify Sans", monospace';
+        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.64), btnW - 16);
+        this.addHit('login_new', bx, curY, btnW, hNew);
+        curY += hNew + gap;
+
+        // 2. CAMPANHAS SALVAS
+        ctx.fillStyle = saved ? 'rgba(16, 30, 46, 0.95)' : 'rgba(14, 21, 32, 0.88)';
+        ctx.fillRect(bx, curY, btnW, hSlots);
+        ctx.strokeStyle = saved ? 'rgba(140, 210, 255, 0.82)' : 'rgba(140, 175, 210, 0.45)';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hSlots - 1);
+        if (saved) {
+          drawShieldEmblem(ctx, saved.crest, bx + 19, curY + Math.round(hSlots / 2), 9);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#e0f2ff';
+          ctx.font = 'bold 8px "Pixelify Sans", monospace';
+          ctx.fillText(
+            `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
+            bx + 36,
+            curY + Math.round(hSlots * 0.43),
+            btnW - 42
+          );
+          ctx.fillStyle = '#9bb8d4';
+          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.fillText(
+            `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
+            bx + 36,
+            curY + Math.round(hSlots * 0.78),
+            btnW - 42
+          );
+        } else {
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#cfe2f2';
+          ctx.font = 'bold 8px "Pixelify Sans", monospace';
+          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
+          ctx.fillStyle = '#8097ad';
+          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.78), btnW - 16);
+        }
+        this.addHit('login_slots', bx, curY, btnW, hSlots);
+        curY += hSlots + gap;
+
+        // 3. CO-OP ONLINE
+        ctx.fillStyle = 'rgba(17, 42, 32, 0.95)';
+        ctx.fillRect(bx, curY, btnW, hStd);
+        ctx.strokeStyle = '#6fe87b';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b4ffb9';
+        ctx.font = 'bold 8px "Pixelify Sans", monospace';
+        ctx.fillText('⚔ CO-OP ONLINE (CÓDIGO)', cx, curY + Math.round(hStd * 0.64), btnW - 16);
+        this.addHit('login_coop', bx, curY, btnW, hStd);
+        curY += hStd + gap;
+
+        // 4. WIKI COMPLETA DO JOGO
+        ctx.fillStyle = 'rgba(18, 34, 58, 0.96)';
+        ctx.fillRect(bx, curY, btnW, hStd);
+        ctx.strokeStyle = '#84c5ff';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
+        drawBookIcon(bx + 9, curY + Math.round((hStd - 8) / 2));
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#e6f5ff';
+        ctx.font = 'bold 7.6px "Pixelify Sans", monospace';
+        ctx.fillText('WIKI COMPLETA DO JOGO', cx + 5, curY + Math.round(hStd * 0.64), btnW - 32);
+        this.addHit('login_wiki', bx, curY, btnW, hStd);
+        curY += hStd + groupGap;
+
+        // Subtle divider between Game Actions and Community/Rewards
+        ctx.fillStyle = 'rgba(140, 175, 210, 0.22)';
+        ctx.fillRect(bx + 18, curY - Math.round(groupGap / 2), btnW - 36, 1);
+
+        // 5. AVALIAR (+3) | WHATSAPP (+3) side-by-side with comfortable center gap
+        const halfGap = 8;
+        const halfW = Math.floor((btnW - halfGap) / 2);
+        const rightX = bx + halfW + halfGap;
+        const rightW = btnW - halfW - halfGap;
+
+        ctx.fillStyle = alreadyAnswered ? 'rgba(16, 26, 38, 0.90)' : 'rgba(15, 36, 48, 0.95)';
+        ctx.fillRect(bx, curY, halfW, hStd);
+        ctx.strokeStyle = alreadyAnswered ? 'rgba(130, 175, 205, 0.55)' : '#5ce1e6';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hStd - 1);
+        this.drawPixelStar(ctx, bx + 10, curY + hStd / 2, 1, true);
+        if (!alreadyAnswered) {
+          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hStd / 2, 1, w.elapsed);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
+        ctx.font = 'bold 6.8px "Pixelify Sans", monospace';
+        ctx.fillText(
+          alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
+          bx + halfW / 2,
+          curY + Math.round(hStd * 0.64),
+          halfW - 28
+        );
+        this.addHit('login_feedback', bx, curY, halfW, hStd);
+
+        ctx.fillStyle = 'rgba(11, 44, 27, 0.95)';
+        ctx.fillRect(rightX, curY, rightW, hStd);
+        ctx.strokeStyle = '#25d366';
+        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hStd - 1);
+        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hStd - 11) / 2));
+        if (!waClaimed) {
+          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hStd / 2, 1, w.elapsed);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b8ffd2';
+        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.fillText(
+          waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
+          rightX + rightW / 2 + (waClaimed ? 5 : 2),
+          curY + Math.round(hStd * 0.64),
+          rightW - 28
+        );
+        this.addHit('login_whatsapp', rightX, curY, rightW, hStd);
+        curY += hStd + gap;
+
+        // 6. CONVIDE AMIGOS
+        ctx.fillStyle = 'rgba(17, 36, 58, 0.95)';
+        ctx.fillRect(bx, curY, btnW, hStd);
+        ctx.strokeStyle = '#efc462';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
+        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hStd / 2, 1, w.elapsed);
+        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hStd / 2, 1, w.elapsed + 1.2);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe999';
+        ctx.font = 'bold 7.4px "Pixelify Sans", monospace';
+        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hStd * 0.64), btnW - 34);
+        this.addHit('login_invite', bx, curY, btnW, hStd);
+      } else {
+        // LANDSCAPE (Desktop / Tablet / Horizontal Phone): Clean 5-row airy grid pairing Co-op + Wiki side-by-side!
+        const btnW = Math.min(256, this.viewW - 36);
+        const bx = Math.round(cx - btnW / 2);
+        const startY = titleY + 22;
+        const availH = Math.max(128, footerTopY - startY - 6);
+        const idealH = 24 + 7 + 28 + 7 + 23 + 9 + 22 + 7 + 22; // 149px ideal
+        const k = Math.min(1, availH / idealH);
+
+        const hNew = Math.round(24 * k);
+        const hSlots = Math.round(28 * k);
+        const hRow = Math.round(22 * k);
+        const gap = Math.max(4, Math.round(7 * k));
+        const groupGap = Math.max(6, Math.round(9 * k));
+        const halfGap = 8;
+        const halfW = Math.floor((btnW - halfGap) / 2);
+        const rightX = bx + halfW + halfGap;
+        const rightW = btnW - halfW - halfGap;
+
+        let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
+
+        // 1. NOVA CAMPANHA
+        ctx.fillStyle = 'rgba(26, 38, 56, 0.96)';
+        ctx.fillRect(bx, curY, btnW, hNew);
+        ctx.fillStyle = 'rgba(239, 196, 98, 0.13)';
+        ctx.fillRect(bx + 1, curY + 1, btnW - 2, Math.max(2, Math.round(hNew * 0.35)));
+        ctx.strokeStyle = '#efc462';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe999';
+        ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
+        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.65), btnW - 16);
+        this.addHit('login_new', bx, curY, btnW, hNew);
+        curY += hNew + gap;
+
+        // 2. CAMPANHAS SALVAS
+        ctx.fillStyle = saved ? 'rgba(16, 30, 46, 0.95)' : 'rgba(14, 21, 32, 0.88)';
+        ctx.fillRect(bx, curY, btnW, hSlots);
+        ctx.strokeStyle = saved ? 'rgba(140, 210, 255, 0.82)' : 'rgba(140, 175, 210, 0.45)';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hSlots - 1);
+        if (saved) {
+          drawShieldEmblem(ctx, saved.crest, bx + 18, curY + Math.round(hSlots / 2), 8);
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#e0f2ff';
+          ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+          ctx.fillText(
+            `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
+            bx + 34,
+            curY + Math.round(hSlots * 0.44),
+            btnW - 40
+          );
+          ctx.fillStyle = '#9bb8d4';
+          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.fillText(
+            `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
+            bx + 34,
+            curY + Math.round(hSlots * 0.80),
+            btnW - 40
+          );
+        } else {
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#cfe2f2';
+          ctx.font = 'bold 7.5px "Pixelify Sans", monospace';
+          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
+          ctx.fillStyle = '#8097ad';
+          ctx.font = '6.5px "Pixelify Sans", monospace';
+          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.80), btnW - 16);
+        }
+        this.addHit('login_slots', bx, curY, btnW, hSlots);
+        curY += hSlots + gap;
+
+        // 3. CO-OP ONLINE | WIKI DO JOGO (side-by-side!)
+        ctx.fillStyle = 'rgba(17, 42, 32, 0.95)';
+        ctx.fillRect(bx, curY, halfW, hRow);
+        ctx.strokeStyle = '#6fe87b';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hRow - 1);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b4ffb9';
+        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.fillText('⚔ CO-OP ONLINE', bx + halfW / 2, curY + Math.round(hRow * 0.65), halfW - 10);
+        this.addHit('login_coop', bx, curY, halfW, hRow);
+
+        ctx.fillStyle = 'rgba(18, 34, 58, 0.96)';
+        ctx.fillRect(rightX, curY, rightW, hRow);
+        ctx.strokeStyle = '#84c5ff';
+        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hRow - 1);
+        drawBookIcon(rightX + 6, curY + Math.round((hRow - 8) / 2));
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#e6f5ff';
+        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.fillText('WIKI DO JOGO', rightX + rightW / 2 + 6, curY + Math.round(hRow * 0.65), rightW - 22);
+        this.addHit('login_wiki', rightX, curY, rightW, hRow);
+        curY += hRow + groupGap;
+
+        // 4. AVALIAR (+3) | WHATSAPP (+3)
+        ctx.fillStyle = alreadyAnswered ? 'rgba(16, 26, 38, 0.90)' : 'rgba(15, 36, 48, 0.95)';
+        ctx.fillRect(bx, curY, halfW, hRow);
+        ctx.strokeStyle = alreadyAnswered ? 'rgba(130, 175, 205, 0.55)' : '#5ce1e6';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hRow - 1);
+        this.drawPixelStar(ctx, bx + 10, curY + hRow / 2, 1, true);
+        if (!alreadyAnswered) {
+          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hRow / 2, 1, w.elapsed);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
+        ctx.font = 'bold 6.6px "Pixelify Sans", monospace';
+        ctx.fillText(
+          alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
+          bx + halfW / 2,
+          curY + Math.round(hRow * 0.65),
+          halfW - 26
+        );
+        this.addHit('login_feedback', bx, curY, halfW, hRow);
+
+        ctx.fillStyle = 'rgba(11, 44, 27, 0.95)';
+        ctx.fillRect(rightX, curY, rightW, hRow);
+        ctx.strokeStyle = '#25d366';
+        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hRow - 1);
+        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hRow - 11) / 2));
+        if (!waClaimed) {
+          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hRow / 2, 1, w.elapsed);
+        }
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#b8ffd2';
+        ctx.font = 'bold 6.5px "Pixelify Sans", monospace';
+        ctx.fillText(
+          waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
+          rightX + rightW / 2 + (waClaimed ? 5 : 2),
+          curY + Math.round(hRow * 0.65),
+          rightW - 26
+        );
+        this.addHit('login_whatsapp', rightX, curY, rightW, hRow);
+        curY += hRow + gap;
+
+        // 5. CONVIDE AMIGOS
+        ctx.fillStyle = 'rgba(17, 36, 58, 0.95)';
+        ctx.fillRect(bx, curY, btnW, hRow);
+        ctx.strokeStyle = '#efc462';
+        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hRow - 1);
+        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hRow / 2, 1, w.elapsed);
+        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hRow / 2, 1, w.elapsed + 1.2);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffe999';
+        ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
+        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hRow * 0.65), btnW - 34);
+        this.addHit('login_invite', bx, curY, btnW, hRow);
       }
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#b8ffd2';
-      ctx.font = 'bold 6.2px "Pixelify Sans", monospace';
-      ctx.fillText(
-        waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
-        rightX + rightW / 2 + (waClaimed ? 4 : 1),
-        byRow4 + 12.5
-      );
-      this.addHit('login_whatsapp', rightX, byRow4, rightW, row4H);
-
-      // Row 5: Full-Width Invite Friends Button (+3 on first 3 friends, +5 every 3 next friends!)
-      const byInvite = byRow4 + 22;
-      const inviteH = 19;
-      ctx.fillStyle = 'rgba(17, 36, 58, 0.95)';
-      ctx.fillRect(bx, byInvite, btnW, inviteH);
-      ctx.strokeStyle = '#efc462';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, byInvite + 0.5, btnW - 1, inviteH - 1);
-      this.drawPixelDiamondIcon(ctx, bx + 11, byInvite + 9.5, 1, w.elapsed);
-      this.drawPixelDiamondIcon(ctx, bx + btnW - 11, byInvite + 9.5, 1, w.elapsed + 1.2);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#ffe999';
-      ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
-      ctx.fillText(t('invite_btn'), cx, byInvite + 12.5);
-      this.addHit('login_invite', bx, byInvite, btnW, inviteH);
-
-      // Row 6: Full-Width Complete Game Wiki Button (Encyclopedia)
-      const byWiki = byInvite + 22;
-      const wikiH = 19;
-      ctx.fillStyle = 'rgba(18, 33, 56, 0.96)';
-      ctx.fillRect(bx, byWiki, btnW, wikiH);
-      ctx.strokeStyle = '#84c5ff';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, byWiki + 0.5, btnW - 1, wikiH - 1);
-
-      // Pixel-art open book icon on the left of the Wiki button
-      const bkx = bx + 6;
-      const bky = byWiki + 5;
-      ctx.fillStyle = '#84c5ff';
-      ctx.fillRect(bkx, bky, 10, 8);
-      ctx.fillStyle = '#fff5d6';
-      ctx.fillRect(bkx + 1, bky + 1, 3, 6);
-      ctx.fillRect(bkx + 6, bky + 1, 3, 6);
-      ctx.fillStyle = '#efc462';
-      ctx.fillRect(bkx + 4, bky, 2, 8);
-      ctx.fillStyle = '#3b5c85';
-      ctx.fillRect(bkx + 2, bky + 2, 2, 1);
-      ctx.fillRect(bkx + 2, bky + 4, 2, 1);
-      ctx.fillRect(bkx + 6, bky + 2, 2, 1);
-      ctx.fillRect(bkx + 6, bky + 4, 2, 1);
-
-      ctx.textAlign = 'center';
-      ctx.fillStyle = '#e6f5ff';
-      ctx.font = 'bold 7.2px "Pixelify Sans", monospace';
-      ctx.fillText('WIKI COMPLETA DO JOGO', cx + 4, byWiki + 12.5, btnW - 24);
-      this.addHit('login_wiki', bx, byWiki, btnW, wikiH);
     }
 
     // Google Technology Disclaimer Badge with Pixel-Art Google "G" Logo
@@ -6849,6 +7017,9 @@ export class PixelRenderer {
     ctx.fillText(dayRoman, romanRightX, 16);
     ctx.textAlign = 'left';
 
+    const isMobileHud =
+      this.viewW < 420 ||
+      (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
     const rightLimit = seasonIconX - 8;
     const row1Y = 15;
     const row2Y = 30;
@@ -6862,57 +7033,100 @@ export class PixelRenderer {
       }
     };
 
-    // 2. TOP-LEFT GROUP 1: Diamond + count, Coin + count (NO dark backgrounds!)
+    // Mobile vertical stack cursor: starts directly below the Coin icon on the left edge!
+    let stackX = 8;
+    let stackY = row1Y + 14;
+    const stackStep = 13;
+    const advanceStack = (extraGap = 0) => {
+      stackY += stackStep + extraGap;
+      if (stackY > this.viewH - 42) {
+        stackX += 42;
+        stackY = row1Y + 14;
+      }
+    };
+
+    // 2. TOP-LEFT GROUP 1: Coin & Diamond at the top (NO dark backgrounds!)
     let drewGroup1 = false;
     ctx.font = 'bold 8.5px "Pixelify Sans", monospace';
 
-    if (disc.diamond) {
-      const txt = `${monarch.diamonds}`;
-      const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-      ensureRoom(wItem);
-      this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
-      ctx.fillStyle = '#a8f8ff';
-      ctx.fillText(txt, cx + 9, cy);
-      cx += wItem + 8;
-      drewGroup1 = true;
+    if (isMobileHud) {
+      // Mobile: Coin first at (8, row1Y), Diamond right beside it at the top!
+      if (disc.coin) {
+        const txt = `${monarch.coins}`;
+        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
+        this.drawMinimalCoinIcon(ctx, cx, cy - 6);
+        ctx.fillStyle = '#ffe58a';
+        ctx.fillText(txt, cx + 9, cy);
+        cx += wItem + 8;
+        drewGroup1 = true;
+      }
+      if (disc.diamond) {
+        const txt = `${monarch.diamonds}`;
+        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
+        this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
+        ctx.fillStyle = '#a8f8ff';
+        ctx.fillText(txt, cx + 9, cy);
+        cx += wItem + 6;
+        drewGroup1 = true;
+      }
+    } else {
+      if (disc.diamond) {
+        const txt = `${monarch.diamonds}`;
+        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
+        ensureRoom(wItem);
+        this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
+        ctx.fillStyle = '#a8f8ff';
+        ctx.fillText(txt, cx + 9, cy);
+        cx += wItem + 8;
+        drewGroup1 = true;
+      }
+
+      if (disc.coin) {
+        const txt = `${monarch.coins}`;
+        const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
+        ensureRoom(wItem);
+        this.drawMinimalCoinIcon(ctx, cx, cy - 6);
+        ctx.fillStyle = '#ffe58a';
+        ctx.fillText(txt, cx + 9, cy);
+        cx += wItem + 6;
+        drewGroup1 = true;
+      }
     }
 
-    if (disc.coin) {
-      const txt = `${monarch.coins}`;
-      const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-      ensureRoom(wItem);
-      this.drawMinimalCoinIcon(ctx, cx, cy - 6);
-      ctx.fillStyle = '#ffe58a';
-      ctx.fillText(txt, cx + 9, cy);
-      cx += wItem + 6;
-      drewGroup1 = true;
-    }
-
-    // 3. TOP-LEFT GROUP 2 (after breathing space): small Wood, Stone, Iron icons + counts
+    // 3. GROUP 2: Wood, Stone, Iron icons + counts
     const resItems: Array<{ kind: 'wood' | 'stone' | 'iron'; count: number; color: string }> = [];
     if (disc.wood) resItems.push({ kind: 'wood', count: w.resources.wood, color: '#e8bc82' });
     if (disc.stone) resItems.push({ kind: 'stone', count: w.resources.stone, color: '#d4e0ec' });
     if (disc.iron) resItems.push({ kind: 'iron', count: w.resources.iron, color: '#9ed2ff' });
 
     if (resItems.length > 0) {
-      if (drewGroup1 && cx > 8) cx += isNarrow ? 10 : 16; // Respiro maior
       ctx.font = 'bold 7px "Pixelify Sans", monospace';
-      const group2EstW = resItems.reduce(
-        (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}`).width) + 7,
-        0
-      );
-      if (cx > 8 && cx + group2EstW > rightLimit) {
-        cx = 8;
-        cy = row2Y;
-      }
-      for (const item of resItems) {
-        const txt = `${item.count}`;
-        const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-        ensureRoom(wItem);
-        this.drawMaterialIcon(ctx, item.kind, cx, cy - 5);
-        ctx.fillStyle = item.color;
-        ctx.fillText(txt, cx + 8, cy);
-        cx += wItem + 7;
+      if (isMobileHud) {
+        for (const item of resItems) {
+          this.drawMaterialIcon(ctx, item.kind, stackX, stackY - 5);
+          ctx.fillStyle = item.color;
+          ctx.fillText(`${item.count}`, stackX + 9, stackY);
+          advanceStack();
+        }
+      } else {
+        if (drewGroup1 && cx > 8) cx += isNarrow ? 10 : 16; // Respiro maior
+        const group2EstW = resItems.reduce(
+          (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}`).width) + 7,
+          0
+        );
+        if (cx > 8 && cx + group2EstW > rightLimit) {
+          cx = 8;
+          cy = row2Y;
+        }
+        for (const item of resItems) {
+          const txt = `${item.count}`;
+          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+          ensureRoom(wItem);
+          this.drawMaterialIcon(ctx, item.kind, cx, cy - 5);
+          ctx.fillStyle = item.color;
+          ctx.fillText(txt, cx + 8, cy);
+          cx += wItem + 7;
+        }
       }
     }
 
@@ -6922,33 +7136,52 @@ export class PixelRenderer {
     const curOreQty = w.resources.preciousOres?.[curMetalId] ?? 0;
     const armorCount = Object.keys(monarch.armor ?? {}).length;
     if (curOreQty > 0 || armorCount > 0) {
-      if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += 6;
       ctx.font = 'bold 7px "Pixelify Sans", monospace';
-      if (curOreQty > 0) {
-        const txt = `${curOreQty}`;
-        const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-        ensureRoom(wItem);
-        // Tiny glowing precious ore nugget icon
-        ctx.fillStyle = curMetal.color;
-        ctx.fillRect(cx + 1, cy - 5, 5, 4);
-        ctx.fillStyle = curMetal.highlight;
-        ctx.fillRect(cx + 2, cy - 4, 2, 2);
-        ctx.fillStyle = curMetal.highlight;
-        ctx.fillText(txt, cx + 8, cy);
-        cx += wItem + 6;
-      }
-      if (armorCount > 0) {
-        const txt = `${armorCount}/9`;
-        const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-        ensureRoom(wItem);
-        // Tiny pixel breastplate/shield icon
-        ctx.fillStyle = '#c4d4e6';
-        ctx.fillRect(cx + 1, cy - 6, 5, 5);
-        ctx.fillStyle = '#ffe58a';
-        ctx.fillRect(cx + 2, cy - 5, 3, 2);
-        ctx.fillStyle = '#ffe58a';
-        ctx.fillText(txt, cx + 8, cy);
-        cx += wItem + 6;
+      if (isMobileHud) {
+        if (curOreQty > 0) {
+          ctx.fillStyle = curMetal.color;
+          ctx.fillRect(stackX + 1, stackY - 5, 5, 4);
+          ctx.fillStyle = curMetal.highlight;
+          ctx.fillRect(stackX + 2, stackY - 4, 2, 2);
+          ctx.fillStyle = curMetal.highlight;
+          ctx.fillText(`${curOreQty}`, stackX + 9, stackY);
+          advanceStack();
+        }
+        if (armorCount > 0) {
+          ctx.fillStyle = '#c4d4e6';
+          ctx.fillRect(stackX + 1, stackY - 6, 5, 5);
+          ctx.fillStyle = '#ffe58a';
+          ctx.fillRect(stackX + 2, stackY - 5, 3, 2);
+          ctx.fillStyle = '#ffe58a';
+          ctx.fillText(`${armorCount}/9`, stackX + 9, stackY);
+          advanceStack();
+        }
+      } else {
+        if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += 6;
+        if (curOreQty > 0) {
+          const txt = `${curOreQty}`;
+          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+          ensureRoom(wItem);
+          ctx.fillStyle = curMetal.color;
+          ctx.fillRect(cx + 1, cy - 5, 5, 4);
+          ctx.fillStyle = curMetal.highlight;
+          ctx.fillRect(cx + 2, cy - 4, 2, 2);
+          ctx.fillStyle = curMetal.highlight;
+          ctx.fillText(txt, cx + 8, cy);
+          cx += wItem + 6;
+        }
+        if (armorCount > 0) {
+          const txt = `${armorCount}/9`;
+          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+          ensureRoom(wItem);
+          ctx.fillStyle = '#c4d4e6';
+          ctx.fillRect(cx + 1, cy - 6, 5, 5);
+          ctx.fillStyle = '#ffe58a';
+          ctx.fillRect(cx + 2, cy - 5, 3, 2);
+          ctx.fillStyle = '#ffe58a';
+          ctx.fillText(txt, cx + 8, cy);
+          cx += wItem + 6;
+        }
       }
     }
 
@@ -6958,40 +7191,66 @@ export class PixelRenderer {
       (k) => (w.resources.elementalStones?.[k] ?? 0) > 0
     );
     if (yggQty > 0 || ownedStones.length > 0) {
-      if (cx > 8) cx += 5;
       ctx.font = 'bold 7px "Pixelify Sans", monospace';
-      if (yggQty > 0) {
-        const txt = `${yggQty}`;
-        const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-        ensureRoom(wItem);
-        // Tiny golden-emerald Yggdrasil sacred timber & leaf icon
-        ctx.fillStyle = '#805226';
-        ctx.fillRect(cx + 2, cy - 4, 3, 4);
-        ctx.fillStyle = '#62e088';
-        ctx.fillRect(cx + 1, cy - 6, 5, 3);
-        ctx.fillStyle = '#ffe27a';
-        ctx.fillRect(cx + 2, cy - 6, 2, 1);
-        ctx.fillStyle = '#9cf5b8';
-        ctx.fillText(txt, cx + 8, cy);
-        cx += wItem + 5;
-      }
-      if (ownedStones.length > 0) {
-        const wGems = ownedStones.length * 7 + 2;
-        ensureRoom(wGems);
-        for (const st of ownedStones) {
-          const stDef = ELEMENTAL_STONE_DEFS[st];
-          ctx.fillStyle = stDef.color;
-          ctx.fillRect(cx + 1, cy - 6, 4, 5);
-          ctx.fillRect(cx + 2, cy - 7, 2, 7);
-          ctx.fillStyle = stDef.highlight;
-          ctx.fillRect(cx + 2, cy - 5, 1, 2);
-          cx += 7;
+      if (isMobileHud) {
+        if (yggQty > 0) {
+          ctx.fillStyle = '#805226';
+          ctx.fillRect(stackX + 2, stackY - 4, 3, 4);
+          ctx.fillStyle = '#62e088';
+          ctx.fillRect(stackX + 1, stackY - 6, 5, 3);
+          ctx.fillStyle = '#ffe27a';
+          ctx.fillRect(stackX + 2, stackY - 6, 2, 1);
+          ctx.fillStyle = '#9cf5b8';
+          ctx.fillText(`${yggQty}`, stackX + 9, stackY);
+          advanceStack();
         }
-        cx += 3;
+        if (ownedStones.length > 0) {
+          let gx = stackX;
+          for (const st of ownedStones) {
+            const stDef = ELEMENTAL_STONE_DEFS[st];
+            ctx.fillStyle = stDef.color;
+            ctx.fillRect(gx + 1, stackY - 6, 4, 5);
+            ctx.fillRect(gx + 2, stackY - 7, 2, 7);
+            ctx.fillStyle = stDef.highlight;
+            ctx.fillRect(gx + 2, stackY - 5, 1, 2);
+            gx += 7;
+          }
+          advanceStack();
+        }
+      } else {
+        if (cx > 8) cx += 5;
+        if (yggQty > 0) {
+          const txt = `${yggQty}`;
+          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+          ensureRoom(wItem);
+          ctx.fillStyle = '#805226';
+          ctx.fillRect(cx + 2, cy - 4, 3, 4);
+          ctx.fillStyle = '#62e088';
+          ctx.fillRect(cx + 1, cy - 6, 5, 3);
+          ctx.fillStyle = '#ffe27a';
+          ctx.fillRect(cx + 2, cy - 6, 2, 1);
+          ctx.fillStyle = '#9cf5b8';
+          ctx.fillText(txt, cx + 8, cy);
+          cx += wItem + 5;
+        }
+        if (ownedStones.length > 0) {
+          const wGems = ownedStones.length * 7 + 2;
+          ensureRoom(wGems);
+          for (const st of ownedStones) {
+            const stDef = ELEMENTAL_STONE_DEFS[st];
+            ctx.fillStyle = stDef.color;
+            ctx.fillRect(cx + 1, cy - 6, 4, 5);
+            ctx.fillRect(cx + 2, cy - 7, 2, 7);
+            ctx.fillStyle = stDef.highlight;
+            ctx.fillRect(cx + 2, cy - 5, 1, 2);
+            cx += 7;
+          }
+          cx += 3;
+        }
       }
     }
 
-    // 4. TOP-LEFT GROUP 3 (after breathing space): Sword, Spear, Hammer, Bow, Seed with LEFT count & RIGHT count!
+    // 4. GROUP 3: Sword, Spear, Hammer, Bow, Seed with LEFT count & RIGHT count!
     const unitItems: Array<{
       id: string;
       icon: 'sword' | 'spear' | 'hammer' | 'bow' | 'seed';
@@ -7005,56 +7264,84 @@ export class PixelRenderer {
     if (disc.seed) unitItems.push({ id: 'hud_cmd_produce', icon: 'seed', cmd: 'produce', counts: producers });
 
     if (unitItems.length > 0) {
-      if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += isNarrow ? 10 : 16; // Respiro
       ctx.font = 'bold 7px "Pixelify Sans", monospace';
       const measureUnit = (u: (typeof unitItems)[number]) => {
         const lw = Math.ceil(ctx.measureText(`${u.counts.left}`).width);
         const rw = Math.ceil(ctx.measureText(`${u.counts.right}`).width);
         return { lw, rw, totalW: lw + 1 + 9 + 1 + rw };
       };
-      const unitGap = isNarrow ? 11 : 13;
-      const group3EstW = Math.max(
-        0,
-        unitItems.reduce((acc, u) => acc + measureUnit(u).totalW + unitGap, 0) - unitGap
-      );
-      if (cx > 8 && cx + group3EstW > rightLimit) {
-        cx = 8;
-        cy = cy === row1Y ? row2Y : row2Y + 14;
-      }
 
-      for (const u of unitItems) {
-        const { lw, totalW } = measureUnit(u);
-        ensureRoom(totalW);
-        const active = w.activeCommand === u.cmd;
+      if (isMobileHud) {
+        if (stackY > row1Y + 14) stackY += 3; // Small breathing gap between resources & troop orders
+        for (const u of unitItems) {
+          const { lw, totalW } = measureUnit(u);
+          const active = w.activeCommand === u.cmd;
 
-        // Tappable hit area directly over the transparent icon + numbers (zero dark box!)
-        this.addHit(u.id, cx - 2, cy - 10, totalW + 4, 15);
+          // Generous thumb-friendly hit area on the left vertical HUD stack
+          this.addHit(u.id, stackX - 4, stackY - 9, Math.max(totalW + 10, 34), 14);
 
-        // Left count (to the LEFT of the icon)
-        ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
-        ctx.fillText(`${u.counts.left}`, cx, cy);
+          ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+          ctx.fillText(`${u.counts.left}`, stackX, stackY);
 
-        // Pixel icon centered between the two numbers
-        const iconX = cx + lw + 1;
-        this.drawPixelIcon(ctx, u.icon, iconX, cy - 7);
+          const iconX = stackX + lw + 1;
+          this.drawPixelIcon(ctx, u.icon, iconX, stackY - 7);
 
-        // Right count (to the RIGHT of the icon)
-        ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
-        ctx.fillText(`${u.counts.right}`, iconX + 10, cy);
+          ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+          ctx.fillText(`${u.counts.right}`, iconX + 10, stackY);
 
-        // Subtle golden pixel underline only when actively giving a tactical command
-        if (active) {
-          ctx.fillStyle = '#ffe066';
-          ctx.fillRect(cx, cy + 2, totalW, 1);
+          if (active) {
+            ctx.fillStyle = '#ffe066';
+            ctx.fillRect(stackX, stackY + 2, totalW, 1);
+          }
+
+          advanceStack(1);
+        }
+      } else {
+        if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += isNarrow ? 10 : 16; // Respiro
+        const unitGap = isNarrow ? 11 : 13;
+        const group3EstW = Math.max(
+          0,
+          unitItems.reduce((acc, u) => acc + measureUnit(u).totalW + unitGap, 0) - unitGap
+        );
+        if (cx > 8 && cx + group3EstW > rightLimit) {
+          cx = 8;
+          cy = cy === row1Y ? row2Y : row2Y + 14;
         }
 
-        cx += totalW + unitGap;
+        for (const u of unitItems) {
+          const { lw, totalW } = measureUnit(u);
+          ensureRoom(totalW);
+          const active = w.activeCommand === u.cmd;
+
+          // Tappable hit area directly over the transparent icon + numbers (zero dark box!)
+          this.addHit(u.id, cx - 2, cy - 10, totalW + 4, 15);
+
+          // Left count (to the LEFT of the icon)
+          ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+          ctx.fillText(`${u.counts.left}`, cx, cy);
+
+          // Pixel icon centered between the two numbers
+          const iconX = cx + lw + 1;
+          this.drawPixelIcon(ctx, u.icon, iconX, cy - 7);
+
+          // Right count (to the RIGHT of the icon)
+          ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+          ctx.fillText(`${u.counts.right}`, iconX + 10, cy);
+
+          // Subtle golden pixel underline only when actively giving a tactical command
+          if (active) {
+            ctx.fillStyle = '#ffe066';
+            ctx.fillRect(cx, cy + 2, totalW, 1);
+          }
+
+          cx += totalW + unitGap;
+        }
       }
     }
 
     // Minimalist Floating Tactical Command Feedback (text only, no heavy box)
     if (w.activeCommand !== 'none' || w.commandFeedback) {
-      const msgY = cy + 14;
+      const msgY = isMobileHud ? row1Y + 15 : cy + 14;
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
       ctx.font = 'bold 7px "Pixelify Sans", monospace';

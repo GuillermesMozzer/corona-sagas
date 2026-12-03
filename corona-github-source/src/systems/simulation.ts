@@ -389,12 +389,14 @@ function formatMissingMaterials(w: WorldState, cost: ResourceCost): string {
 
 export function computeThreatLevel(w: WorldState): number {
   const islandDef = getIslandDef(w.currentIsland);
+  const bloodPassed = Math.floor(Math.max(0, w.day - 1) / 15);
   return Math.max(
     1,
     Math.round(
-      w.day +
-        Math.max(0, w.currentIsland - 1) * 3.5 +
-        (islandDef.difficultyBase - 1) * 1.5 +
+      Math.max(1, Math.ceil(w.day * 0.65)) +
+        bloodPassed * 3 +
+        Math.max(0, w.currentIsland - 1) * 3 +
+        (islandDef.difficultyBase - 1) * 1.2 +
         (w.isBloodMoon ? 4 : 0)
     )
   );
@@ -4920,35 +4922,130 @@ function updateForgeAndRegrowth(w: WorldState, dt: number): void {
   w.treeRegrowQueue = 0;
 }
 
+function getBloodMoonsPassed(day: number): number {
+  return Math.floor(Math.max(0, day - 1) / 15);
+}
+
+/**
+ * Early-game gentle progression helper:
+ * - Moons 1..5: weak & slow basic hordes growing gently moon by moon
+ * - After Moon 5 (Day 6+): steady gradual climb
+ * - After 1st Blood Moon (Day 16+): noticeable difficulty step-up, growing after every Blood Moon
+ */
+function getHordeStrengthMult(w: WorldState): { hp: number; dmg: number; speed: number } {
+  const d = Math.max(1, w.day);
+  const bloodPassed = getBloodMoonsPassed(d);
+  const islandScale = Math.max(0, w.currentIsland - 1) * 0.2;
+  const bloodNightHp = w.isBloodMoon ? 0.3 : 0;
+  const bloodNightDmg = w.isBloodMoon ? 0.25 : 0;
+  const bloodNightSpd = w.isBloodMoon ? 0.08 : 0;
+
+  let baseHp = 1.0;
+  let baseDmg = 1.0;
+  let baseSpd = 1.0;
+
+  if (d <= 2) {
+    baseHp = 0.6;
+    baseDmg = 0.55;
+    baseSpd = 0.62;
+  } else if (d === 3) {
+    baseHp = 0.68;
+    baseDmg = 0.63;
+    baseSpd = 0.68;
+  } else if (d === 4) {
+    baseHp = 0.76;
+    baseDmg = 0.71;
+    baseSpd = 0.74;
+  } else if (d === 5) {
+    baseHp = 0.84;
+    baseDmg = 0.8;
+    baseSpd = 0.8;
+  } else if (d <= 15) {
+    // Gentle moon-by-moon climb between Moon 6 and 1st Blood Moon
+    const step = d - 5; // 1..10
+    baseHp = 0.86 + step * 0.032;
+    baseDmg = 0.83 + step * 0.024;
+    baseSpd = 0.82 + step * 0.018;
+  } else {
+    // Noticeable difficulty jump after the 1st Blood Moon, scaling with each Blood Moon!
+    const postBlood = 0.34 + (bloodPassed - 1) * 0.2;
+    const intraSeason = ((d - 1) % 15) * 0.015;
+    baseHp = 1.18 + postBlood + intraSeason;
+    baseDmg = 1.06 + postBlood * 0.85 + intraSeason * 0.6;
+    baseSpd = Math.min(1.36, 1.08 + (bloodPassed - 1) * 0.06);
+  }
+
+  return {
+    hp: baseHp + islandScale + bloodNightHp,
+    dmg: baseDmg + islandScale + bloodNightDmg,
+    speed: Math.min(1.4, baseSpd + Math.max(0, w.currentIsland - 1) * 0.03 + bloodNightSpd),
+  };
+}
+
 function pickProgressiveEnemyKind(w: WorldState, indexInQueue: number): EnemyKind {
-  const threat = w.threatLevel;
-  if ((w.isBloodMoon && indexInQueue === 0) || (threat >= 7 && indexInQueue === 0 && Math.random() < 0.45)) {
+  const day = w.day;
+  const bloodPassed = getBloodMoonsPassed(day);
+
+  // Moons 1..5: strictly basic, weaker Draugr only — NO stronger enemies until AFTER the 5th moon!
+  if (day <= 5 && !w.isBloodMoon) {
+    return 'draugr';
+  }
+
+  // Heavy Frost Troll: only on Blood Moons or after the 1st Blood Moon (in small numbers)
+  if (
+    (w.isBloodMoon && indexInQueue === 0) ||
+    (bloodPassed >= 1 && indexInQueue === 0 && Math.random() < Math.min(0.45, 0.22 + (bloodPassed - 1) * 0.08))
+  ) {
     return 'frost_troll';
   }
-  if (threat >= 4 && Math.random() < Math.min(0.3, 0.1 + (threat - 4) * 0.03)) {
+
+  // Moons 6..9 (right after the 5th moon): first stronger enemy (Draugr Brute) appears ONLY in small quantity!
+  if (day <= 9 && !w.isBloodMoon) {
+    if (indexInQueue === 0 && Math.random() < (day <= 7 ? 0.4 : 0.55)) {
+      return 'draugr_brute';
+    }
+    if (day >= 8 && indexInQueue === 1 && Math.random() < 0.22) {
+      return 'wolf_wraith';
+    }
+    return 'draugr';
+  }
+
+  // Moons 10..15 (pre-1st Blood Moon): gradual introduction of Wolf Wraith & Hel Crow in modest numbers
+  if (bloodPassed === 0 && !w.isBloodMoon) {
+    if (indexInQueue === 0 && Math.random() < 0.55) {
+      return 'draugr_brute';
+    }
+    const r = Math.random();
+    if (r < 0.12) return 'hel_crow';
+    if (r < 0.24) return 'draugr_brute';
+    if (r < 0.38) return 'wolf_wraith';
+    return 'draugr';
+  }
+
+  // Post-1st Blood Moon (Day 16+) & Blood Moon nights: harder, varied Nordic hordes!
+  const eliteBonus = Math.min(0.18, bloodPassed * 0.045);
+  if (Math.random() < 0.14 + eliteBonus * 0.7) {
     return 'hel_crow'; // Flying aerial enemy!
   }
-  if (threat >= 3 && Math.random() < Math.min(0.35, 0.15 + (threat - 3) * 0.035)) {
+  if (Math.random() < 0.2 + eliteBonus) {
     return 'draugr_brute';
   }
-  if (threat >= 2 && Math.random() < Math.min(0.32, 0.12 + (threat - 2) * 0.03)) {
+  if (Math.random() < 0.22 + eliteBonus * 0.8) {
     return 'wolf_wraith';
   }
   return 'draugr';
 }
 
 function spawnProgressiveEnemy(w: WorldState, portalX: number, side: -1 | 1, kind: EnemyKind): void {
-  const islandScale = Math.max(0, w.currentIsland - 1) * 0.24;
-  const bloodBonus = w.isBloodMoon ? 0.35 : 0;
-  const threatScale = 1 + Math.max(0, w.threatLevel - 2) * 0.11 + islandScale + bloodBonus;
+  const mult = getHordeStrengthMult(w);
   const baseHpMap: Record<EnemyKind, number> = {
-    draugr: 18,
+    draugr: 16,
     wolf_wraith: 14,
-    draugr_brute: 48,
+    draugr_brute: 44,
     hel_crow: 16,
-    frost_troll: 120,
+    frost_troll: 118,
   };
-  const hp = Math.round(baseHpMap[kind] * threatScale);
+  const hp = Math.max(8, Math.round(baseHpMap[kind] * mult.hp));
 
   const enemy: Enemy = {
     id: uid(w),
@@ -5144,15 +5241,17 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
 
     if (seasonChanged) {
       const seasonDesc: Record<Season, string> = {
-        summer: 'Alta produção de animais e árvores · Baixa produção de pedras',
-        autumn: 'Alta produção de árvores e animais · Baixa produção de fazendas',
-        winter: 'Zero fazendas! Colha frutinhas e pesque no rio para sobreviver',
         spring: 'Alta produção de fazendas, animais, árvores e frutinhas!',
+        summer: 'Alta produção de animais e árvores · Sol forte sobre o reino',
+        autumn: 'Colheita desacelera · Prepare ouro e muralhas antes do Inverno',
+        winter: 'Zero fazendas! Colha frutinhas e use reservas para sobreviver',
       };
+      const postBloodWarning =
+        getBloodMoonsPassed(w.day) >= 1 ? ' · As hordas ficaram mais fortes após a Lua de Sangue!' : '';
       showBanner(
         w,
         `NOVA ESTAÇÃO: ${seasonName} · ${t('day_short')} ${w.day}`,
-        `${seasonDesc[w.season]}${extraNotes}`,
+        `${seasonDesc[w.season]}${postBloodWarning}${extraNotes}`,
         w.season === 'winter' ? '#8fd8ff' : w.season === 'autumn' ? '#f09c42' : w.season === 'spring' ? '#7ce88c' : '#ffd86b'
       );
     } else {
@@ -5162,7 +5261,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
           ? `${t('day_short')} ${w.day} — LUA DE SANGUE (${seasonName})`
           : `${t('day_short')} ${w.day} · ${seasonName} · ${t('threat_lbl')} ${w.threatLevel}`,
         w.isBloodMoon
-          ? `Mudança de clima iminente! Ameaça Nv.${w.threatLevel} à noite${extraNotes}`
+          ? `Após esta Lua de Sangue a estação muda e os inimigos ficam mais fortes!${extraNotes}`
           : `Reino Nv.${w.hall.level}${extraNotes || ` · Dia de ${w.dayHalfMinutes} min`}`,
         w.isBloodMoon ? '#ff6b6b' : w.crest.secondaryColor
       );
@@ -5187,38 +5286,86 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
         w,
         w.isBloodMoon ? `LUA DE SANGUE · ${t('threat_lbl')} ${w.threatLevel}` : `NOITE ${w.day} · ${t('threat_lbl')} ${w.threatLevel}`,
         w.isBloodMoon
-          ? 'A Lua de Sangue anuncia mudança de estação e invasão massiva!'
-          : 'Ataques mais fortes a cada noite — os portais de Helheim se abrem!',
+          ? 'A Lua de Sangue traz invasão intensa — ao amanhecer a estação muda!'
+          : w.day <= 5
+            ? 'Horda inicial chegando pelos portais — proteja suas muralhas!'
+            : 'Os portais de Helheim se abrem na escuridão!',
         w.isBloodMoon ? '#ff5e6c' : '#8cc8ff'
       );
     }
   }
 
-  // Progressive Night Sub-Waves scaled by threatLevel & Island difficulty!
-  // Attacks ONLY begin AFTER the first night (Day 2+ on Island 1, or any night on Island 2+)
+  // Progressive Night Sub-Waves:
+  // - Moons 1..3: small single sub-wave of slow, weak Draugr (1-3 per portal)
+  // - Moons 4..5: gentle increase (2 light sub-waves, still basic Draugr only)
+  // - Moon 6+: gradual growth + small numbers of stronger enemies
+  // - After 1st Blood Moon (Day 16+): noticeable jump in horde count, speed, and strength!
   const queueSubWave = (multiplier: number) => {
     if (isFirstNightPeaceful) return;
-    const islandBonus = Math.max(0, w.currentIsland - 1) * 0.22;
-    const bloodBonus = w.isBloodMoon ? 1.45 : 1.0;
-    const baseCount = Math.min(18, Math.max(1, Math.round((1 + w.threatLevel * 0.92) * (1 + islandBonus) * multiplier * bloodBonus)));
-    for (const portal of w.portals) {
-      if (portal.destroyed) continue;
-      portal.spawnQueue += Math.max(1, Math.floor(baseCount * (0.78 + Math.random() * 0.44)));
-      portal.spawnCooldown = Math.max(0.55, 1.15 - w.currentIsland * 0.06) + Math.random() * 1.1;
+    const d = Math.max(1, w.day);
+    const bloodPassed = getBloodMoonsPassed(d);
+    const islandBonus = Math.max(0, w.currentIsland - 1) * 0.18;
+    const bloodNightMult = w.isBloodMoon ? 1.45 : 1.0;
+    const postBloodMult = bloodPassed >= 1 ? 1.32 + (bloodPassed - 1) * 0.18 : 1.0;
+
+    let rawCount: number;
+    if (d <= 2) {
+      rawCount = 1.4; // 1st attack moon: 1-2 slow weak enemies per portal
+    } else if (d === 3) {
+      rawCount = 2.1; // 2nd attack moon: 2-3 enemies per portal
+    } else if (d === 4) {
+      rawCount = 2.0; // 3rd attack moon (2 light sub-waves -> ~3-4 per portal total)
+    } else if (d === 5) {
+      rawCount = 2.5; // 4th/5th moon (2 light sub-waves -> ~4-5 per portal total)
+    } else if (d <= 15) {
+      rawCount = 2.5 + (d - 5) * 0.34;
+    } else {
+      rawCount = (4.8 + ((d - 1) % 15) * 0.22) * postBloodMult;
+    }
+
+    const baseCount = Math.min(
+      18,
+      Math.max(1, Math.round(rawCount * (1 + islandBonus) * multiplier * bloodNightMult))
+    );
+    const activePortals = w.portals.filter((p) => !p.destroyed);
+    for (const portal of activePortals) {
+      const jitter = d <= 3 ? 0.9 + Math.random() * 0.25 : 0.82 + Math.random() * 0.36;
+      portal.spawnQueue += Math.max(1, Math.round(baseCount * jitter));
+      portal.spawnCooldown =
+        Math.max(0.6, (d <= 5 ? 1.85 : 1.25) - w.currentIsland * 0.05) + Math.random() * 1.1;
     }
   };
 
+  const bloodPassedNow = getBloodMoonsPassed(w.day);
   if (!isFirstNightPeaceful && w.isNight && w.nightWaveStage === 0 && w.timeOfDay >= 0.51) {
     w.waveTriggeredTonight = true;
     queueSubWave(1.0);
     w.nightWaveStage = 1;
-  } else if (!isFirstNightPeaceful && w.isNight && w.nightWaveStage === 1 && w.timeOfDay >= 0.65) {
-    queueSubWave(w.threatLevel <= 2 ? 0.65 : 0.95);
+  } else if (
+    !isFirstNightPeaceful &&
+    w.isNight &&
+    w.nightWaveStage === 1 &&
+    w.timeOfDay >= 0.68 &&
+    (w.day >= 4 || w.isBloodMoon)
+  ) {
+    queueSubWave(w.day <= 5 ? 0.72 : 0.9);
     w.nightWaveStage = 2;
-  } else if (!isFirstNightPeaceful && w.isNight && w.nightWaveStage === 2 && w.timeOfDay >= 0.78 && w.threatLevel >= 3) {
-    queueSubWave(1.0);
+  } else if (
+    !isFirstNightPeaceful &&
+    w.isNight &&
+    w.nightWaveStage === 2 &&
+    w.timeOfDay >= 0.8 &&
+    (w.day >= 9 || bloodPassedNow >= 1 || w.isBloodMoon)
+  ) {
+    queueSubWave(bloodPassedNow >= 1 || w.isBloodMoon ? 1.0 : 0.75);
     w.nightWaveStage = 3;
-  } else if (!isFirstNightPeaceful && w.isNight && w.nightWaveStage === 3 && w.timeOfDay >= 0.88 && (w.currentIsland >= 2 || w.isBloodMoon)) {
+  } else if (
+    !isFirstNightPeaceful &&
+    w.isNight &&
+    w.nightWaveStage === 3 &&
+    w.timeOfDay >= 0.89 &&
+    (bloodPassedNow >= 1 || w.isBloodMoon)
+  ) {
     queueSubWave(0.9);
     w.nightWaveStage = 4;
   }
@@ -5232,7 +5379,8 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
       portal.spawnCooldown -= dt;
       if (portal.spawnCooldown <= 0) {
         portal.spawnQueue -= 1;
-        portal.spawnCooldown = Math.max(0.55, 1.3 - w.threatLevel * 0.05) + Math.random() * 0.85;
+        const baseInterval = w.day <= 5 ? 1.95 - w.day * 0.1 : Math.max(0.55, 1.3 - w.threatLevel * 0.04);
+        portal.spawnCooldown = baseInterval + Math.random() * 0.85;
         const kind = pickProgressiveEnemyKind(w, portal.spawnQueue);
         spawnProgressiveEnemy(w, portal.x, portal.side, kind);
       }
@@ -7119,11 +7267,7 @@ function updateEnemies(w: WorldState, dt: number): void {
       continue;
     }
 
-    const enemyDmgScale =
-      1 +
-      Math.max(0, w.currentIsland - 1) * 0.24 +
-      Math.floor(w.day / 15) * 0.12 +
-      (w.isBloodMoon ? 0.25 : 0);
+    const enemyDmgScale = getHordeStrengthMult(w).dmg;
 
     const blockingWarrior = w.villagers.find(
       (v) =>
@@ -7289,13 +7433,14 @@ function updateEnemies(w: WorldState, dt: number): void {
     }
 
     const speedMap: Record<EnemyKind, number> = {
-      draugr: 50,
-      wolf_wraith: 74,
+      draugr: 48,
+      wolf_wraith: 70,
       draugr_brute: 32,
-      hel_crow: 62,
+      hel_crow: 60,
       frost_troll: 24,
     };
-    moveToward(e, getCenterX(w), speedMap[e.kind], dt);
+    const enemySpd = speedMap[e.kind] * getHordeStrengthMult(w).speed;
+    moveToward(e, getCenterX(w), enemySpd, dt);
   }
 }
 
