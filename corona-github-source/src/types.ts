@@ -990,6 +990,16 @@ export interface DiscoveredHudItems {
   seed?: boolean;
 }
 
+export type ResourceShakeKey =
+  | 'coin'
+  | 'diamond'
+  | 'wood'
+  | 'stone'
+  | 'iron'
+  | 'ore'
+  | 'yggdrasil'
+  | 'elemental_stone';
+
 export interface SeasonTransitionState {
   fromSeason: Season;
   toSeason: Season;
@@ -1047,6 +1057,7 @@ export interface WorldState {
   day: number;
   season?: Season;
   seasonTransition?: SeasonTransitionState | null;
+  resourceShakeTimers?: Partial<Record<ResourceShakeKey, number>>;
   dayHalfMinutes: number;
   timeOfDay: number;
   threatLevel: number;

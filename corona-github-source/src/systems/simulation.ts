@@ -30,6 +30,7 @@ import {
   type Particle,
   type PromptTargetType,
   type ResourceCost,
+  type ResourceShakeKey,
   type ResourceSize,
   type Season,
   type SpiritAdviceTopic,
@@ -381,12 +382,21 @@ function consumeMaterials(w: WorldState, cost: ResourceCost): void {
   w.resources.iron = Math.max(0, w.resources.iron - cost.iron);
 }
 
-function formatMissingMaterials(w: WorldState, cost: ResourceCost): string {
-  const missing: string[] = [];
-  if (w.resources.wood < cost.wood) missing.push(`${cost.wood - w.resources.wood} Madeira`);
-  if (w.resources.stone < cost.stone) missing.push(`${cost.stone - w.resources.stone} Pedra`);
-  if (w.resources.iron < cost.iron) missing.push(`${cost.iron - w.resources.iron} Ferro`);
-  return missing.join(' · ');
+function getMissingMaterialKeys(w: WorldState, cost: ResourceCost): ResourceShakeKey[] {
+  const missing: ResourceShakeKey[] = [];
+  if (w.resources.wood < cost.wood) missing.push('wood');
+  if (w.resources.stone < cost.stone) missing.push('stone');
+  if (w.resources.iron < cost.iron) missing.push('iron');
+  return missing;
+}
+
+function triggerMissingResourcesFeedback(w: WorldState, keys: ResourceShakeKey[], worldX?: number): void {
+  w.resourceShakeTimers = w.resourceShakeTimers ?? {};
+  const list = keys.length > 0 ? keys : (['wood', 'stone', 'iron'] as ResourceShakeKey[]);
+  for (const k of list) {
+    w.resourceShakeTimers[k] = 0.45;
+  }
+  sound.playInsufficient(worldX);
 }
 
 export function computeThreatLevel(w: WorldState): number {
@@ -2049,7 +2059,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
           w.resources.gold = w.monarchs[0].coins;
         }
-        showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, resCost)}`, '#ff8a65');
+        triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, resCost), fc.targetX);
         return;
       }
       const prevLevel = w.hall.level;
@@ -2111,7 +2121,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
           w.resources.gold = w.monarchs[0].coins;
         }
-        showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, fCost)}`, '#ff8a65');
+        triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, fCost), fc.targetX);
         return;
       }
       consumeMaterials(w, fCost);
@@ -2136,7 +2146,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
           w.resources.gold = w.monarchs[0].coins;
         }
-        showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, sCost)}`, '#ff8a65');
+        triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, sCost), fc.targetX);
         return;
       }
       consumeMaterials(w, sCost);
@@ -2163,7 +2173,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, bCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, bCost), fc.targetX);
           return;
         }
         consumeMaterials(w, bCost);
@@ -2227,7 +2237,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, fCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, fCost), fc.targetX);
           return;
         }
         consumeMaterials(w, fCost);
@@ -2260,7 +2270,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, tCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, tCost), fc.targetX);
           return;
         }
         consumeMaterials(w, tCost);
@@ -2295,7 +2305,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, boatCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, boatCost), fc.targetX);
           return;
         }
         consumeMaterials(w, boatCost);
@@ -2321,7 +2331,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, dockCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, dockCost), fc.targetX);
           return;
         }
         consumeMaterials(w, dockCost);
@@ -2379,12 +2389,9 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           w.forge.armorCoinsPaid = Math.max(0, w.forge.armorCoinsPaid - 1);
           m.coins = Math.min(m.maxCoins, m.coins + 1);
           if (m === w.monarchs[0]) w.resources.gold = m.coins;
-          showBanner(
-            w,
-            'MINÉRIO / RECURSOS INSUFICIENTES',
-            `Precisa de ${armorDef.oreCost} ${metalDef.name} + ${armorDef.woodCost} Mad + ${armorDef.stoneCost} Ped`,
-            '#ff9b52'
-          );
+          const missing: ResourceShakeKey[] = getMissingMaterialKeys(w, matCost);
+          if (oreHave < armorDef.oreCost) missing.push('ore');
+          triggerMissingResourcesFeedback(w, missing, fc.targetX);
           return;
         }
         w.resources.preciousOres = w.resources.preciousOres ?? {};
@@ -2578,12 +2585,10 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           altar.coinsPaid = Math.max(0, altar.coinsPaid - 1);
           m.coins = Math.min(m.maxCoins, m.coins + 1);
           if (m === w.monarchs[0]) w.resources.gold = m.coins;
-          showBanner(
-            w,
-            'MATERIAIS ARCANOS INSUFICIENTES',
-            `Exige ${stoneDef.shortName}, ${rec.yggdrasilWoodCost} Yggdrasil, ${rec.woodCost} Mad e ${rec.stoneCost} Ped!`,
-            '#ff9b52'
-          );
+          const missing: ResourceShakeKey[] = getMissingMaterialKeys(w, matCost);
+          if (stoneHave < 1) missing.push('elemental_stone');
+          if (yggHave < rec.yggdrasilWoodCost) missing.push('yggdrasil');
+          triggerMissingResourcesFeedback(w, missing, fc.targetX);
           return;
         }
         w.resources.elementalStones = w.resources.elementalStones ?? {};
@@ -2833,7 +2838,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, wCost)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, wCost), fc.targetX);
           return;
         }
         consumeMaterials(w, wCost);
@@ -2903,7 +2908,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
             w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
             w.resources.gold = w.monarchs[0].coins;
           }
-          showBanner(w, 'RECURSOS INSUFICIENTES', `Falta: ${formatMissingMaterials(w, BREWERY_BUILD_COST)}`, '#ff8a65');
+          triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, BREWERY_BUILD_COST), fc.targetX);
           return;
         }
         consumeMaterials(w, BREWERY_BUILD_COST);
@@ -2951,7 +2956,7 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
     return;
   }
 
-  // Prevent wasting coins when required wood/stone/iron are missing
+  // Prevent wasting coins when required wood/stone/iron are missing — vibrate missing icon + play sound!
   if (prompt && (prompt.woodCost || prompt.stoneCost || prompt.ironCost)) {
     const matCost: ResourceCost = {
       coins: prompt.cost,
@@ -2960,14 +2965,8 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
       iron: prompt.ironCost ?? 0,
     };
     if (!hasRequiredMaterials(w, matCost)) {
-      m.dropCooldown = 0.5;
-      sound.playHit();
-      showBanner(
-        w,
-        'RECURSOS INSUFICIENTES',
-        `Falta: ${formatMissingMaterials(w, matCost)}`,
-        '#ff8a65'
-      );
+      m.dropCooldown = 0.45;
+      triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, matCost), m.x);
       return;
     }
   }
@@ -2976,13 +2975,8 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
 
   if (needsDiamond && prompt) {
     if (m.diamonds <= 0) {
-      m.dropCooldown = 0.55;
-      showBanner(
-        w,
-        'DIAMANTES NECESSÁRIOS',
-        'Abra baús e resolva enigmas rúnicos nas ilhas (máx 5 diamantes/ilha)!',
-        '#7ef5ff'
-      );
+      m.dropCooldown = 0.45;
+      triggerMissingResourcesFeedback(w, ['diamond'], m.x);
       return;
     }
     m.diamonds -= 1;
@@ -3006,7 +3000,13 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
     return;
   }
 
-  if (m.coins <= 0) return;
+  if (m.coins <= 0) {
+    if (prompt) {
+      m.dropCooldown = 0.45;
+      triggerMissingResourcesFeedback(w, ['coin'], m.x);
+    }
+    return;
+  }
 
   m.coins -= 1;
   if (m === w.monarchs[0]) w.resources.gold = m.coins;
@@ -4252,12 +4252,7 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
     return true;
   }
 
-  showBanner(
-    w,
-    'MATERIAIS INSUFICIENTES PARA CONVERTER',
-    `Precisa de (5 Mad + 5 Ped), (8 Mad), (8 Ped) ou (3 ${metalDef.name})!`,
-    '#ff9b52'
-  );
+  triggerMissingResourcesFeedback(w, ['wood', 'stone', 'ore'], m.x);
   return false;
 }
 
@@ -9033,6 +9028,17 @@ export function stepWorld(
     w.seasonTransition.timer += dt;
     if (w.seasonTransition.timer >= w.seasonTransition.duration) {
       w.seasonTransition = null;
+    }
+  }
+
+  if (w.resourceShakeTimers) {
+    for (const key of Object.keys(w.resourceShakeTimers) as ResourceShakeKey[]) {
+      const next = (w.resourceShakeTimers[key] ?? 0) - dt;
+      if (next <= 0) {
+        delete w.resourceShakeTimers[key];
+      } else {
+        w.resourceShakeTimers[key] = next;
+      }
     }
   }
 

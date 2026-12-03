@@ -33,6 +33,7 @@ import {
   type ElderId,
   type Enemy,
   type Monarch,
+  type ResourceShakeKey,
   type Season,
   type Villager,
   type WorldState,
@@ -7173,63 +7174,87 @@ export class PixelRenderer {
     const hitTop = isMobile ? coinRowY - 18 : coinRowY - 5;
     this.addHit('prompt_coin_slot', Math.round(centerX - hitW / 2), hitTop, hitW, hitH);
 
-    // Floating Coin / Diamond Slots
+    // Floating Coin / Diamond Slots (vibrate gently if coin/diamond is missing!)
+    const curShake = this.getResourceShake(w, isDiamond ? 'diamond' : 'coin');
     if (isLargeCost) {
       const barW = isMobile ? 58 : 46;
       const barH = isMobile ? 9 : 5;
-      const barX = Math.round(centerX - barW / 2 - 10);
-      this.drawMinimalCoinIcon(ctx, barX - 10, coinRowY + (isMobile ? 1 : 0));
+      const barX = Math.round(centerX - barW / 2 - 10 + curShake.dx);
+      const barY = Math.round(coinRowY + curShake.dy);
+      this.drawMinimalCoinIcon(ctx, barX - 10, barY + (isMobile ? 1 : 0));
 
       ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
-      ctx.fillRect(barX - 1, coinRowY, barW + 2, barH + 2);
-      ctx.fillStyle = 'rgba(247, 210, 101, 0.2)';
-      ctx.fillRect(barX, coinRowY + 1, barW, barH);
-      ctx.fillStyle = '#f7d265';
-      ctx.fillRect(barX, coinRowY + 1, Math.round(barW * Math.min(1, pr.paid / pr.cost)), barH);
+      ctx.fillRect(barX - 1, barY, barW + 2, barH + 2);
+      ctx.fillStyle = curShake.active ? 'rgba(255, 110, 110, 0.28)' : 'rgba(247, 210, 101, 0.2)';
+      ctx.fillRect(barX, barY + 1, barW, barH);
+      ctx.fillStyle = curShake.active ? '#ff8e7a' : '#f7d265';
+      ctx.fillRect(barX, barY + 1, Math.round(barW * Math.min(1, pr.paid / pr.cost)), barH);
 
       ctx.textAlign = 'left';
-      ctx.fillStyle = '#ffe58a';
+      ctx.fillStyle = curShake.active ? '#ff8e7a' : '#ffe58a';
       ctx.font = 'bold 7px "Silkscreen", monospace';
-      ctx.fillText(`${pr.paid}/${pr.cost}`, barX + barW + 4, coinRowY + (isMobile ? 8 : 6));
+      ctx.fillText(`${pr.paid}/${pr.cost}`, barX + barW + 4, barY + (isMobile ? 8 : 6));
     } else {
-      const startX = Math.round(centerX - slotsW / 2);
-      const fullCol = isDiamond ? '#7ef5ff' : '#f7d265';
+      const startX = Math.round(centerX - slotsW / 2 + curShake.dx);
+      const slotY = Math.round(coinRowY + curShake.dy);
+      const fullCol = curShake.active ? '#ff857a' : isDiamond ? '#7ef5ff' : '#f7d265';
       const shineCol = isDiamond ? '#ebfeff' : '#fff5bd';
-      const emptyCol = isDiamond ? 'rgba(126, 245, 255, 0.20)' : 'rgba(247, 210, 101, 0.20)';
+      const emptyCol = curShake.active
+        ? 'rgba(255, 110, 110, 0.28)'
+        : isDiamond
+          ? 'rgba(126, 245, 255, 0.20)'
+          : 'rgba(247, 210, 101, 0.20)';
       for (let i = 0; i < pr.cost; i++) {
         const cx = startX + i * slotStep;
         // Subtle 1px dark pixel contour tightly hugging each slot so it stays readable over bright sky
         ctx.fillStyle = 'rgba(8, 12, 18, 0.75)';
-        ctx.fillRect(cx - 1, coinRowY - 1, slotSize + 2, slotSize + 2);
+        ctx.fillRect(cx - 1, slotY - 1, slotSize + 2, slotSize + 2);
         if (i < pr.paid) {
           ctx.fillStyle = fullCol;
-          ctx.fillRect(cx, coinRowY, slotSize, slotSize);
+          ctx.fillRect(cx, slotY, slotSize, slotSize);
           ctx.fillStyle = shineCol;
-          ctx.fillRect(cx + 1, coinRowY + 1, isMobile ? 3 : 2, isMobile ? 3 : 2);
+          ctx.fillRect(cx + 1, slotY + 1, isMobile ? 3 : 2, isMobile ? 3 : 2);
         } else {
           ctx.fillStyle = emptyCol;
-          ctx.fillRect(cx, coinRowY, slotSize, slotSize);
+          ctx.fillRect(cx, slotY, slotSize, slotSize);
           ctx.strokeStyle = i < pr.paid + pr.pending ? shineCol : fullCol;
           ctx.lineWidth = 1;
-          ctx.strokeRect(cx + 0.5, coinRowY + 0.5, slotSize - 1, slotSize - 1);
+          ctx.strokeRect(cx + 0.5, slotY + 0.5, slotSize - 1, slotSize - 1);
         }
       }
     }
 
-    // Material requirements row (Wood / Stone / Iron icons + required amounts, zero dark box!)
+    // Material requirements row (Wood / Stone / Iron icons + required amounts; missing items vibrate gently!)
     if (matItems.length > 0) {
       let mx = Math.round(centerX - matsW / 2 + 2);
       const my = coinRowY + slotSize + (isMobile ? 7 : 4);
       ctx.textAlign = 'left';
       ctx.font = 'bold 6.5px "Silkscreen", monospace';
       for (const item of matItems) {
-        this.drawMaterialIcon(ctx, item.kind, mx, my);
-        ctx.fillStyle = item.have >= item.need ? '#a7f0ad' : '#ff7b7b';
-        ctx.fillText(`${item.need}`, mx + 8, my + 5);
+        const sh = this.getResourceShake(w, item.kind);
+        const ix = Math.round(mx + sh.dx);
+        const iy = Math.round(my + sh.dy);
+        this.drawMaterialIcon(ctx, item.kind, ix, iy);
+        ctx.fillStyle = item.have >= item.need ? '#a7f0ad' : sh.active ? '#ff5c5c' : '#ff7b7b';
+        ctx.fillText(`${item.need}`, ix + 8, iy + 5);
         mx += matItemW;
       }
     }
     ctx.textAlign = 'left';
+  }
+
+  private getResourceShake(
+    w: WorldState,
+    key: ResourceShakeKey
+  ): { dx: number; dy: number; active: boolean } {
+    const rem = w.resourceShakeTimers?.[key] ?? 0;
+    if (rem <= 0) return { dx: 0, dy: 0, active: false };
+    const decay = Math.min(1, rem / 0.45);
+    return {
+      dx: Math.round(Math.sin(rem * 54) * 2.2 * decay * 2) / 2,
+      dy: Math.round(Math.cos(rem * 42) * 0.65 * decay * 2) / 2,
+      active: true,
+    };
   }
 
   // =========================================================================
@@ -7660,64 +7685,75 @@ export class PixelRenderer {
     // 2. TOP-LEFT GROUP 1: Coin & Diamond at the top (NO dark backgrounds!)
     let drewGroup1 = false;
     ctx.font = 'bold 8.5px "Silkscreen", monospace';
+    const coinShake = this.getResourceShake(w, 'coin');
+    const diamShake = this.getResourceShake(w, 'diamond');
+    const showCoin = disc.coin || coinShake.active;
+    const showDiam = disc.diamond || diamShake.active;
 
     if (isMobileHud) {
       // Mobile: Coin first at (8, row1Y), Diamond with comfortable breathing room right beside it!
-      if (disc.coin) {
+      if (showCoin) {
         const txt = `${monarch.coins}`;
         const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-        this.drawMinimalCoinIcon(ctx, cx, cy - 6);
-        ctx.fillStyle = '#ffe58a';
-        ctx.fillText(txt, cx + 9, cy);
+        this.drawMinimalCoinIcon(ctx, cx + coinShake.dx, cy - 6 + coinShake.dy);
+        ctx.fillStyle = coinShake.active ? '#ff7b7b' : '#ffe58a';
+        ctx.fillText(txt, cx + 9 + coinShake.dx, cy + coinShake.dy);
         cx += wItem + 13;
         drewGroup1 = true;
       }
-      if (disc.diamond) {
+      if (showDiam) {
         const txt = `${monarch.diamonds}`;
         const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
-        this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
-        ctx.fillStyle = '#a8f8ff';
-        ctx.fillText(txt, cx + 9, cy);
+        this.drawMinimalDiamondIcon(ctx, cx + diamShake.dx, cy - 6 + diamShake.dy);
+        ctx.fillStyle = diamShake.active ? '#ff7b7b' : '#a8f8ff';
+        ctx.fillText(txt, cx + 9 + diamShake.dx, cy + diamShake.dy);
         cx += wItem + 10;
         drewGroup1 = true;
       }
     } else {
-      if (disc.diamond) {
+      if (showDiam) {
         const txt = `${monarch.diamonds}`;
         const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
         ensureRoom(wItem);
-        this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
-        ctx.fillStyle = '#a8f8ff';
-        ctx.fillText(txt, cx + 9, cy);
+        this.drawMinimalDiamondIcon(ctx, cx + diamShake.dx, cy - 6 + diamShake.dy);
+        ctx.fillStyle = diamShake.active ? '#ff7b7b' : '#a8f8ff';
+        ctx.fillText(txt, cx + 9 + diamShake.dx, cy + diamShake.dy);
         cx += wItem + 8;
         drewGroup1 = true;
       }
 
-      if (disc.coin) {
+      if (showCoin) {
         const txt = `${monarch.coins}`;
         const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
         ensureRoom(wItem);
-        this.drawMinimalCoinIcon(ctx, cx, cy - 6);
-        ctx.fillStyle = '#ffe58a';
-        ctx.fillText(txt, cx + 9, cy);
+        this.drawMinimalCoinIcon(ctx, cx + coinShake.dx, cy - 6 + coinShake.dy);
+        ctx.fillStyle = coinShake.active ? '#ff7b7b' : '#ffe58a';
+        ctx.fillText(txt, cx + 9 + coinShake.dx, cy + coinShake.dy);
         cx += wItem + 6;
         drewGroup1 = true;
       }
     }
 
-    // 3. GROUP 2: Wood, Stone, Iron icons + counts
+    // 3. GROUP 2: Wood, Stone, Iron icons + counts (also briefly appear & vibrate if missing on an attempted action!)
     const resItems: Array<{ kind: 'wood' | 'stone' | 'iron'; count: number; color: string }> = [];
-    if (disc.wood) resItems.push({ kind: 'wood', count: w.resources.wood, color: '#e8bc82' });
-    if (disc.stone) resItems.push({ kind: 'stone', count: w.resources.stone, color: '#d4e0ec' });
-    if (disc.iron) resItems.push({ kind: 'iron', count: w.resources.iron, color: '#9ed2ff' });
+    if (disc.wood || (w.resourceShakeTimers?.wood ?? 0) > 0) {
+      resItems.push({ kind: 'wood', count: w.resources.wood, color: '#e8bc82' });
+    }
+    if (disc.stone || (w.resourceShakeTimers?.stone ?? 0) > 0) {
+      resItems.push({ kind: 'stone', count: w.resources.stone, color: '#d4e0ec' });
+    }
+    if (disc.iron || (w.resourceShakeTimers?.iron ?? 0) > 0) {
+      resItems.push({ kind: 'iron', count: w.resources.iron, color: '#9ed2ff' });
+    }
 
     if (resItems.length > 0) {
       ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
         for (const item of resItems) {
-          this.drawMaterialIcon(ctx, item.kind, stackX, stackY - 5);
-          ctx.fillStyle = item.color;
-          ctx.fillText(`${item.count}`, stackX + 9, stackY);
+          const sh = this.getResourceShake(w, item.kind);
+          this.drawMaterialIcon(ctx, item.kind, stackX + sh.dx, stackY - 5 + sh.dy);
+          ctx.fillStyle = sh.active ? '#ff7b7b' : item.color;
+          ctx.fillText(`${item.count}`, stackX + 9 + sh.dx, stackY + sh.dy);
           advanceStack();
         }
       } else {
@@ -7734,29 +7770,34 @@ export class PixelRenderer {
           const txt = `${item.count}`;
           const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
           ensureRoom(wItem);
-          this.drawMaterialIcon(ctx, item.kind, cx, cy - 5);
-          ctx.fillStyle = item.color;
-          ctx.fillText(txt, cx + 8, cy);
+          const sh = this.getResourceShake(w, item.kind);
+          this.drawMaterialIcon(ctx, item.kind, cx + sh.dx, cy - 5 + sh.dy);
+          ctx.fillStyle = sh.active ? '#ff7b7b' : item.color;
+          ctx.fillText(txt, cx + 8 + sh.dx, cy + sh.dy);
           cx += wItem + 7;
         }
       }
     }
 
-    // Island Precious Ore & Forged Armor compact indicators (progressive: shown once obtained)
+    // Island Precious Ore & Forged Armor compact indicators (progressive: shown once obtained or shaking)
     const curMetalId = getIslandMetalId(w.currentIsland);
     const curMetal = PRECIOUS_METALS[curMetalId];
     const curOreQty = w.resources.preciousOres?.[curMetalId] ?? 0;
+    const oreShake = this.getResourceShake(w, 'ore');
+    const showOre = curOreQty > 0 || oreShake.active;
     const armorCount = Object.keys(monarch.armor ?? {}).length;
-    if (curOreQty > 0 || armorCount > 0) {
+    if (showOre || armorCount > 0) {
       ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
-        if (curOreQty > 0) {
+        if (showOre) {
+          const ox = stackX + oreShake.dx;
+          const oy = stackY + oreShake.dy;
           ctx.fillStyle = curMetal.color;
-          ctx.fillRect(stackX + 1, stackY - 5, 5, 4);
+          ctx.fillRect(ox + 1, oy - 5, 5, 4);
           ctx.fillStyle = curMetal.highlight;
-          ctx.fillRect(stackX + 2, stackY - 4, 2, 2);
-          ctx.fillStyle = curMetal.highlight;
-          ctx.fillText(`${curOreQty}`, stackX + 9, stackY);
+          ctx.fillRect(ox + 2, oy - 4, 2, 2);
+          ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
+          ctx.fillText(`${curOreQty}`, ox + 9, oy);
           advanceStack();
         }
         if (armorCount > 0) {
@@ -7770,16 +7811,18 @@ export class PixelRenderer {
         }
       } else {
         if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += 6;
-        if (curOreQty > 0) {
+        if (showOre) {
           const txt = `${curOreQty}`;
           const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
           ensureRoom(wItem);
+          const ox = cx + oreShake.dx;
+          const oy = cy + oreShake.dy;
           ctx.fillStyle = curMetal.color;
-          ctx.fillRect(cx + 1, cy - 5, 5, 4);
+          ctx.fillRect(ox + 1, oy - 5, 5, 4);
           ctx.fillStyle = curMetal.highlight;
-          ctx.fillRect(cx + 2, cy - 4, 2, 2);
-          ctx.fillStyle = curMetal.highlight;
-          ctx.fillText(txt, cx + 8, cy);
+          ctx.fillRect(ox + 2, oy - 4, 2, 2);
+          ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
+          ctx.fillText(txt, ox + 8, oy);
           cx += wItem + 6;
         }
         if (armorCount > 0) {
@@ -7797,52 +7840,60 @@ export class PixelRenderer {
       }
     }
 
-    // Sacred Yggdrasil Wood & Elemental Stones compact indicators (progressive: shown once obtained)
+    // Sacred Yggdrasil Wood & Elemental Stones compact indicators (progressive: shown once obtained or shaking)
     const yggQty = w.resources.yggdrasilWood ?? 0;
+    const yggShake = this.getResourceShake(w, 'yggdrasil');
+    const showYgg = yggQty > 0 || yggShake.active;
+    const elemShake = this.getResourceShake(w, 'elemental_stone');
     const ownedStones = (['fire', 'ice', 'thunder'] as const).filter(
       (k) => (w.resources.elementalStones?.[k] ?? 0) > 0
     );
-    if (yggQty > 0 || ownedStones.length > 0) {
+    if (showYgg || ownedStones.length > 0) {
       ctx.font = 'bold 7px "Silkscreen", monospace';
       if (isMobileHud) {
-        if (yggQty > 0) {
+        if (showYgg) {
+          const yx = stackX + yggShake.dx;
+          const yy = stackY + yggShake.dy;
           ctx.fillStyle = '#805226';
-          ctx.fillRect(stackX + 2, stackY - 4, 3, 4);
+          ctx.fillRect(yx + 2, yy - 4, 3, 4);
           ctx.fillStyle = '#62e088';
-          ctx.fillRect(stackX + 1, stackY - 6, 5, 3);
+          ctx.fillRect(yx + 1, yy - 6, 5, 3);
           ctx.fillStyle = '#ffe27a';
-          ctx.fillRect(stackX + 2, stackY - 6, 2, 1);
-          ctx.fillStyle = '#9cf5b8';
-          ctx.fillText(`${yggQty}`, stackX + 9, stackY);
+          ctx.fillRect(yx + 2, yy - 6, 2, 1);
+          ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
+          ctx.fillText(`${yggQty}`, yx + 9, yy);
           advanceStack();
         }
         if (ownedStones.length > 0) {
-          let gx = stackX;
+          let gx = stackX + elemShake.dx;
+          const gy = stackY + elemShake.dy;
           for (const st of ownedStones) {
             const stDef = ELEMENTAL_STONE_DEFS[st];
             ctx.fillStyle = stDef.color;
-            ctx.fillRect(gx + 1, stackY - 6, 4, 5);
-            ctx.fillRect(gx + 2, stackY - 7, 2, 7);
+            ctx.fillRect(gx + 1, gy - 6, 4, 5);
+            ctx.fillRect(gx + 2, gy - 7, 2, 7);
             ctx.fillStyle = stDef.highlight;
-            ctx.fillRect(gx + 2, stackY - 5, 1, 2);
+            ctx.fillRect(gx + 2, gy - 5, 1, 2);
             gx += 7;
           }
           advanceStack();
         }
       } else {
         if (cx > 8) cx += 5;
-        if (yggQty > 0) {
+        if (showYgg) {
           const txt = `${yggQty}`;
           const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
           ensureRoom(wItem);
+          const yx = cx + yggShake.dx;
+          const yy = cy + yggShake.dy;
           ctx.fillStyle = '#805226';
-          ctx.fillRect(cx + 2, cy - 4, 3, 4);
+          ctx.fillRect(yx + 2, yy - 4, 3, 4);
           ctx.fillStyle = '#62e088';
-          ctx.fillRect(cx + 1, cy - 6, 5, 3);
+          ctx.fillRect(yx + 1, yy - 6, 5, 3);
           ctx.fillStyle = '#ffe27a';
-          ctx.fillRect(cx + 2, cy - 6, 2, 1);
-          ctx.fillStyle = '#9cf5b8';
-          ctx.fillText(txt, cx + 8, cy);
+          ctx.fillRect(yx + 2, yy - 6, 2, 1);
+          ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
+          ctx.fillText(txt, yx + 8, yy);
           cx += wItem + 5;
         }
         if (ownedStones.length > 0) {
@@ -7850,11 +7901,13 @@ export class PixelRenderer {
           ensureRoom(wGems);
           for (const st of ownedStones) {
             const stDef = ELEMENTAL_STONE_DEFS[st];
+            const gx = cx + elemShake.dx;
+            const gy = cy + elemShake.dy;
             ctx.fillStyle = stDef.color;
-            ctx.fillRect(cx + 1, cy - 6, 4, 5);
-            ctx.fillRect(cx + 2, cy - 7, 2, 7);
+            ctx.fillRect(gx + 1, gy - 6, 4, 5);
+            ctx.fillRect(gx + 2, gy - 7, 2, 7);
             ctx.fillStyle = stDef.highlight;
-            ctx.fillRect(cx + 2, cy - 5, 1, 2);
+            ctx.fillRect(gx + 2, gy - 5, 1, 2);
             cx += 7;
           }
           cx += 3;

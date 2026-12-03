@@ -1156,6 +1156,28 @@ class ProceduralAudio {
       osc.stop(ts + 0.12);
     });
   }
+
+  /** Soft low wooden double-tap cue when an action lacks required resources */
+  public playInsufficient(worldX?: number): void {
+    const t = this.getSfxTarget(worldX);
+    if (!t) return;
+    const { ctx, out } = t;
+    const now = ctx.currentTime;
+    [175, 138].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const ts = now + i * 0.07;
+      osc.frequency.setValueAtTime(freq, ts);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, ts + 0.065);
+      gain.gain.setValueAtTime(0.09, ts);
+      gain.gain.exponentialRampToValueAtTime(0.001, ts + 0.075);
+      osc.connect(gain);
+      gain.connect(out);
+      osc.start(ts);
+      osc.stop(ts + 0.08);
+    });
+  }
 }
 
 export const sound = new ProceduralAudio();
