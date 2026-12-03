@@ -8202,54 +8202,23 @@ export class PixelRenderer {
       const bx = jx - half;
       const by = jy - half;
 
-      // Generous square thumb-friendly hit zone
+      // Generous thumb-friendly hit zone around the floating weapon icon
       this.addHit('hud_weapon_power', bx - 6, by - 6, size + 12, size + 12);
 
       ctx.save();
 
-      // 1. Grounded drop shadow
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-      ctx.fillRect(bx + 2, by + 3, size, size);
-
-      // 2. Dark recessed square socket frame
-      ctx.fillStyle = 'rgba(10, 14, 22, 0.90)';
-      ctx.fillRect(bx - 1, by - 1, size + 2, size + 2);
-
-      // 3. Tactile 3D square button cap (neutral dark slate — zero yellow outline!)
-      const capGrad = ctx.createLinearGradient(0, by, 0, by + size);
-      if (ready) {
-        capGrad.addColorStop(0, '#364256');
-        capGrad.addColorStop(0.5, '#1d2432');
-        capGrad.addColorStop(1, '#10141d');
-      } else {
-        capGrad.addColorStop(0, '#222834');
-        capGrad.addColorStop(1, '#0d1118');
-      }
-      ctx.fillStyle = capGrad;
-      ctx.fillRect(bx, by, size, size);
-
-      // Subtle neutral steel edge & top inner bevel highlight (no yellow border!)
-      ctx.strokeStyle = ready ? 'rgba(170, 190, 214, 0.34)' : 'rgba(95, 110, 130, 0.24)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(bx + 0.5, by + 0.5, size - 1, size - 1);
-
-      ctx.fillStyle = ready ? 'rgba(255, 255, 255, 0.20)' : 'rgba(255, 255, 255, 0.08)';
-      ctx.fillRect(bx + 1, by + 1, size - 2, 1.5);
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
-      ctx.fillRect(bx + 1, by + size - 2, size - 2, 1);
-
-      // Clean horizontal cooldown progress bar along the bottom inside edge when recharging
+      // Clean horizontal cooldown progress bar beneath the weapon icon when recharging
       if (!ready && wDef.cooldown > 0) {
         const progress = Math.max(0, Math.min(1, 1 - cd / wDef.cooldown));
-        const barW = size - 6;
+        const barW = size - 12;
         ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(bx + 3, by + size - 5, barW, 2.5);
+        ctx.fillRect(Math.round(jx - barW / 2), by + size - 4, barW, 2.5);
         ctx.fillStyle = '#9fd4ff';
-        ctx.fillRect(bx + 3, by + size - 5, Math.round(barW * progress), 2.5);
+        ctx.fillRect(Math.round(jx - barW / 2), by + size - 4, Math.round(barW * progress), 2.5);
       }
 
-      // 4. Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon!
-      const pxS = isPortrait ? 1.6 : 1.35;
+      // Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon (no background box!)
+      const pxS = isPortrait ? 1.8 : 1.5;
       const iconSpan = Math.round(14 * pxS);
       const sx = Math.round(jx - iconSpan / 2);
       const sy = Math.round(jy - iconSpan / 2);
