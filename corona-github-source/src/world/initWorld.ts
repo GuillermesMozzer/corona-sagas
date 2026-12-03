@@ -220,6 +220,145 @@ export function getPortalBaseHp(islandId: number, difficulty: DifficultyId = 'no
   return Math.round((140 + (islandId - 1) * 40) * 3 * diffCfg.portalHpMult);
 }
 
+/**
+ * Ensures any island (including already-saved campaigns) has accessible Rocks (Stone)
+ * and Trees (Wood) on both sides inside the inner portals without overlapping structures.
+ */
+export function backfillIslandWoodAndStone(
+  islandId: number,
+  target: {
+    centerX?: number;
+    worldWidth?: number;
+    boat?: { x: number };
+    dock?: { x: number };
+    godShrine?: { x: number } | null;
+    weaponShrine?: { x: number } | null;
+    preciousMine?: { x: number } | null;
+    yggdrasilTree?: { x: number } | null;
+    elders?: Array<{ cottageX: number }>;
+    mountShrine?: { x: number } | null;
+    puzzle?: { x: number } | null;
+    islandBuffs?: Array<{ x: number }>;
+    towers?: Array<{ x: number }>;
+    walls?: Array<{ x: number }>;
+    camps?: Array<{ x: number }>;
+    chests?: Array<{ x: number }>;
+    portals?: Portal[];
+    rocks?: Rock[];
+    trees?: Tree[];
+  },
+  difficulty: DifficultyId,
+  uid: () => number
+): void {
+  const def = getIslandDef(islandId);
+  const mapW = target.worldWidth || def.worldWidth || WORLD_WIDTH;
+  const cx = target.centerX ?? Math.round(mapW / 2);
+  const portals = target.portals ?? [];
+  const rocks = (target.rocks = target.rocks ?? []);
+  const trees = (target.trees = target.trees ?? []);
+
+  const clearance: Array<{ x: number; r: number }> = [
+    { x: cx, r: 235 },
+    ...(target.boat ? [{ x: target.boat.x, r: 36 }] : []),
+    ...(target.dock ? [{ x: target.dock.x, r: 26 }] : []),
+    ...(target.godShrine ? [{ x: target.godShrine.x, r: 28 }] : []),
+    ...(target.weaponShrine ? [{ x: target.weaponShrine.x, r: 28 }] : []),
+    ...(target.preciousMine ? [{ x: target.preciousMine.x, r: 34 }] : []),
+    ...(target.yggdrasilTree ? [{ x: target.yggdrasilTree.x, r: 64 }] : []),
+    ...(target.elders ?? []).map((el) => ({ x: el.cottageX, r: 26 })),
+    ...(target.mountShrine ? [{ x: target.mountShrine.x, r: 28 }] : []),
+    ...(target.puzzle ? [{ x: target.puzzle.x, r: 28 }] : []),
+    ...(target.islandBuffs ?? []).map((b) => ({ x: b.x, r: 22 })),
+    ...(target.towers ?? []).map((tw) => ({ x: tw.x, r: 18 })),
+    ...(target.walls ?? []).map((w) => ({ x: w.x, r: 24 })),
+    ...(target.camps ?? []).map((c) => ({ x: c.x, r: 30 })),
+    ...(target.chests ?? []).map((c) => ({ x: c.x, r: 20 })),
+    ...portals.map((p) => ({ x: p.x, r: 58 })),
+  ];
+
+  const leftPortalEdge = Math.max(260, ...portals.filter((p) => p.side === -1).map((p) => p.x + 62));
+  const rightPortalEdge = Math.min(mapW - 260, ...portals.filter((p) => p.side === 1).map((p) => p.x - 62));
+
+  const occupied: Array<{ x: number; r: number }> = [
+    ...rocks.map((r) => ({ x: r.x, r: 22 })),
+    ...trees.map((tr) => ({ x: tr.x, r: 16 })),
+  ];
+
+  const pickSpot = (minX: number, maxX: number, minGap: number): number | null => {
+    let bestX: number | null = null;
+    let bestScore = -1;
+    for (let cand = Math.round(minX); cand <= Math.round(maxX); cand += 8) {
+      if (clearance.some((z) => Math.abs(cand - z.x) < z.r)) continue;
+      if (occupied.some((o) => Math.abs(cand - o.x) < Math.max(minGap, o.r))) continue;
+      let nearestStruct = 9999;
+      for (const z of clearance) nearestStruct = Math.min(nearestStruct, Math.abs(cand - z.x) - z.r);
+      let nearestOcc = 9999;
+      for (const o of occupied) nearestOcc = Math.min(nearestOcc, Math.abs(cand - o.x));
+      const score = Math.min(nearestStruct, 40) * 1.4 + Math.min(nearestOcc, 60);
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = cand;
+      }
+    }
+    return bestX;
+  };
+
+  const minRocksPerSide = difficulty === 'hard' ? 3 : 4;
+  for (const side of [-1, 1] as const) {
+    const minX = side < 0 ? leftPortalEdge : cx + 260;
+    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    let count = rocks.filter((r) => r.x >= minX && r.x <= maxX).length;
+    let attempt = 0;
+    while (count < minRocksPerSide && attempt < 12) {
+      attempt += 1;
+      const spot = pickSpot(minX, maxX, 30);
+      if (spot === null) break;
+      const variant = ((count + islandId + (side > 0 ? 1 : 0)) % 3) as 0 | 1 | 2;
+      rocks.push({
+        id: uid(),
+        x: spot,
+        variant,
+        size: sizeFromVariant(variant),
+        marked: false,
+        mined: false,
+        mineProgress: 0,
+        hitShake: 0,
+      });
+      occupied.push({ x: spot, r: 22 });
+      count += 1;
+    }
+  }
+
+  const minTreesPerSide = difficulty === 'hard' ? 4 : 6;
+  for (const side of [-1, 1] as const) {
+    const minX = side < 0 ? leftPortalEdge : cx + 260;
+    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    let count = trees.filter((tr) => tr.x >= minX && tr.x <= maxX).length;
+    let attempt = 0;
+    while (count < minTreesPerSide && attempt < 18) {
+      attempt += 1;
+      const spot = pickSpot(minX, maxX, 18);
+      if (spot === null) break;
+      const variant = ((count + islandId) % 3) as 0 | 1 | 2;
+      const size = sizeFromVariant(variant);
+      trees.push({
+        id: uid(),
+        x: spot,
+        variant,
+        size,
+        height: heightForTreeSize(size, ((count * 37 + islandId * 13) % 100) / 100),
+        marked: false,
+        chopped: false,
+        chopProgress: 0,
+        swayOffset: ((count * 19 + islandId) % 62) * 0.1,
+        hitShake: 0,
+      });
+      occupied.push({ x: spot, r: 16 });
+      count += 1;
+    }
+  }
+}
+
 export function generateIslandSnapshot(
   islandId: number,
   uid: () => number,
@@ -554,24 +693,53 @@ export function generateIslandSnapshot(
     return (seed - 1) / 2147483646;
   };
 
-  const reservedZones = [
-    { x: cx, r: 320 },
-    { x: boatX, r: 68 },
-    { x: dock.x, r: 46 },
-    ...(godShrine ? [{ x: godShrine.x, r: 42 }] : []),
-    { x: weaponShrine.x, r: 46 },
-    { x: preciousMine.x, r: 52 },
-    ...(yggdrasilTree ? [{ x: yggdrasilTree.x, r: 85 }] : []),
-    ...elders.map((el) => ({ x: el.cottageX, r: 38 })),
-    ...(mountShrine ? [{ x: mountShrine.x, r: 42 }] : []),
-    ...(puzzle ? [{ x: puzzle.x, r: 42 }] : []),
-    ...islandBuffs.map((b) => ({ x: b.x, r: 34 })),
-    ...towers.map((tw) => ({ x: tw.x, r: 24 })),
-    ...walls.map((w) => ({ x: w.x, r: 40 })),
-    ...camps.map((c) => ({ x: c.x, r: 52 })),
-    ...chests.map((c) => ({ x: c.x, r: 34 })),
-    ...portals.map((p) => ({ x: p.x, r: 95 })),
+  const structureClearance = [
+    { x: cx, r: 235 },
+    { x: boatX, r: 36 },
+    { x: dock.x, r: 26 },
+    ...(godShrine ? [{ x: godShrine.x, r: 28 }] : []),
+    { x: weaponShrine.x, r: 28 },
+    { x: preciousMine.x, r: 34 },
+    ...(yggdrasilTree ? [{ x: yggdrasilTree.x, r: 64 }] : []),
+    ...elders.map((el) => ({ x: el.cottageX, r: 26 })),
+    ...(mountShrine ? [{ x: mountShrine.x, r: 28 }] : []),
+    ...(puzzle ? [{ x: puzzle.x, r: 28 }] : []),
+    ...islandBuffs.map((b) => ({ x: b.x, r: 22 })),
+    ...towers.map((tw) => ({ x: tw.x, r: 18 })),
+    ...walls.map((w) => ({ x: w.x, r: 24 })),
+    ...camps.map((c) => ({ x: c.x, r: 30 })),
+    ...chests.map((c) => ({ x: c.x, r: 20 })),
+    ...portals.map((p) => ({ x: p.x, r: 58 })),
   ];
+
+  // Helper to pick the cleanest non-overlapping X inside [minX, maxX]
+  const pickCleanSpot = (
+    minX: number,
+    maxX: number,
+    occupied: Array<{ x: number; r: number }>,
+    minItemGap: number
+  ): number | null => {
+    let bestX: number | null = null;
+    let bestScore = -1;
+    for (let cand = Math.round(minX); cand <= Math.round(maxX); cand += 8) {
+      if (structureClearance.some((z) => Math.abs(cand - z.x) < z.r)) continue;
+      if (occupied.some((o) => Math.abs(cand - o.x) < Math.max(minItemGap, o.r))) continue;
+      let nearestStruct = 9999;
+      for (const z of structureClearance) {
+        nearestStruct = Math.min(nearestStruct, Math.abs(cand - z.x) - z.r);
+      }
+      let nearestOcc = 9999;
+      for (const o of occupied) {
+        nearestOcc = Math.min(nearestOcc, Math.abs(cand - o.x));
+      }
+      const score = Math.min(nearestStruct, 40) * 1.4 + Math.min(nearestOcc, 60);
+      if (score > bestScore) {
+        bestScore = score;
+        bestX = cand;
+      }
+    }
+    return bestX;
+  };
 
   // Rocks with 3 sizes: scaled by difficulty (more outcrops on Easy, scarcer on Hard!)
   const rockSpecs: Array<{ x: number; variant: 0 | 1 | 2 }> = [
@@ -600,31 +768,76 @@ export function generateIslandSnapshot(
     const vRight = ((Math.floor(offset / rockStep) + islandId + 1) % 3) as 0 | 1 | 2;
     const lx = cx - offset;
     const rx = cx + offset;
-    if (!reservedZones.some((z) => Math.abs(lx - z.x) < z.r)) {
+    if (!structureClearance.some((z) => Math.abs(lx - z.x) < z.r)) {
       rockSpecs.push({ x: lx, variant: vLeft });
     }
-    if (!reservedZones.some((z) => Math.abs(rx - z.x) < z.r)) {
+    if (!structureClearance.some((z) => Math.abs(rx - z.x) < z.r)) {
       rockSpecs.push({ x: rx, variant: vRight });
     }
   }
-  const filteredRocks = rockSpecs.filter((_spec, idx) => idx < 4 || rand() <= diffCfg.rockSpawnChance);
-  const rocks: Rock[] = filteredRocks.map((spec) => ({
-    id: uid(),
-    x: spec.x,
-    variant: spec.variant,
-    size: sizeFromVariant(spec.variant),
-    marked: false,
-    mined: false,
-    mineProgress: 0,
-    hitShake: 0,
-  }));
 
-  const rockReserved = rocks.map((r) => ({ x: r.x, r: 22 }));
+  const rocks: Rock[] = [];
+  const rockOccupied: Array<{ x: number; r: number }> = [];
+  const filteredRocks = rockSpecs.filter((spec, idx) => {
+    if (structureClearance.some((z) => Math.abs(spec.x - z.x) < z.r)) return false;
+    return idx < 4 || rand() <= diffCfg.rockSpawnChance;
+  });
+  for (const spec of filteredRocks) {
+    if (rockOccupied.some((o) => Math.abs(spec.x - o.x) < 28)) continue;
+    rocks.push({
+      id: uid(),
+      x: spec.x,
+      variant: spec.variant,
+      size: sizeFromVariant(spec.variant),
+      marked: false,
+      mined: false,
+      mineProgress: 0,
+      hitShake: 0,
+    });
+    rockOccupied.push({ x: spec.x, r: 22 });
+  }
+
+  // Guarantee accessible Rocks (Stone) on BOTH sides inside inner portals on EVERY island!
+  const leftPortalEdge = Math.max(
+    260,
+    ...portals.filter((p) => p.side === -1).map((p) => p.x + 62)
+  );
+  const rightPortalEdge = Math.min(
+    mapW - 260,
+    ...portals.filter((p) => p.side === 1).map((p) => p.x - 62)
+  );
+  const minRocksPerSide = difficulty === 'hard' ? 3 : 4;
+  for (const side of [-1, 1] as const) {
+    const minX = side < 0 ? leftPortalEdge : cx + 260;
+    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    let count = rocks.filter((r) => r.x >= minX && r.x <= maxX).length;
+    let attempt = 0;
+    while (count < minRocksPerSide && attempt < 12) {
+      attempt += 1;
+      const spot = pickCleanSpot(minX, maxX, rockOccupied, 32);
+      if (spot === null) break;
+      const variant = ((count + islandId + (side > 0 ? 1 : 0)) % 3) as 0 | 1 | 2;
+      rocks.push({
+        id: uid(),
+        x: spot,
+        variant,
+        size: sizeFromVariant(variant),
+        marked: false,
+        mined: false,
+        mineProgress: 0,
+        hitShake: 0,
+      });
+      rockOccupied.push({ x: spot, r: 22 });
+      count += 1;
+    }
+  }
+
   const trees: Tree[] = [];
-  for (let x = 250; x <= mapW - 250; x += diffCfg.treeDensityStep + Math.floor(rand() * 16)) {
+  const treeOccupied: Array<{ x: number; r: number }> = [...rockOccupied];
+  for (let x = 250; x <= mapW - 250; x += diffCfg.treeDensityStep + Math.floor(rand() * 14)) {
     const blocked =
-      reservedZones.some((z) => Math.abs(x - z.x) < z.r) ||
-      rockReserved.some((z) => Math.abs(x - z.x) < z.r);
+      structureClearance.some((z) => Math.abs(x - z.x) < z.r) ||
+      treeOccupied.some((z) => Math.abs(x - z.x) < z.r);
     if (blocked) continue;
     const roll = rand();
     const variant: 0 | 1 | 2 = roll < 0.36 ? 0 : roll < 0.72 ? 1 : 2;
@@ -641,6 +854,37 @@ export function generateIslandSnapshot(
       swayOffset: rand() * Math.PI * 2,
       hitShake: 0,
     });
+    treeOccupied.push({ x, r: 16 });
+  }
+
+  // Guarantee accessible Trees (Wood) on BOTH sides inside inner portals on EVERY island!
+  const minTreesPerSide = difficulty === 'hard' ? 4 : 6;
+  for (const side of [-1, 1] as const) {
+    const minX = side < 0 ? leftPortalEdge : cx + 260;
+    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    let count = trees.filter((tr) => tr.x >= minX && tr.x <= maxX).length;
+    let attempt = 0;
+    while (count < minTreesPerSide && attempt < 18) {
+      attempt += 1;
+      const spot = pickCleanSpot(minX, maxX, treeOccupied, 18);
+      if (spot === null) break;
+      const variant = ((count + islandId) % 3) as 0 | 1 | 2;
+      const size = sizeFromVariant(variant);
+      trees.push({
+        id: uid(),
+        x: spot,
+        variant,
+        size,
+        height: heightForTreeSize(size, rand()),
+        marked: false,
+        chopped: false,
+        chopProgress: 0,
+        swayOffset: rand() * Math.PI * 2,
+        hitShake: 0,
+      });
+      treeOccupied.push({ x: spot, r: 16 });
+      count += 1;
+    }
   }
 
   const villagers: Villager[] = [];

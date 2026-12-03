@@ -9,6 +9,7 @@ import {
 import { computeArmorBonuses, getIslandElementalPortalStone } from '../world/arsenal';
 import { createDefaultElders, getIslandNativeElderId } from '../world/elders';
 import {
+  backfillIslandWoodAndStone,
   createDefaultForge,
   createDefaultPreciousMine,
   createDefaultStaffAltars,
@@ -310,6 +311,17 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
   migratePortalList(state.portals, state.currentIsland);
   for (const isl of state.islands ?? []) {
     migratePortalList(isl.snapshot?.portals, isl.id);
+  }
+  // Ensure every island in existing saves has accessible Wood (trees) & Stone (rocks) inside inner portals
+  const allocMigratedId = () => {
+    state.nextId = (state.nextId ?? 7800) + 1;
+    return state.nextId;
+  };
+  backfillIslandWoodAndStone(state.currentIsland, state, state.difficulty ?? 'normal', allocMigratedId);
+  for (const isl of state.islands ?? []) {
+    if (isl.snapshot) {
+      backfillIslandWoodAndStone(isl.id, isl.snapshot, state.difficulty ?? 'normal', allocMigratedId);
+    }
   }
   if (state.shops && !state.shops.some((s) => s.kind === 'spear')) {
     state.nextId = (state.nextId ?? 7500) + 1;
