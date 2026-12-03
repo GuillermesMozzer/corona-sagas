@@ -14,6 +14,7 @@ import {
   createDefaultStaffAltars,
   createDefaultWeaponShrine,
   createDefaultYggdrasilTree,
+  getPortalBaseHp,
 } from '../world/initWorld';
 import { ISLAND_DEFINITIONS, getIslandMapNode } from '../world/islands';
 
@@ -294,6 +295,21 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
     const chosen =
       standing.find((p) => (islandStone === 'ice' ? p.side === -1 : p.side === 1)) ?? standing[0];
     if (chosen) chosen.elementalStone = islandStone;
+  }
+  // Upgrade pre-v2.53 saved portals to 3x HP once, preserving current HP percentage
+  const migratePortalList = (list: WorldState['portals'] | undefined, islandId: number) => {
+    if (!list?.length) return;
+    const minNewBase = getPortalBaseHp(islandId, state.difficulty ?? 'normal');
+    for (const p of list) {
+      if (p.maxHp > 0 && p.maxHp < minNewBase * 0.95) {
+        p.maxHp = Math.round(p.maxHp * 3);
+        p.hp = p.destroyed ? 0 : Math.min(p.maxHp, Math.round(p.hp * 3));
+      }
+    }
+  };
+  migratePortalList(state.portals, state.currentIsland);
+  for (const isl of state.islands ?? []) {
+    migratePortalList(isl.snapshot?.portals, isl.id);
   }
   if (state.shops && !state.shops.some((s) => s.kind === 'spear')) {
     state.nextId = (state.nextId ?? 7500) + 1;

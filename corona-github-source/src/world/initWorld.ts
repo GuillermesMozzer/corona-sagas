@@ -215,6 +215,11 @@ export function createDefaultYggdrasilTree(
   };
 }
 
+export function getPortalBaseHp(islandId: number, difficulty: DifficultyId = 'normal'): number {
+  const diffCfg = getDifficultyConfig(difficulty);
+  return Math.round((140 + (islandId - 1) * 40) * 3 * diffCfg.portalHpMult);
+}
+
 export function generateIslandSnapshot(
   islandId: number,
   uid: () => number,
@@ -485,8 +490,8 @@ export function generateIslandSnapshot(
     chests.push({ id: uid(), x: cx + 1460, opened: false, coins: outerChestCoins, diamonds: 0 });
   }
 
-  // Progressively more enemy portals as islands grow wider (Island 1: 2 -> Island 9: 8!)
-  const portalHp = Math.round((140 + (islandId - 1) * 40) * diffCfg.portalHpMult);
+  // Progressively more enemy portals as islands grow wider (Island 1: 2 -> Island 9: 8!), 3x tougher!
+  const portalHp = getPortalBaseHp(islandId, difficulty);
   const totalPortals = Math.max(2, def.portalCount);
   const leftCount = Math.floor(totalPortals / 2);
   const rightCount = totalPortals - leftCount;
@@ -501,8 +506,8 @@ export function generateIslandSnapshot(
       id: uid(),
       x: px,
       side: -1,
-      hp: portalHp + (leftCount - 1 - i) * 20,
-      maxHp: portalHp + (leftCount - 1 - i) * 20,
+      hp: portalHp + (leftCount - 1 - i) * 60,
+      maxHp: portalHp + (leftCount - 1 - i) * 60,
       destroyed: false,
       pulseTime: i * 1.1,
       spawnQueue: 0,
@@ -521,8 +526,8 @@ export function generateIslandSnapshot(
       id: uid(),
       x: px,
       side: 1,
-      hp: portalHp + i * 20,
-      maxHp: portalHp + i * 20,
+      hp: portalHp + i * 60,
+      maxHp: portalHp + i * 60,
       destroyed: false,
       pulseTime: 1.7 + i * 1.1,
       spawnQueue: 0,
