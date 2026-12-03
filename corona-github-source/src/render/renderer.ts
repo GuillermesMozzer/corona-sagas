@@ -4254,19 +4254,66 @@ export class PixelRenderer {
           }
         }
 
-        // Farmer capacity & level badge (Nv.X · count/max)
-        const maxF = getFarmMaxFarmers(farm.level);
-        const count = w.villagers.filter(
-          (v) => v.role === 'producer' && v.assignedFarmId === farm.id && v.state !== 'embarked'
-        ).length;
-        const badgeY = farm.level >= 2 ? GROUND_Y - Math.min(24, 14 + farm.level) - 16 : GROUND_Y - 26;
-        ctx.fillStyle = 'rgba(8, 14, 24, 0.78)';
-        ctx.fillRect(sx - 20, badgeY, 40, 8);
-        ctx.fillStyle = count >= maxF ? '#ffe066' : '#a7e89b';
-        ctx.font = '5.5px "Silkscreen", monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(`F${farm.level} ${count}/${maxF}`, sx, badgeY + 6);
-        ctx.textAlign = 'left';
+        // Proximity-only visual farmer occupancy icons (zero "F2 2/4" text!):
+        // Filled colorful mini-farmers for occupied slots, translucent outline silhouettes for available slots!
+        const localMon = this.getLocalMonarch(w);
+        const nearFarm = Boolean(localMon && Math.abs(localMon.x - farm.x) <= 64);
+        if (nearFarm) {
+          const maxF = getFarmMaxFarmers(farm.level);
+          const count = w.villagers.filter(
+            (v) => v.role === 'producer' && v.assignedFarmId === farm.id && v.state !== 'embarked'
+          ).length;
+          const perRow = Math.min(6, maxF);
+          const rows = Math.ceil(maxF / perRow);
+          const iconStepX = 8;
+          const iconStepY = 10;
+          const baseTopY =
+            (farm.level >= 2 ? GROUND_Y - Math.min(24, 14 + farm.level) - 18 : GROUND_Y - 26) -
+            (rows - 1) * iconStepY;
+
+          for (let i = 0; i < maxF; i++) {
+            const row = Math.floor(i / perRow);
+            const col = i % perRow;
+            const colsInRow = row === rows - 1 ? maxF - row * perRow : perRow;
+            const rowW = (colsInRow - 1) * iconStepX;
+            const ix = Math.round(sx - rowW / 2 + col * iconStepX);
+            const iy = Math.round(baseTopY + row * iconStepY);
+            const occupied = i < count;
+
+            if (occupied) {
+              // Subtle dark backing for crisp readability over sky
+              ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+              ctx.fillRect(ix - 3, iy - 1, 7, 9);
+              // Straw hat
+              ctx.fillStyle = '#e8c460';
+              ctx.fillRect(ix - 2, iy, 5, 1);
+              ctx.fillRect(ix - 1, iy - 1, 3, 1);
+              // Head
+              ctx.fillStyle = '#f2caa0';
+              ctx.fillRect(ix - 1, iy + 1, 3, 2);
+              // Green farmer tunic
+              ctx.fillStyle = '#6fd678';
+              ctx.fillRect(ix - 2, iy + 3, 5, 3);
+              ctx.fillStyle = '#489950';
+              ctx.fillRect(ix - 1, iy + 6, 1, 1);
+              ctx.fillRect(ix + 1, iy + 6, 1, 1);
+            } else {
+              // Empty available slot silhouette (translucent hollow farmer)
+              ctx.fillStyle = 'rgba(8, 12, 18, 0.48)';
+              ctx.fillRect(ix - 3, iy - 1, 7, 9);
+              ctx.fillStyle = 'rgba(210, 224, 238, 0.36)';
+              ctx.fillRect(ix - 2, iy, 5, 1);
+              ctx.fillRect(ix - 1, iy - 1, 3, 1);
+              ctx.fillStyle = 'rgba(210, 224, 238, 0.22)';
+              ctx.fillRect(ix - 1, iy + 1, 3, 2);
+              ctx.fillRect(ix - 2, iy + 3, 5, 3);
+              // Hollow inner cutout so empty slots are unmistakably distinct from occupied ones
+              ctx.fillStyle = 'rgba(10, 16, 26, 0.65)';
+              ctx.fillRect(ix, iy + 2, 1, 1);
+              ctx.fillRect(ix - 1, iy + 4, 3, 1);
+            }
+          }
+        }
 
         // Stored coins pile visual (grows up to full cap ready for Banker morning rounds!)
         if (farm.storedCoins > 0) {
