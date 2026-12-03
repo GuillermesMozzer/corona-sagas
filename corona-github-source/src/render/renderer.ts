@@ -4052,7 +4052,7 @@ export class PixelRenderer {
   }
 
   private drawBanker(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
-    if (w.hall.level < 1) return;
+    if (w.hall.level < 2) return;
 
     // 1. Fixed wooden vault stand & coin stacks at w.banker.x
     const deskX = Math.round(w.banker.x - camX);

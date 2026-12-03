@@ -953,7 +953,7 @@ function countInFlightCoinsToMonarch(w: WorldState, monarchIndex: number): numbe
 
 export function withdrawFromBanker(w: WorldState): boolean {
   const m = w.monarchs[0];
-  if (!m || w.mode !== 'playing' || w.hall.level < 1) return false;
+  if (!m || w.mode !== 'playing' || w.hall.level < 2) return false;
   if (Math.abs(m.x - w.banker.x) > 46) return false;
   if (w.banker.balance <= 0) return false;
   const inFlightToMonarch = countInFlightCoinsToMonarch(w, 0);
@@ -1092,8 +1092,8 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
     }
   }
 
-  // 1b. Castle Banker (accepts ALL coins & yields 1%..10%/day depending on Kingdom level!)
-  if (w.hall.level >= 1) {
+  // 1b. Castle Banker (unlocks at Kingdom Lv.2; accepts ALL coins & yields 2%..10%/day!)
+  if (w.hall.level >= 2) {
     const bankDist = Math.abs(m.x - w.banker.x);
     if (bankDist < 26 && bankDist < bestDist) {
       const ratePct = getBankerDailyRatePct(w.hall.level);
@@ -2073,7 +2073,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         showBanner(
           w,
           'REINO NV.1 — FOGUEIRA ACESA',
-          'Tendas de Martelo, Arco e Lança + Banqueiro (1%/dia) liberados!',
+          'Tendas de Martelo, Arco e Lança liberadas!',
           w.crest.secondaryColor
         );
       } else if (w.hall.level === 2) {
@@ -2083,7 +2083,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
         showBanner(
           w,
           'REINO NV.2 — SALÃO DE MADEIRA',
-          'Fazendas, Sementes e Espadas liberadas! Banqueiro rende 2%/dia!',
+          'Fazendas, Sementes, Espadas e Banqueiro (2%/dia) liberados!',
           w.crest.secondaryColor
         );
       } else {
@@ -5145,9 +5145,9 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     w.threatLevel = computeThreatLevel(w);
     sound.playHorn(false);
 
-    // 1. BANKER DAILY INTEREST (1% to 10% per day depending on Kingdom level!)
+    // 1. BANKER DAILY INTEREST (2% to 10% per day starting at Kingdom Lv.2!)
     let bankInterest = 0;
-    if (w.hall.level >= 1 && w.banker.balance > 0) {
+    if (w.hall.level >= 2 && w.banker.balance > 0) {
       const ratePct = getBankerDailyRatePct(w.hall.level);
       w.banker.interestFraction += w.banker.balance * (ratePct / 100);
       bankInterest = Math.floor(w.banker.interestFraction);
@@ -5188,7 +5188,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     }
 
     // 4. Kick off Banker morning farm collection round (LEFT full farms -> Bank -> RIGHT full farms -> Bank)
-    if (w.hall.level >= 1) {
+    if (w.hall.level >= 2) {
       w.banker.walkX = w.banker.walkX ?? w.banker.x;
       w.banker.phase = 'left_sweep';
       w.banker.targetFarmId = null;
@@ -5407,7 +5407,7 @@ function updateBanker(w: WorldState, dt: number): void {
   if (b.carriedCoins === undefined) b.carriedCoins = 0;
   if (!b.phase) b.phase = 'idle';
 
-  if (w.hall.level < 1) {
+  if (w.hall.level < 2) {
     b.walkX = b.x;
     b.phase = 'idle';
     return;
@@ -5664,7 +5664,7 @@ function pickBalancedSide(w: WorldState, role: VillagerRole): -1 | 1 {
 function deliverCarriedCoinsToBanker(w: WorldState, v: Villager, dt: number): boolean {
   if (v.carriedCoins <= 0) return false;
   v.state = 'returning_coins';
-  const useBanker = w.hall.level >= 1;
+  const useBanker = w.hall.level >= 2;
   const targetX = useBanker ? w.banker.x : w.hall.x;
   if (moveToward(v, targetX, 50, dt)) {
     if (useBanker) {
@@ -8282,7 +8282,7 @@ function selectBestSpiritAdvice(w: WorldState, mode: 'manual' | 'auto_5min'): Sp
 
   // 4. Winter survival logic
   if (w.season === 'winter') {
-    if (m.coins <= 4 && w.banker.balance >= 4) {
+    if (w.hall.level >= 2 && m.coins <= 4 && w.banker.balance >= 4) {
       return {
         topic: 'withdraw_banker',
         targetX: w.banker.x,
