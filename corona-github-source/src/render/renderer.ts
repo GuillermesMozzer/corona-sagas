@@ -7583,11 +7583,11 @@ export class PixelRenderer {
         ctx.stroke();
       }
 
-      // 4. Large crisp diagonal Nordic Pixel-Art Sword icon centered inside the joystick cap
+      // 4. Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon!
       const pxS = isPortrait ? 1.6 : 1.35;
-      const swordSpan = Math.round(14 * pxS);
-      const sx = Math.round(jx - swordSpan / 2);
-      const sy = Math.round(jy - swordSpan / 2);
+      const iconSpan = Math.round(14 * pxS);
+      const sx = Math.round(jx - iconSpan / 2);
+      const sy = Math.round(jy - iconSpan / 2);
       const pRect = (gx: number, gy: number, gw: number, gh: number) => {
         ctx.fillRect(
           Math.round(sx + gx * pxS),
@@ -7599,42 +7599,222 @@ export class PixelRenderer {
 
       ctx.save();
       if (!ready) ctx.globalAlpha = 0.28;
-      // Subtle dark outline shadow behind sword for arcade contrast
-      ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-      for (let step = 0; step < 8; step++) {
-        pRect(11 - step, 1 + step, 3, 2);
-      }
+      const hi = ready ? '#f6fbff' : '#9fb0c2';
+      const steel = ready ? '#bfd4e8' : '#6c7c8c';
+      const gold = ready ? '#e6bc5c' : '#7a6c52';
+      const goldHi = ready ? '#fff3bf' : '#9a8c72';
+      const wood = '#7c4e29';
+      const woodDark = '#4f3018';
+      const accent = ready ? wDef.color : '#5a6a7a';
 
-      const bladeHi = ready ? '#f6fbff' : '#9fb0c2';
-      const bladeMid = ready ? '#c2d6e8' : '#6c7c8c';
-      const bladeEdge = ready ? wDef.color : '#5a6a7a';
-
-      // Tip (top-right)
-      ctx.fillStyle = bladeHi;
-      pRect(11, 0, 3, 2);
-      pRect(12, 2, 2, 1);
-      // Blade body
-      for (let step = 0; step < 7; step++) {
-        const px = 10 - step;
-        const py = 1 + step;
-        ctx.fillStyle = bladeHi;
-        pRect(px, py, 2, 1);
-        ctx.fillStyle = step % 2 === 0 ? bladeMid : bladeEdge;
-        pRect(px + 1, py + 1, 2, 1);
+      if (wDef.iconKind === 'bow') {
+        // Curved Nordic Bow + taut bowstring + nocked arrow pointing up-right!
+        // Bowstring (diagonal from top-left to bottom-right)
+        ctx.fillStyle = ready ? '#e6eef5' : '#7d8c9c';
+        for (let i = 0; i < 8; i++) {
+          pRect(2 + i, 3 + i, 1, 1);
+        }
+        // Wooden bow limbs (curved arch on upper-left / top-right)
+        ctx.fillStyle = woodDark;
+        pRect(1, 2, 3, 2);
+        pRect(3, 1, 4, 2);
+        pRect(7, 2, 3, 2);
+        pRect(9, 4, 2, 3);
+        pRect(10, 7, 2, 4);
+        pRect(9, 10, 2, 2);
+        ctx.fillStyle = wood;
+        pRect(2, 2, 2, 1);
+        pRect(4, 1, 3, 2);
+        pRect(7, 2, 2, 2);
+        pRect(9, 4, 2, 2);
+        pRect(10, 6, 1, 4);
+        // Gold bow tips & center grip wrap
+        ctx.fillStyle = gold;
+        pRect(1, 2, 1, 2);
+        pRect(9, 11, 2, 1);
+        pRect(8, 3, 2, 2);
+        // Arrow shaft (diagonal from lower-left to upper-right)
+        ctx.fillStyle = ready ? '#f2d9a0' : '#8a826e';
+        for (let step = 0; step < 9; step++) {
+          pRect(2 + step, 11 - step, 2, 1);
+        }
+        // Arrowhead (top-right glowing steel/gold tip)
+        ctx.fillStyle = accent;
+        pRect(10, 1, 3, 1);
+        pRect(11, 2, 2, 2);
+        ctx.fillStyle = hi;
+        pRect(11, 1, 2, 2);
+        // Arrow fletching feathers (bottom-left)
+        ctx.fillStyle = accent;
+        pRect(0, 11, 2, 2);
+        pRect(1, 12, 2, 2);
+        ctx.fillStyle = hi;
+        pRect(1, 11, 1, 1);
+      } else if (wDef.iconKind === 'shield') {
+        // Round Nordic Rune Shield (bronze rim + iron plates + glowing center rune)
+        ctx.fillStyle = gold;
+        pRect(4, 1, 6, 12);
+        pRect(2, 2, 10, 10);
+        pRect(1, 4, 12, 6);
+        ctx.fillStyle = '#24354a';
+        pRect(4, 2, 6, 10);
+        pRect(3, 3, 8, 8);
+        pRect(2, 4, 10, 6);
+        // Cross iron bands
+        ctx.fillStyle = steel;
+        pRect(6, 2, 2, 10);
+        pRect(2, 6, 10, 2);
+        // Center glowing rune boss
+        ctx.fillStyle = accent;
+        pRect(5, 5, 4, 4);
+        ctx.fillStyle = hi;
+        pRect(6, 6, 2, 2);
+        // Rim rivets
+        ctx.fillStyle = goldHi;
+        pRect(4, 2, 1, 1);
+        pRect(9, 2, 1, 1);
+        pRect(4, 11, 1, 1);
+        pRect(9, 11, 1, 1);
+      } else if (wDef.iconKind === 'spear') {
+        // Long diagonal Gungnir Spear with ornate runic spearhead
+        // Shaft
+        ctx.fillStyle = wood;
+        for (let step = 0; step < 9; step++) {
+          pRect(1 + step, 12 - step, 2, 1);
+        }
+        ctx.fillStyle = gold;
+        pRect(8, 5, 2, 2);
+        pRect(1, 12, 2, 2);
+        // Broad leaf spearhead (top-right)
+        ctx.fillStyle = steel;
+        pRect(9, 2, 3, 3);
+        pRect(11, 0, 3, 3);
+        ctx.fillStyle = accent;
+        pRect(10, 3, 2, 1);
+        pRect(11, 1, 2, 1);
+        ctx.fillStyle = hi;
+        pRect(12, 0, 2, 2);
+      } else if (wDef.iconKind === 'staff') {
+        // Carved Magic Staff + golden cradle + glowing elemental orb!
+        // Dark twisted shaft (bottom-left to upper-right)
+        ctx.fillStyle = woodDark;
+        for (let step = 0; step < 8; step++) {
+          pRect(1 + step, 12 - step, 2, 2);
+        }
+        ctx.fillStyle = wood;
+        for (let step = 0; step < 8; step++) {
+          pRect(1 + step, 12 - step, 1, 1);
+        }
+        // Golden collar & claw cradle around orb
+        ctx.fillStyle = gold;
+        pRect(7, 5, 3, 2);
+        pRect(6, 3, 2, 3);
+        pRect(9, 6, 3, 2);
+        // Glowing Elemental Orb (Fire / Ice / Thunder / Loki Emerald)
+        ctx.fillStyle = accent;
+        pRect(8, 1, 5, 5);
+        pRect(9, 0, 3, 7);
+        pRect(7, 2, 7, 3);
+        ctx.fillStyle = hi;
+        pRect(9, 2, 2, 2);
+        // Tiny orbiting arcane spark
+        ctx.fillStyle = goldHi;
+        pRect(6, 1, 1, 1);
+        pRect(12, 6, 1, 1);
+      } else if (wDef.iconKind === 'hammer') {
+        // Iconic Thor's Mjölnir warhammer
+        // Short leather-wrapped handle
+        ctx.fillStyle = wood;
+        pRect(6, 7, 2, 6);
+        ctx.fillStyle = gold;
+        pRect(5, 12, 4, 2);
+        pRect(6, 9, 2, 1);
+        // Heavy Norse hammer head
+        ctx.fillStyle = steel;
+        pRect(2, 2, 10, 5);
+        pRect(3, 1, 8, 7);
+        ctx.fillStyle = hi;
+        pRect(3, 2, 8, 1);
+        // Lightning rune inlay on head
+        ctx.fillStyle = accent;
+        pRect(6, 2, 2, 2);
+        pRect(7, 4, 2, 2);
+        pRect(6, 5, 1, 1);
+      } else if (wDef.iconKind === 'rune') {
+        // Carved Glacial Runestone of Ymir
+        ctx.fillStyle = '#334d66';
+        pRect(4, 1, 6, 12);
+        pRect(3, 3, 8, 9);
+        pRect(2, 6, 10, 5);
+        ctx.fillStyle = steel;
+        pRect(4, 2, 6, 1);
+        pRect(3, 3, 1, 8);
+        // Glowing ice rune glyph carved inside
+        ctx.fillStyle = accent;
+        pRect(6, 3, 2, 8);
+        pRect(4, 5, 2, 1);
+        pRect(8, 5, 2, 1);
+        pRect(5, 7, 4, 1);
+        ctx.fillStyle = hi;
+        pRect(6, 4, 1, 5);
+      } else if (wDef.iconKind === 'horn') {
+        // Curved Gjallarhorn ivory war-horn with gold bands
+        ctx.fillStyle = '#f2e4c2';
+        pRect(2, 9, 4, 3);
+        pRect(5, 8, 4, 3);
+        pRect(8, 5, 3, 4);
+        pRect(9, 2, 4, 4);
+        ctx.fillStyle = hi;
+        pRect(3, 9, 3, 1);
+        pRect(9, 2, 2, 2);
+        // Gold mouthpiece & rings
+        ctx.fillStyle = gold;
+        pRect(1, 10, 2, 2);
+        pRect(6, 8, 1, 3);
+        pRect(9, 4, 3, 1);
+        ctx.fillStyle = accent;
+        pRect(12, 2, 1, 4);
+      } else if (wDef.iconKind === 'scepter') {
+        // Radiant Solar Scepter of Baldr
+        ctx.fillStyle = gold;
+        for (let step = 0; step < 8; step++) {
+          pRect(1 + step, 12 - step, 2, 1);
+        }
+        // Sunburst crown at top-right
+        ctx.fillStyle = accent;
+        pRect(8, 2, 5, 5);
+        pRect(10, 0, 1, 9);
+        pRect(6, 4, 9, 1);
+        ctx.fillStyle = hi;
+        pRect(9, 3, 3, 3);
+      } else {
+        // Diagonal Nordic Sword (Surtr Flame Blade & default melee)
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        for (let step = 0; step < 8; step++) {
+          pRect(11 - step, 1 + step, 3, 2);
+        }
+        ctx.fillStyle = hi;
+        pRect(11, 0, 3, 2);
+        pRect(12, 2, 2, 1);
+        for (let step = 0; step < 7; step++) {
+          const px = 10 - step;
+          const py = 1 + step;
+          ctx.fillStyle = hi;
+          pRect(px, py, 2, 1);
+          ctx.fillStyle = step % 2 === 0 ? steel : accent;
+          pRect(px + 1, py + 1, 2, 1);
+        }
+        ctx.fillStyle = gold;
+        pRect(1, 7, 2, 2);
+        pRect(3, 9, 2, 2);
+        pRect(5, 11, 2, 2);
+        ctx.fillStyle = goldHi;
+        pRect(3, 9, 1, 1);
+        ctx.fillStyle = woodDark;
+        pRect(1, 11, 2, 2);
+        ctx.fillStyle = goldHi;
+        pRect(0, 12, 2, 2);
       }
-      // Bronze/Gold crossguard
-      ctx.fillStyle = ready ? '#e6bc5c' : '#7a6c52';
-      pRect(1, 7, 2, 2);
-      pRect(3, 9, 2, 2);
-      pRect(5, 11, 2, 2);
-      ctx.fillStyle = ready ? '#fff3bf' : '#9a8c72';
-      pRect(3, 9, 1, 1);
-      // Leather grip
-      ctx.fillStyle = '#5c3b20';
-      pRect(1, 11, 2, 2);
-      // Pommel
-      ctx.fillStyle = ready ? '#ffe58a' : '#7a6c52';
-      pRect(0, 12, 2, 2);
       ctx.restore();
 
       if (!ready) {
