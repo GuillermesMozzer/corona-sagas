@@ -516,6 +516,8 @@ const input: InputState = {
 let kbLeft = false;
 let kbRight = false;
 let kbShift = false;
+let kbDrop = false;
+let kbDropTargetKey: string | null = null;
 let kbDoubleSprintDir: -1 | 0 | 1 = 0;
 let lastKbTapDir: -1 | 0 | 1 = 0;
 let lastKbTapTime = 0;
@@ -525,6 +527,18 @@ let ptrMoveSide: -1 | 0 | 1 = 0;
 let ptrSprint = false;
 let lastPtrTapSide: -1 | 0 | 1 = 0;
 let lastPtrTapTime = 0;
+
+// Hold-to-pay continuous coin/diamond dropping on ANY placeholder slot (and continuous banker withdraw!)
+let coinHoldPointerId: number | null = null;
+let coinHoldMode: 'none' | 'deposit' | 'withdraw' = 'none';
+let coinHoldTargetKey: string | null = null;
+let bankWithdrawHoldTimer = 0;
+
+function getPromptHoldKey(p: WorldState['activePrompt']): string | null {
+  if (!p) return null;
+  if (p.targetType === 'banker') return 'banker';
+  return `${p.targetType}:${p.targetId}:${p.label}`;
+}
 
 const DOUBLE_TAP_MS = 340;
 
@@ -1522,10 +1536,16 @@ function clearMovementInputs(): void {
   kbLeft = false;
   kbRight = false;
   kbShift = false;
+  kbDrop = false;
+  kbDropTargetKey = null;
   kbDoubleSprintDir = 0;
   activePointerId = null;
   ptrMoveSide = 0;
   ptrSprint = false;
+  coinHoldPointerId = null;
+  coinHoldMode = 'none';
+  coinHoldTargetKey = null;
+  bankWithdrawHoldTimer = 0;
   input.left = false;
   input.right = false;
   input.sprint = false;
@@ -2110,7 +2130,23 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const { lx, ly } = getLogicalCoords(e);
   const hitId = renderer.hitTest(lx, ly);
+  const promptKeyBeforeHit =
+    hitId === 'prompt_coin_slot' || hitId === 'prompt_bank_withdraw'
+      ? getPromptHoldKey(world.activePrompt)
+      : null;
   if (hitId && handleCanvasHit(hitId)) {
+    // Enable continuous hold-to-pay on ANY coin placeholder slot (and hold-to-withdraw at Banker)!
+    if (world.mode === 'playing' && (hitId === 'prompt_coin_slot' || hitId === 'prompt_bank_withdraw')) {
+      coinHoldPointerId = e.pointerId;
+      coinHoldMode = hitId === 'prompt_coin_slot' ? 'deposit' : 'withdraw';
+      coinHoldTargetKey = promptKeyBeforeHit ?? getPromptHoldKey(world.activePrompt);
+      bankWithdrawHoldTimer = 0.2;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    }
     return;
   }
 
@@ -2155,6 +2191,12 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function releasePointer(e: PointerEvent): void {
+  if (coinHoldPointerId === e.pointerId) {
+    coinHoldPointerId = null;
+    coinHoldMode = 'none';
+    coinHoldTargetKey = null;
+    bankWithdrawHoldTimer = 0;
+  }
   if (activePointerId !== e.pointerId) return;
   activePointerId = null;
   ptrMoveSide = 0;
@@ -3026,8 +3068,11 @@ window.addEventListener('keydown', (e) => {
     input.elderJustPressed = true;
   }
   if (code === 'KeyS' || code === 'ArrowDown' || code === 'Space') {
-    if (!input.drop) input.dropJustPressed = true;
-    input.drop = true;
+    if (!kbDrop) {
+      input.dropJustPressed = true;
+      kbDropTargetKey = getPromptHoldKey(world.activePrompt);
+    }
+    kbDrop = true;
   }
   if ((code === 'KeyW' || code === 'ArrowUp' || code === 'KeyE') && !e.repeat) {
     withdrawFromBanker(world);
@@ -3051,7 +3096,10 @@ window.addEventListener('keyup', (e) => {
     if (kbDoubleSprintDir === 1) kbDoubleSprintDir = 0;
   }
   if (code === 'ShiftLeft' || code === 'ShiftRight') kbShift = false;
-  if (code === 'KeyS' || code === 'ArrowDown' || code === 'Space') input.drop = false;
+  if (code === 'KeyS' || code === 'ArrowDown' || code === 'Space') {
+    kbDrop = false;
+    kbDropTargetKey = null;
+  }
   if (code === 'KeyZ') input.cmdZ = false;
   if (code === 'KeyX') input.cmdX = false;
   if (code === 'KeyC') input.cmdC = false;
@@ -3120,6 +3168,53 @@ function frame(now: number): void {
   const typingCharName = Boolean(charNameInput && document.activeElement === charNameInput);
 
   while (accumulator >= FIXED_DT) {
+    // Evaluate continuous hold-to-pay (touch/mouse hold on coin placeholder OR keyboard hold)
+    let holdDropActive = false;
+    if (world.mode === 'playing') {
+      const curPrompt = world.activePrompt;
+      const curKey = getPromptHoldKey(curPrompt);
+
+      if (coinHoldMode === 'deposit') {
+        const promptDone =
+          !curPrompt ||
+          (coinHoldTargetKey !== null && curKey !== coinHoldTargetKey) ||
+          Boolean(curPrompt.blockedReason) ||
+          (curPrompt.targetType !== 'banker' && curPrompt.paid + curPrompt.pending >= curPrompt.cost);
+        if (promptDone) {
+          coinHoldMode = 'none';
+          coinHoldTargetKey = null;
+        } else {
+          holdDropActive = true;
+        }
+      } else if (coinHoldMode === 'withdraw') {
+        if (!curPrompt || curPrompt.targetType !== 'banker') {
+          coinHoldMode = 'none';
+          coinHoldTargetKey = null;
+        } else {
+          bankWithdrawHoldTimer -= FIXED_DT;
+          if (bankWithdrawHoldTimer <= 0) {
+            bankWithdrawHoldTimer = 0.105;
+            withdrawFromBanker(world);
+          }
+        }
+      }
+
+      if (kbDrop) {
+        if (kbDropTargetKey !== null) {
+          const kbPromptDone =
+            !curPrompt ||
+            curKey !== kbDropTargetKey ||
+            Boolean(curPrompt.blockedReason) ||
+            (curPrompt.targetType !== 'banker' && curPrompt.paid + curPrompt.pending >= curPrompt.cost);
+          if (!kbPromptDone) {
+            holdDropActive = true;
+          }
+        } else {
+          holdDropActive = true;
+        }
+      }
+    }
+    input.drop = holdDropActive;
     if ((feedbackUi.open || adminOpen) && world.mode === 'playing' && !coopState.active) {
       world.elapsed += FIXED_DT;
     } else if ((typingCharName || pendingCoopJoinCode) && world.mode === 'char_select') {

@@ -2988,7 +2988,7 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
     }
     m.diamonds -= 1;
     if (m === w.monarchs[0]) w.resources.diamonds = m.diamonds;
-    m.dropCooldown = 0.18;
+    m.dropCooldown = 0.15;
     sound.playCoinDrop();
     const nextSlotIndex = Math.min(prompt.cost - 1, prompt.paid + prompt.pending);
     const slotPos = getSlotWorldPos(prompt, nextSlotIndex);
@@ -3011,7 +3011,8 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
 
   m.coins -= 1;
   if (m === w.monarchs[0]) w.resources.gold = m.coins;
-  m.dropCooldown = prompt?.targetType === 'banker' ? 0.1 : 0.16;
+  m.dropCooldown =
+    prompt?.targetType === 'banker' ? 0.09 : prompt && prompt.cost >= 6 ? 0.105 : 0.135;
   sound.playCoinDrop();
 
   // ALWAYS animate the coin jumping from the monarch into the exact command slot!
