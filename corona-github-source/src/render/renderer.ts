@@ -115,6 +115,18 @@ export class PixelRenderer {
   private waterScreenY = GROUND_Y + 6;
   private worldOffsetY = 0;
 
+  // Tracks HUD worker icon coordinates for smooth center-of-screen fly-out animation
+  private hudCmdIconPos: Partial<Record<Exclude<CommandMode, 'none'>, { x: number; y: number }>> = {};
+  private cmdFlyAnim: {
+    cmd: Exclude<CommandMode, 'none'>;
+    icon: 'sword' | 'spear' | 'hammer' | 'bow' | 'seed';
+    fromX: number;
+    fromY: number;
+    progress: number;
+    closing: boolean;
+    lastTime: number;
+  } | null = null;
+
   constructor() {
     this.reflectionCanvas = document.createElement('canvas');
     this.reflectionCanvas.width = LOGICAL_WIDTH;
@@ -7463,15 +7475,16 @@ export class PixelRenderer {
       }
     };
 
-    // Mobile vertical stack cursor: starts directly below the Coin icon on the left edge!
+    // Mobile vertical stack cursor: starts cleanly below the Coin & Diamond row on the left edge!
     let stackX = 8;
-    let stackY = row1Y + 14;
-    const stackStep = 13;
+    const stackStartY = row1Y + 17;
+    let stackY = stackStartY;
+    const stackStep = 16;
     const advanceStack = (extraGap = 0) => {
       stackY += stackStep + extraGap;
       if (stackY > this.viewH - 42) {
-        stackX += 42;
-        stackY = row1Y + 14;
+        stackX += 46;
+        stackY = stackStartY;
       }
     };
 
@@ -7480,14 +7493,14 @@ export class PixelRenderer {
     ctx.font = 'bold 8.5px "Silkscreen", monospace';
 
     if (isMobileHud) {
-      // Mobile: Coin first at (8, row1Y), Diamond right beside it at the top!
+      // Mobile: Coin first at (8, row1Y), Diamond with comfortable breathing room right beside it!
       if (disc.coin) {
         const txt = `${monarch.coins}`;
         const wItem = 9 + Math.ceil(ctx.measureText(txt).width);
         this.drawMinimalCoinIcon(ctx, cx, cy - 6);
         ctx.fillStyle = '#ffe58a';
         ctx.fillText(txt, cx + 9, cy);
-        cx += wItem + 8;
+        cx += wItem + 13;
         drewGroup1 = true;
       }
       if (disc.diamond) {
@@ -7496,7 +7509,7 @@ export class PixelRenderer {
         this.drawMinimalDiamondIcon(ctx, cx, cy - 6);
         ctx.fillStyle = '#a8f8ff';
         ctx.fillText(txt, cx + 9, cy);
-        cx += wItem + 6;
+        cx += wItem + 10;
         drewGroup1 = true;
       }
     } else {
@@ -7702,32 +7715,46 @@ export class PixelRenderer {
       };
 
       if (isMobileHud) {
-        if (stackY > row1Y + 14) stackY += 3; // Small breathing gap between resources & troop orders
+        if (stackY > stackStartY) {
+          // Clear visual separation between Resources group and Workers group!
+          ctx.fillStyle = 'rgba(239, 196, 98, 0.28)';
+          ctx.fillRect(stackX, stackY - 4, 18, 1);
+          stackY += 14;
+        }
         for (const u of unitItems) {
           const { lw, totalW } = measureUnit(u);
           const active = w.activeCommand === u.cmd;
+          const isDetached = w.touchCommandMode === u.cmd;
+
+          const iconX = stackX + lw + 1;
+          if (u.cmd !== 'none') {
+            this.hudCmdIconPos[u.cmd] = { x: iconX + 4.5, y: stackY - 2.5 };
+          }
 
           // Generous thumb-friendly hit area on the left vertical HUD stack
-          this.addHit(u.id, stackX - 4, stackY - 9, Math.max(totalW + 10, 34), 14);
+          this.addHit(u.id, stackX - 4, stackY - 10, Math.max(totalW + 12, 38), 18);
+
+          ctx.save();
+          if (isDetached) ctx.globalAlpha = 0.24;
 
           ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
           ctx.fillText(`${u.counts.left}`, stackX, stackY);
 
-          const iconX = stackX + lw + 1;
           this.drawPixelIcon(ctx, u.icon, iconX, stackY - 7);
 
           ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
           ctx.fillText(`${u.counts.right}`, iconX + 10, stackY);
 
-          if (active) {
+          if (active && !isDetached) {
             ctx.fillStyle = '#ffe066';
             ctx.fillRect(stackX, stackY + 2, totalW, 1);
           }
+          ctx.restore();
 
-          advanceStack(1);
+          advanceStack(3);
         }
       } else {
-        if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += isNarrow ? 10 : 16; // Respiro
+        if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += isNarrow ? 10 : 18; // Respiro maior
         const unitGap = isNarrow ? 11 : 13;
         const group3EstW = Math.max(
           0,
@@ -7742,16 +7769,24 @@ export class PixelRenderer {
           const { lw, totalW } = measureUnit(u);
           ensureRoom(totalW);
           const active = w.activeCommand === u.cmd;
+          const isDetached = w.touchCommandMode === u.cmd;
 
           // Tappable hit area directly over the transparent icon + numbers (zero dark box!)
           this.addHit(u.id, cx - 2, cy - 10, totalW + 4, 15);
+
+          const iconX = cx + lw + 1;
+          if (u.cmd !== 'none') {
+            this.hudCmdIconPos[u.cmd] = { x: iconX + 4.5, y: cy - 2.5 };
+          }
+
+          ctx.save();
+          if (isDetached) ctx.globalAlpha = 0.24;
 
           // Left count (to the LEFT of the icon)
           ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
           ctx.fillText(`${u.counts.left}`, cx, cy);
 
           // Pixel icon centered between the two numbers
-          const iconX = cx + lw + 1;
           this.drawPixelIcon(ctx, u.icon, iconX, cy - 7);
 
           // Right count (to the RIGHT of the icon)
@@ -7759,23 +7794,160 @@ export class PixelRenderer {
           ctx.fillText(`${u.counts.right}`, iconX + 10, cy);
 
           // Subtle golden pixel underline only when actively giving a tactical command
-          if (active) {
+          if (active && !isDetached) {
             ctx.fillStyle = '#ffe066';
             ctx.fillRect(cx, cy + 2, totalW, 1);
           }
+          ctx.restore();
 
           cx += totalW + unitGap;
         }
       }
     }
 
-    // Minimalist Floating Tactical Command Feedback (text only, bounded cleanly between left stack & right Menu button)
-    if (w.activeCommand !== 'none' || w.commandFeedback) {
+    // Animated Worker Command Icon gliding smoothly from HUD to the Center of the Screen!
+    // Tap left/right of screen to send workers; tap the central icon or [×] to close & glide back.
+    const activeTouchCmd = w.mode === 'playing' ? w.touchCommandMode : 'none';
+    const cmdToIcon: Record<Exclude<CommandMode, 'none'>, 'sword' | 'spear' | 'hammer' | 'bow' | 'seed'> = {
+      attack: 'sword',
+      spear: 'spear',
+      build: 'hammer',
+      archer: 'bow',
+      produce: 'seed',
+    };
+    const nowSec = w.elapsed;
+
+    if (activeTouchCmd !== 'none') {
+      const origin = this.hudCmdIconPos[activeTouchCmd] ?? { x: 20, y: 80 };
+      if (!this.cmdFlyAnim || this.cmdFlyAnim.cmd !== activeTouchCmd) {
+        this.cmdFlyAnim = {
+          cmd: activeTouchCmd,
+          icon: cmdToIcon[activeTouchCmd],
+          fromX: origin.x,
+          fromY: origin.y,
+          progress: 0,
+          closing: false,
+          lastTime: nowSec,
+        };
+      } else {
+        this.cmdFlyAnim.fromX = origin.x;
+        this.cmdFlyAnim.fromY = origin.y;
+        this.cmdFlyAnim.closing = false;
+      }
+    } else if (this.cmdFlyAnim && !this.cmdFlyAnim.closing) {
+      this.cmdFlyAnim.closing = true;
+      this.cmdFlyAnim.lastTime = nowSec;
+    }
+
+    if (this.cmdFlyAnim) {
+      const anim = this.cmdFlyAnim;
+      const dtAnim = Math.max(0, Math.min(0.08, nowSec - anim.lastTime));
+      anim.lastTime = nowSec;
+      if (anim.closing) {
+        anim.progress = Math.max(0, anim.progress - dtAnim / 0.18);
+        if (anim.progress <= 0.001) {
+          this.cmdFlyAnim = null;
+        }
+      } else {
+        anim.progress = Math.min(1, anim.progress + dtAnim / 0.24);
+      }
+
+      if (this.cmdFlyAnim) {
+        const tRaw = anim.progress;
+        const ease = 1 - Math.pow(1 - tRaw, 3);
+        const isPortrait = this.viewH > this.viewW;
+        const targetX = Math.round(this.viewW / 2);
+        const targetY = Math.round(this.viewH / 2);
+        const curX = anim.fromX + (targetX - anim.fromX) * ease;
+        const curY = anim.fromY + (targetY - anim.fromY) * ease;
+        const targetScale = isPortrait ? 2.6 : 2.2;
+        const curScale = 1 + (targetScale - 1) * ease;
+        const medR = Math.round((isPortrait ? 19 : 16) * (0.55 + 0.45 * ease));
+
+        ctx.save();
+
+        // Soft glowing aura & tactile circular medallion behind the centered worker icon
+        if (ease > 0.12) {
+          const ringAlpha = ease;
+          const pulse = 0.24 + 0.12 * Math.sin(w.elapsed * 5.2);
+          const halo = ctx.createRadialGradient(curX, curY, medR * 0.45, curX, curY, medR + 11);
+          halo.addColorStop(0, `rgba(255, 224, 102, ${(pulse * ringAlpha).toFixed(2)})`);
+          halo.addColorStop(1, 'rgba(255, 224, 102, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath();
+          ctx.arc(curX, curY, medR + 11, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.globalAlpha = 0.92 * ringAlpha;
+          ctx.fillStyle = 'rgba(10, 18, 30, 0.88)';
+          ctx.beginPath();
+          ctx.arc(curX, curY, medR, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffe066';
+          ctx.lineWidth = 1.6;
+          ctx.stroke();
+          ctx.globalAlpha = 1;
+        }
+
+        // Crisp enlarged pixel-art worker icon centered at (curX, curY)
+        ctx.save();
+        ctx.translate(Math.round(curX), Math.round(curY));
+        ctx.scale(curScale, curScale);
+        this.drawPixelIcon(ctx, anim.icon, -4.5, -5);
+        ctx.restore();
+
+        // Once settled near center (and not closing), show live flanking left/right counts + crisp [×] close button!
+        if (!anim.closing && ease > 0.65) {
+          const uiAlpha = Math.min(1, (ease - 0.65) / 0.35);
+          ctx.globalAlpha = uiAlpha;
+
+          const activeUnit = unitItems.find((it) => it.cmd === anim.cmd);
+          const leftCnt = activeUnit?.counts.left ?? 0;
+          const rightCnt = activeUnit?.counts.right ?? 0;
+          const sideOff = medR + (isPortrait ? 18 : 15);
+
+          ctx.font = isPortrait ? 'bold 8px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
+          ctx.textAlign = 'right';
+          ctx.fillStyle = '#a8e4ff';
+          ctx.fillText(`◀ ${leftCnt}`, Math.round(curX - medR - 6), Math.round(curY + 3));
+
+          ctx.textAlign = 'left';
+          ctx.fillStyle = '#a8e4ff';
+          ctx.fillText(`${rightCnt} ▶`, Math.round(curX + medR + 6), Math.round(curY + 3));
+
+          // Close [×] pixel button neatly at top-right of the central icon
+          const xSize = isPortrait ? 14 : 12;
+          const xBtnX = Math.round(curX + medR - 2);
+          const xBtnY = Math.round(curY - medR - xSize + 4);
+          ctx.fillStyle = '#471b24';
+          ctx.fillRect(xBtnX, xBtnY, xSize, xSize);
+          ctx.strokeStyle = '#ff8a96';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(xBtnX + 0.5, xBtnY + 0.5, xSize - 1, xSize - 1);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#ffe5e9';
+          ctx.font = isPortrait ? 'bold 8.5px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
+          ctx.fillText('×', xBtnX + xSize / 2, xBtnY + xSize - 3);
+
+          // Clicking either the central icon OR the [×] button closes the mode cleanly!
+          this.addHit('hud_cmd_close', Math.round(curX - medR - 4), Math.round(curY - medR - 4), (medR + 4) * 2, (medR + 4) * 2);
+          this.addHit('hud_cmd_close', xBtnX - 5, xBtnY - 5, xSize + 10, xSize + 10);
+
+          // Prevent unused var warning
+          void sideOff;
+        }
+
+        ctx.restore();
+        ctx.textAlign = 'left';
+      }
+    }
+
+    // Minimalist Floating Tactical Command Feedback (shows dispatch feedback or keyboard hint cleanly at top)
+    if (w.commandFeedback || (w.activeCommand !== 'none' && w.touchCommandMode === 'none')) {
       const msgY = isMobileHud ? row1Y + 15 : cy + 14;
-      const hasClose = w.touchCommandMode !== 'none';
       const leftSafe = isMobileHud ? 46 : 12;
       const rightSafe = isMobileHud ? menuReserve + 4 : 12;
-      const laneW = Math.max(84, this.viewW - leftSafe - rightSafe - (hasClose ? 14 : 0));
+      const laneW = Math.max(84, this.viewW - leftSafe - rightSafe);
       const laneCenterX = Math.round(leftSafe + laneW / 2);
 
       ctx.textAlign = 'center';
@@ -7783,18 +7955,6 @@ export class PixelRenderer {
       ctx.font = isNarrow ? 'bold 6.4px "Silkscreen", monospace' : 'bold 7px "Silkscreen", monospace';
       const feedbackTxt = w.commandFeedback ? w.commandFeedback.text : t('cmd_hint');
       ctx.fillText(feedbackTxt, laneCenterX, msgY, laneW);
-
-      if (hasClose) {
-        const drawnW = Math.min(laneW, ctx.measureText(feedbackTxt).width);
-        const closeX = Math.min(
-          this.viewW - rightSafe - 4,
-          Math.round(laneCenterX + drawnW / 2 + 8)
-        );
-        ctx.fillStyle = '#ff9aa2';
-        ctx.font = 'bold 8px "Silkscreen", monospace';
-        ctx.fillText('×', closeX, msgY);
-        this.addHit('hud_cmd_close', closeX - 8, msgY - 9, 16, 14);
-      }
       ctx.textAlign = 'left';
     }
 

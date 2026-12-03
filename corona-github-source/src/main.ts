@@ -1775,7 +1775,10 @@ function adjustCrestOption(row: number, delta: number): void {
 }
 
 function toggleTouchCommand(mode: Exclude<CommandMode, 'none'>): void {
-  world.touchCommandMode = world.touchCommandMode === mode ? 'none' : mode;
+  const next: CommandMode = world.touchCommandMode === mode ? 'none' : mode;
+  world.touchCommandMode = next;
+  world.activeCommand = next;
+  world.selectedVillagerId = null;
   ptrMoveSide = 0;
   ptrSprint = false;
   sound.playCoinDrop();
@@ -1942,6 +1945,7 @@ function handleCanvasHit(hitId: string): boolean {
     }
     if (hitId === 'hud_cmd_close') {
       world.touchCommandMode = 'none';
+      world.activeCommand = 'none';
       sound.playCoinDrop();
       return true;
     }
