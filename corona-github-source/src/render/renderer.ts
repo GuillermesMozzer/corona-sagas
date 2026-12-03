@@ -408,20 +408,21 @@ export class PixelRenderer {
     ctx.fillRect(cx - 10, titleY - 38, 20, 2);
 
     // Pixel-Art CORONA Title (layered metallic gold pixel bevel)
+    const titleMaxW = this.viewW - 18;
     ctx.textAlign = 'center';
     ctx.font = 'bold 31px "Silkscreen", monospace';
     ctx.fillStyle = '#241404';
-    ctx.fillText('CORONA', cx + 1.5, titleY + 2.5);
+    ctx.fillText('CORONA', cx + 1.5, titleY + 2.5, titleMaxW);
     ctx.fillStyle = '#9e6616';
-    ctx.fillText('CORONA', cx, titleY + 1.5);
+    ctx.fillText('CORONA', cx, titleY + 1.5, titleMaxW);
     ctx.fillStyle = '#f7c948';
-    ctx.fillText('CORONA', cx, titleY);
+    ctx.fillText('CORONA', cx, titleY, titleMaxW);
     ctx.fillStyle = '#fff5c4';
-    ctx.fillText('CORONA', cx, titleY - 0.6);
+    ctx.fillText('CORONA', cx, titleY - 0.6, titleMaxW);
 
     ctx.fillStyle = '#d8c5a3';
     ctx.font = '8px "Silkscreen", monospace';
-    ctx.fillText(t('subtitle'), cx, titleY + 14);
+    ctx.fillText(t('subtitle'), cx, titleY + 14, titleMaxW);
 
     if (isPlayerAuthorizedToPlay()) {
       const savedCount = countSavedCampaigns();
@@ -1051,8 +1052,35 @@ export class PixelRenderer {
     ctx.fillRect(0, 0, this.viewW, this.viewH);
     this.addHit('feedback_backdrop', 0, 0, this.viewW, this.viewH);
 
-    const pw = Math.min(234, this.viewW - 18);
-    const ph = feedbackUi.awaitingConfirm ? 154 : 146;
+    const pw = Math.min(242, this.viewW - 16);
+    const innerMaxW = pw - 20;
+
+    // Pre-wrap description lines so card height adapts cleanly with zero overlap
+    ctx.font = '6.2px "Silkscreen", monospace';
+    let descLines: string[];
+    if (feedbackUi.loginGrantedNotice) {
+      descLines = [
+        ...this.wrapCanvasLines(ctx, t('fb_reward_banner_title'), innerMaxW, 2),
+        ...this.wrapCanvasLines(ctx, t('fb_saved_for_next'), innerMaxW, 2),
+      ];
+    } else if (feedbackUi.awaitingConfirm) {
+      descLines = [
+        ...this.wrapCanvasLines(ctx, t('fb_wait_desc1'), innerMaxW, 2),
+        ...this.wrapCanvasLines(ctx, t('fb_wait_desc2'), innerMaxW, 2),
+      ];
+    } else {
+      descLines = [
+        ...this.wrapCanvasLines(ctx, t('fb_desc1'), innerMaxW, 2),
+        ...this.wrapCanvasLines(ctx, t('fb_desc2'), innerMaxW, 2),
+      ];
+    }
+
+    const descStep = 9;
+    const descBlockH = Math.max(18, descLines.length * descStep);
+    const stripH = 26;
+    const ctaH = 26;
+    const footerH = feedbackUi.awaitingConfirm ? 20 : 16;
+    const ph = Math.min(this.viewH - 16, 44 + descBlockH + 8 + stripH + 8 + ctaH + footerH + 6);
     const px = Math.round((this.viewW - pw) / 2);
     const py = Math.round((this.viewH - ph) / 2);
     const cx = Math.round(px + pw / 2);
@@ -1085,81 +1113,77 @@ export class PixelRenderer {
     ctx.fillRect(px + 2, py + ph - 4, 2, 2);
     ctx.fillRect(px + pw - 4, py + ph - 4, 2, 2);
 
-    // Top-right [X] Close Button (pixel-art square, generous tap hit box)
-    const xSize = 15;
+    // Top-right [X] Close Button (ergonomic pixel-art square with generous tap hit box)
+    const xSize = 18;
     const xBtnX = px + pw - xSize - 5;
     const xBtnY = py + 5;
     ctx.fillStyle = '#471b24';
     ctx.fillRect(xBtnX, xBtnY, xSize, xSize);
     ctx.strokeStyle = '#e07a85';
     ctx.strokeRect(xBtnX + 0.5, xBtnY + 0.5, xSize - 1, xSize - 1);
-    // Crisp pixel X
+    // Crisp pixel X centered inside 18x18 button
     ctx.fillStyle = '#ffe2e6';
-    for (let i = 0; i < 7; i++) {
-      ctx.fillRect(xBtnX + 4 + i, xBtnY + 4 + i, 1, 1);
-      ctx.fillRect(xBtnX + 10 - i, xBtnY + 4 + i, 1, 1);
+    for (let i = 0; i < 8; i++) {
+      ctx.fillRect(xBtnX + 5 + i, xBtnY + 5 + i, 1, 1);
+      ctx.fillRect(xBtnX + 12 - i, xBtnY + 5 + i, 1, 1);
     }
-    this.addHit('feedback_close', xBtnX - 3, xBtnY - 3, xSize + 6, xSize + 6);
+    this.addHit('feedback_close', xBtnX - 4, xBtnY - 4, xSize + 8, xSize + 8);
 
-    // 5 Pixel-Art Golden Stars across the top
+    // 5 Pixel-Art Golden Stars across the top (shifted slightly left of close button if tight)
     const starSpacing = 14;
     const starStartX = cx - starSpacing * 2;
     for (let i = 0; i < 5; i++) {
       const bounce = Math.round(Math.sin(w.elapsed * 3.5 + i * 0.6) * 0.8);
-      this.drawPixelStar(ctx, starStartX + i * starSpacing, py + 17 + bounce, 1, true);
+      this.drawPixelStar(ctx, starStartX + i * starSpacing, py + 16 + bounce, 1, true);
     }
 
     // Modal Title
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 10px "Silkscreen", monospace';
-    ctx.fillText(t('fb_title'), cx, py + 36);
+    ctx.font = 'bold 9.5px "Silkscreen", monospace';
+    ctx.fillText(t('fb_title'), cx, py + 35, innerMaxW);
 
     // Description lines
-    ctx.fillStyle = '#d3e6f7';
-    ctx.font = '6.5px "Silkscreen", monospace';
-    if (feedbackUi.loginGrantedNotice) {
-      ctx.fillStyle = '#7ff7c4';
-      ctx.font = 'bold 7px "Silkscreen", monospace';
-      ctx.fillText(t('fb_reward_banner_title'), cx, py + 51);
-      ctx.fillStyle = '#c8e9ff';
-      ctx.font = '6.5px "Silkscreen", monospace';
-      ctx.fillText(t('fb_saved_for_next'), cx, py + 62);
-    } else if (feedbackUi.awaitingConfirm) {
-      ctx.fillText(t('fb_wait_desc1'), cx, py + 49);
-      ctx.fillText(t('fb_wait_desc2'), cx, py + 59);
-    } else {
-      ctx.fillText(t('fb_desc1'), cx, py + 49);
-      ctx.fillText(t('fb_desc2'), cx, py + 59);
-    }
+    let descY = py + 47;
+    descLines.forEach((ln, idx) => {
+      if (feedbackUi.loginGrantedNotice && idx === 0) {
+        ctx.fillStyle = '#7ff7c4';
+        ctx.font = 'bold 6.8px "Silkscreen", monospace';
+      } else {
+        ctx.fillStyle = feedbackUi.loginGrantedNotice ? '#c8e9ff' : '#d3e6f7';
+        ctx.font = '6.2px "Silkscreen", monospace';
+      }
+      ctx.fillText(ln, cx, descY, innerMaxW);
+      descY += descStep;
+    });
 
     // 3 Pixel-Art Diamonds Reward Strip
-    const stripW = pw - 24;
-    const stripX = px + 12;
-    const stripY = py + 67;
-    const stripH = 26;
+    const stripW = pw - 22;
+    const stripX = px + 11;
+    const stripY = descY + 2;
     ctx.fillStyle = 'rgba(9, 32, 46, 0.92)';
     ctx.fillRect(stripX, stripY, stripW, stripH);
     ctx.strokeStyle = 'rgba(92, 225, 230, 0.65)';
     ctx.strokeRect(stripX + 0.5, stripY + 0.5, stripW - 1, stripH - 1);
 
     // Draw 3 glowing pixel-art diamonds on the left of the strip
-    const dBaseX = stripX + 16;
-    const dY = stripY + 13;
+    const dBaseX = stripX + 14;
+    const dY = stripY + Math.round(stripH / 2);
     for (let i = 0; i < 3; i++) {
       const bob = Math.round(Math.sin(w.elapsed * 4 + i * 1.1) * 1);
-      this.drawPixelDiamondIcon(ctx, dBaseX + i * 13, dY + bob, 1, w.elapsed);
+      this.drawPixelDiamondIcon(ctx, dBaseX + i * 12, dY + bob, 1, w.elapsed);
     }
+    const labelX = dBaseX + 38;
+    const labelMaxW = Math.max(48, stripX + stripW - labelX - 6);
     ctx.textAlign = 'left';
     ctx.fillStyle = '#8ef6ff';
-    ctx.font = 'bold 7.5px "Silkscreen", monospace';
-    ctx.fillText(t('fb_reward_label'), dBaseX + 42, stripY + 16);
+    ctx.font = 'bold 7.2px "Silkscreen", monospace';
+    ctx.fillText(t('fb_reward_label'), labelX, stripY + 16, labelMaxW);
 
     // Primary CTA Button
-    const ctaW = pw - 24;
-    const ctaX = px + 12;
-    const ctaY = py + 100;
-    const ctaH = 22;
+    const ctaW = pw - 22;
+    const ctaX = px + 11;
+    const ctaY = stripY + stripH + 8;
     ctx.textAlign = 'center';
 
     if (feedbackUi.loginGrantedNotice) {
@@ -1169,7 +1193,7 @@ export class PixelRenderer {
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#e8fff5';
       ctx.font = 'bold 8px "Silkscreen", monospace';
-      ctx.fillText('OK', cx, ctaY + 14);
+      ctx.fillText('OK', cx, ctaY + 16, ctaW - 12);
       this.addHit('feedback_close', ctaX, ctaY, ctaW, ctaH);
     } else if (feedbackUi.awaitingConfirm) {
       const glow = 0.8 + 0.2 * Math.sin(w.elapsed * 6);
@@ -1179,14 +1203,14 @@ export class PixelRenderer {
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#f2fff8';
       ctx.font = 'bold 7px "Silkscreen", monospace';
-      ctx.fillText(t('fb_claim_btn'), cx, ctaY + 14);
+      ctx.fillText(t('fb_claim_btn'), cx, ctaY + 16, ctaW - 12);
       this.addHit('feedback_claim', ctaX, ctaY, ctaW, ctaH);
 
       // Reopen link below
       ctx.fillStyle = '#9ec4e0';
       ctx.font = '6px "Silkscreen", monospace';
-      ctx.fillText(t('fb_reopen_btn'), cx, ctaY + 34);
-      this.addHit('feedback_open', ctaX + 18, ctaY + 25, ctaW - 36, 13);
+      ctx.fillText(t('fb_reopen_btn'), cx, ctaY + ctaH + 12, innerMaxW);
+      this.addHit('feedback_open', ctaX + 10, ctaY + ctaH + 3, ctaW - 20, 15);
     } else {
       ctx.fillStyle = '#473610';
       ctx.fillRect(ctaX, ctaY, ctaW, ctaH);
@@ -1194,7 +1218,7 @@ export class PixelRenderer {
       ctx.strokeRect(ctaX + 0.5, ctaY + 0.5, ctaW - 1, ctaH - 1);
       ctx.fillStyle = '#fff2b0';
       ctx.font = 'bold 7.5px "Silkscreen", monospace';
-      ctx.fillText(t('fb_open_btn'), cx, ctaY + 14);
+      ctx.fillText(t('fb_open_btn'), cx, ctaY + 16, ctaW - 12);
       this.addHit('feedback_open', ctaX, ctaY, ctaW, ctaH);
     }
 
@@ -1202,11 +1226,11 @@ export class PixelRenderer {
     if (feedbackUi.noUrlNotice) {
       ctx.fillStyle = '#ffb380';
       ctx.font = '6px "Silkscreen", monospace';
-      ctx.fillText(t('fb_not_configured'), cx, py + ph - 9);
+      ctx.fillText(t('fb_not_configured'), cx, py + ph - 8, innerMaxW);
     } else if (!feedbackUi.awaitingConfirm) {
       ctx.fillStyle = 'rgba(162, 188, 212, 0.85)';
       ctx.font = '6px "Silkscreen", monospace';
-      ctx.fillText(t('fb_later_hint'), cx, py + ph - 9);
+      ctx.fillText(t('fb_later_hint'), cx, py + ph - 8, innerMaxW);
     }
 
     ctx.textAlign = 'left';
@@ -1645,40 +1669,58 @@ export class PixelRenderer {
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     const isPortrait = this.viewW < 380;
-    const rightSafe = 40; // Reserve space for top-right Menu button
-    const padX = isPortrait ? 12 : 18;
-    const headerMaxW = Math.max(100, this.viewW - padX - rightSafe - 30);
+    const rightSafe = isPortrait ? 44 : 42; // Reserve clean space for top-right Menu button (☰)
+    const padX = isPortrait ? 10 : 18;
+    const headerMaxW = Math.max(96, this.viewW - padX - rightSafe - 34);
 
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#fff2c9';
-    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
-    ctx.fillText(t('choose_monarch'), padX, 20, headerMaxW);
+    ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
+    ctx.fillText(t('choose_monarch'), padX, 18, headerMaxW);
     ctx.fillStyle = '#8b99a8';
-    ctx.font = '7px "Silkscreen", monospace';
-    ctx.fillText(t('starter_note'), padX, 31, this.viewW - padX * 2);
+    ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '7px "Silkscreen", monospace';
+    ctx.fillText(t('starter_note'), padX, 29, Math.max(100, this.viewW - padX - rightSafe - 2));
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 5;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.font = 'bold 13px "Silkscreen", monospace';
-    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 22, 34);
+    ctx.font = isPortrait ? 'bold 11.5px "Silkscreen", monospace' : 'bold 13px "Silkscreen", monospace';
+    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 20, 32);
     ctx.textAlign = 'left';
 
     const barW = this.viewW - padX * 2;
+    const barY = 36;
     ctx.fillStyle = '#181e28';
-    ctx.fillRect(padX, 37, barW, 3);
+    ctx.fillRect(padX, barY, barW, 3);
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.fillRect(padX, 37, Math.round((barW * w.selectTimer) / 20), 3);
+    ctx.fillRect(padX, barY, Math.round((barW * w.selectTimer) / 20), 3);
+
+    const topContentY = barY + 6;
+    const availPortraitH = Math.max(240, this.viewH - topContentY - 6);
+    const portraitHintH = isPortrait && availPortraitH >= 320 ? 13 : 0;
+    const portraitUsableH = availPortraitH - portraitHintH;
+    const previewZoneH = isPortrait
+      ? Math.max(70, Math.min(102, Math.round(portraitUsableH * 0.235)))
+      : 0;
 
     const previewX = isPortrait ? Math.round(this.viewW / 2) : Math.round(this.viewW * 0.26);
-    const previewY = isPortrait ? 132 : Math.round(this.viewH * 0.68);
-    const previewScale = isPortrait ? 2.4 : 2.9;
+    const previewY = isPortrait
+      ? Math.round(topContentY + previewZoneH - 19)
+      : Math.round(this.viewH * 0.68);
+    const previewScale = isPortrait
+      ? previewZoneH >= 90
+        ? 2.25
+        : previewZoneH >= 78
+          ? 2.0
+          : 1.75
+      : 2.9;
 
     const spot = ctx.createRadialGradient(previewX, previewY - 24, 6, previewX, previewY - 24, 68);
     spot.addColorStop(0, 'rgba(239, 196, 98, 0.14)');
     spot.addColorStop(1, 'rgba(0, 0, 0, 0)');
     ctx.fillStyle = spot;
-    ctx.fillRect(previewX - 72, previewY - 94, 144, 110);
+    ctx.fillRect(previewX - 72, Math.max(topContentY, previewY - 94), 144, 108);
 
     ctx.fillStyle = '#161b24';
     ctx.fillRect(previewX - 58, previewY + 1, 116, 5);
@@ -1699,34 +1741,60 @@ export class PixelRenderer {
     const customName = w.appearance.name.trim();
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Silkscreen", monospace';
+    ctx.font = isPortrait ? 'bold 7.5px "Silkscreen", monospace' : 'bold 8px "Silkscreen", monospace';
     ctx.fillText(
       customName ? `${roleTitle} ${customName.toUpperCase()}` : roleTitle,
       previewX,
-      previewY + 18,
+      previewY + (isPortrait ? 13 : 18),
       isPortrait ? this.viewW - padX * 2 : Math.round(this.viewW * 0.44)
     );
     ctx.textAlign = 'left';
 
     const px = isPortrait ? padX : Math.round(this.viewW * 0.48);
-    const pw = isPortrait ? this.viewW - padX * 2 : Math.min(238, this.viewW - px - padX);
+    const pw = isPortrait ? this.viewW - padX * 2 : Math.min(242, this.viewW - px - padX);
+
+    // Compute ergonomic full-height dimensions on portrait mobile!
+    let nameBoxY: number;
+    let nameBoxH: number;
+    let rowH: number;
+    let rowGap: number;
+    let btnH: number;
+    let btnGapTop: number;
+
+    if (isPortrait) {
+      const controlsY = topContentY + previewZoneH + 2;
+      const controlsH = Math.max(170, portraitUsableH - previewZoneH - 2);
+      rowGap = controlsH >= 285 ? 6 : controlsH >= 240 ? 5 : 4;
+      btnGapTop = rowGap + 2;
+      nameBoxH = Math.max(26, Math.min(34, Math.round(controlsH * 0.115)));
+      btnH = Math.max(26, Math.min(34, Math.round(controlsH * 0.115)));
+      const rowsAvail = controlsH - nameBoxH - btnH - btnGapTop - rowGap * 5;
+      rowH = Math.max(24, Math.min(38, Math.floor(rowsAvail / 5)));
+      const usedStackH = nameBoxH + rowGap + 5 * rowH + 4 * rowGap + btnGapTop + btnH;
+      nameBoxY = controlsY + Math.max(0, Math.round((controlsH - usedStackH) * 0.3));
+    } else {
+      nameBoxY = 44;
+      nameBoxH = 24;
+      rowH = 24;
+      rowGap = 3;
+      btnH = 24;
+      btnGapTop = 5;
+    }
 
     // Character Name Box (native HTML input overlays this exact rect for mobile/PC typing)
-    const nameBoxY = isPortrait ? 156 : 45;
-    const nameBoxH = isPortrait ? 26 : 23;
     ctx.fillStyle = '#0c1119';
     ctx.fillRect(px, nameBoxY, pw, nameBoxH);
     ctx.strokeStyle = '#efc462';
     ctx.lineWidth = 1;
     ctx.strokeRect(px + 0.5, nameBoxY + 0.5, pw - 1, nameBoxH - 1);
     ctx.fillStyle = '#9ec4e0';
-    ctx.font = '5.5px "Silkscreen", monospace';
-    ctx.fillText(t('monarch_name_lbl'), px + 6, nameBoxY + 8, pw - 12);
+    ctx.font = isPortrait ? '5.5px "Silkscreen", monospace' : '5.5px "Silkscreen", monospace';
+    ctx.fillText(t('monarch_name_lbl'), px + 7, nameBoxY + 8, pw - 14);
     this.charNameBoxRect = {
-      x: px + 4,
-      y: nameBoxY + 9,
-      w: pw - 8,
-      h: nameBoxH - 11,
+      x: px + 5,
+      y: nameBoxY + 10,
+      w: pw - 10,
+      h: Math.max(12, nameBoxH - 12),
     };
 
     const rows = [
@@ -1737,69 +1805,92 @@ export class PixelRenderer {
       { key: 'crown', label: t('crown'), val: CROWN_PRESETS[w.appearance.crownIndex].name },
     ];
 
-    const startY = nameBoxY + nameBoxH + 5;
-    const rowH = isPortrait ? 24 : 23;
-    const rowStep = isPortrait ? 27 : 26;
+    const startY = nameBoxY + nameBoxH + rowGap;
+    const rowStep = rowH + rowGap;
+    const arrowW = isPortrait ? Math.max(30, Math.min(38, Math.round(pw * 0.16))) : 20;
 
     rows.forEach((row, idx) => {
       const ry = startY + idx * rowStep;
       const focused = this.charSelectFocusRow === idx;
-      ctx.fillStyle = focused ? '#141a24' : '#0c0f15';
+      ctx.fillStyle = focused ? '#161f2c' : '#0c1018';
       ctx.fillRect(px, ry, pw, rowH);
-      ctx.strokeStyle = focused ? '#efc462' : '#252d3a';
+      ctx.strokeStyle = focused ? '#efc462' : '#2a3547';
       ctx.strokeRect(px + 0.5, ry + 0.5, pw - 1, rowH - 1);
 
-      const rowInnerMaxW = Math.max(40, pw - 48);
-      ctx.fillStyle = '#7e8fa3';
-      ctx.font = '5.5px "Silkscreen", monospace';
-      ctx.fillText(row.label, px + 24, ry + 8.5, rowInnerMaxW);
-
-      ctx.fillStyle = '#eef4fa';
-      ctx.font = 'bold 7.5px "Silkscreen", monospace';
-      ctx.fillText(row.val, px + 24, ry + 19, rowInnerMaxW);
-
-      const arrowH = rowH - 6;
-      ctx.fillStyle = '#1d2533';
-      ctx.fillRect(px + 3, ry + 3, 17, arrowH);
-      ctx.fillStyle = '#efc462';
+      const arrowH = rowH - 4;
+      // Left ergonomic arrow button (◀)
+      ctx.fillStyle = focused ? '#243044' : '#1b2433';
+      ctx.fillRect(px + 2, ry + 2, arrowW, arrowH);
+      ctx.fillStyle = 'rgba(239, 196, 98, 0.16)';
+      ctx.fillRect(px + 3, ry + 3, arrowW - 2, 1);
+      ctx.strokeStyle = focused ? 'rgba(239, 196, 98, 0.8)' : 'rgba(138, 165, 196, 0.35)';
+      ctx.strokeRect(px + 2.5, ry + 2.5, arrowW - 1, arrowH - 1);
+      ctx.fillStyle = '#ffe078';
       ctx.textAlign = 'center';
-      ctx.font = 'bold 8.5px "Silkscreen", monospace';
-      ctx.fillText('◀', px + 11.5, ry + rowH / 2 + 3);
-      this.addHit(`char_prev_${row.key}`, px + 1, ry + 1, 22, rowH - 2);
+      ctx.font = isPortrait ? 'bold 10.5px "Silkscreen", monospace' : 'bold 8.5px "Silkscreen", monospace';
+      ctx.fillText('◀', px + 2 + arrowW / 2, ry + Math.round(rowH * 0.65));
+      this.addHit(`char_prev_${row.key}`, px - 2, ry - 1, arrowW + 8, rowH + 2);
 
-      ctx.fillStyle = '#1d2533';
-      ctx.fillRect(px + pw - 20, ry + 3, 17, arrowH);
-      ctx.fillStyle = '#efc462';
-      ctx.fillText('▶', px + pw - 11.5, ry + rowH / 2 + 3);
-      this.addHit(`char_next_${row.key}`, px + pw - 23, ry + 1, 22, rowH - 2);
+      // Right ergonomic arrow button (▶)
+      const rightBtnX = px + pw - arrowW - 2;
+      ctx.fillStyle = focused ? '#243044' : '#1b2433';
+      ctx.fillRect(rightBtnX, ry + 2, arrowW, arrowH);
+      ctx.fillStyle = 'rgba(239, 196, 98, 0.16)';
+      ctx.fillRect(rightBtnX + 1, ry + 3, arrowW - 2, 1);
+      ctx.strokeStyle = focused ? 'rgba(239, 196, 98, 0.8)' : 'rgba(138, 165, 196, 0.35)';
+      ctx.strokeRect(rightBtnX + 0.5, ry + 2.5, arrowW - 1, arrowH - 1);
+      ctx.fillStyle = '#ffe078';
+      ctx.fillText('▶', rightBtnX + arrowW / 2, ry + Math.round(rowH * 0.65));
+      this.addHit(`char_next_${row.key}`, rightBtnX - 4, ry - 1, arrowW + 8, rowH + 2);
+
+      // Cleanly centered label & value in the dedicated middle zone (zero arrow collision!)
+      const rowInnerMaxW = Math.max(44, pw - arrowW * 2 - 14);
+      const midX = Math.round(px + pw / 2);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '5.5px "Silkscreen", monospace';
+      ctx.fillText(row.label, midX, ry + Math.round(rowH * 0.36), rowInnerMaxW);
+
+      ctx.fillStyle = '#f2f7fc';
+      ctx.font = isPortrait ? 'bold 8px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
+      ctx.fillText(row.val, midX, ry + Math.round(rowH * 0.78), rowInnerMaxW);
       ctx.textAlign = 'left';
     });
 
-    const btnY = startY + rows.length * rowStep + 4;
-    const randW = Math.round(pw * 0.4);
-    const confW = pw - randW - 6;
+    const btnY = startY + rows.length * rowStep - rowGap + btnGapTop;
+    const btnGapX = isPortrait ? 8 : 6;
+    const randW = Math.round(pw * 0.42);
+    const confW = pw - randW - btnGapX;
 
-    ctx.fillStyle = '#161d29';
-    ctx.fillRect(px, btnY, randW, 22);
-    ctx.strokeStyle = '#3b485c';
-    ctx.strokeRect(px + 0.5, btnY + 0.5, randW - 1, 21);
+    ctx.fillStyle = '#182130';
+    ctx.fillRect(px, btnY, randW, btnH);
+    ctx.fillStyle = 'rgba(200, 220, 240, 0.1)';
+    ctx.fillRect(px + 1, btnY + 1, randW - 2, 1);
+    ctx.strokeStyle = '#4a5c75';
+    ctx.strokeRect(px + 0.5, btnY + 0.5, randW - 1, btnH - 1);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#cbd8e6';
-    ctx.font = 'bold 7.5px "Silkscreen", monospace';
-    ctx.fillText(t('random'), px + randW / 2, btnY + 14, randW - 8);
-    this.addHit('char_random', px, btnY, randW, 22);
+    ctx.fillStyle = '#d6e3f0';
+    ctx.font = isPortrait ? 'bold 8px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
+    ctx.fillText(t('random'), px + randW / 2, btnY + Math.round(btnH * 0.64), randW - 10);
+    this.addHit('char_random', px - 1, btnY - 2, randW + 2, btnH + 4);
 
-    ctx.fillStyle = '#2b2412';
-    ctx.fillRect(px + randW + 6, btnY, confW, 22);
+    const confX = px + randW + btnGapX;
+    ctx.fillStyle = '#332512';
+    ctx.fillRect(confX, btnY, confW, btnH);
+    ctx.fillStyle = 'rgba(255, 224, 130, 0.22)';
+    ctx.fillRect(confX + 1, btnY + 1, confW - 2, 1);
     ctx.strokeStyle = '#efc462';
-    ctx.strokeRect(px + randW + 6.5, btnY + 0.5, confW - 1, 21);
-    ctx.fillStyle = '#ffe58a';
-    ctx.fillText(t('confirm'), px + randW + 6 + confW / 2, btnY + 14, confW - 8);
-    this.addHit('char_confirm', px + randW + 6, btnY, confW, 22);
+    ctx.strokeRect(confX + 0.5, btnY + 0.5, confW - 1, btnH - 1);
+    ctx.fillStyle = '#fff0b3';
+    ctx.fillText(t('confirm'), confX + confW / 2, btnY + Math.round(btnH * 0.64), confW - 10);
+    this.addHit('char_confirm', confX - 1, btnY - 2, confW + 2, btnH + 4);
 
-    ctx.fillStyle = '#6f7e91';
-    ctx.font = '6.5px "Silkscreen", monospace';
-    ctx.fillText(t('char_hint'), Math.round(this.viewW / 2), Math.min(this.viewH - 6, btnY + 34), this.viewW - 16);
+    const hintY = btnY + btnH + 11;
+    if ((!isPortrait || portraitHintH > 0) && hintY <= this.viewH - 3) {
+      ctx.fillStyle = '#6f7e91';
+      ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '6.5px "Silkscreen", monospace';
+      ctx.fillText(t('char_hint'), Math.round(this.viewW / 2), hintY, this.viewW - 18);
+    }
     ctx.textAlign = 'left';
   }
 
@@ -1812,33 +1903,47 @@ export class PixelRenderer {
 
     const cx = Math.round(this.viewW / 2);
     const isPortrait = this.viewW < 390;
-    const padX = isPortrait ? 12 : 18;
-    const rightSafe = 40;
-    const crestHeaderMaxW = Math.max(100, this.viewW - padX - rightSafe - 30);
+    const padX = isPortrait ? 10 : 18;
+    const rightSafe = isPortrait ? 44 : 42;
+    const crestHeaderMaxW = Math.max(96, this.viewW - padX - rightSafe - 34);
 
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#fff2c9';
-    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
-    ctx.fillText(t('forge_crest'), padX, 22, crestHeaderMaxW);
+    ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
+    ctx.fillText(t('forge_crest'), padX, 18, crestHeaderMaxW);
     ctx.fillStyle = '#8b99a8';
-    ctx.font = '7px "Silkscreen", monospace';
-    ctx.fillText(t('crest_note'), padX, 33, this.viewW - padX * 2);
+    ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '7px "Silkscreen", monospace';
+    ctx.fillText(t('crest_note'), padX, 29, Math.max(100, this.viewW - padX - rightSafe - 2));
 
     const secs = Math.ceil(w.selectTimer);
     const urgent = secs <= 6;
     ctx.textAlign = 'right';
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.font = 'bold 13px "Silkscreen", monospace';
-    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 24, 34);
+    ctx.font = isPortrait ? 'bold 11.5px "Silkscreen", monospace' : 'bold 13px "Silkscreen", monospace';
+    ctx.fillText(`${secs}s`, this.viewW - rightSafe, 20, 32);
     ctx.textAlign = 'left';
 
     const barW = this.viewW - padX * 2;
+    const barY = 36;
     ctx.fillStyle = '#181e28';
-    ctx.fillRect(padX, 40, barW, 3);
+    ctx.fillRect(padX, barY, barW, 3);
     ctx.fillStyle = urgent ? '#ff646c' : '#efc462';
-    ctx.fillRect(padX, 40, Math.round((barW * w.selectTimer) / 30), 3);
+    ctx.fillRect(padX, barY, Math.round((barW * w.selectTimer) / 30), 3);
 
-    const shieldY = isPortrait ? 104 : Math.round(this.viewH * 0.45);
-    const shieldR = isPortrait ? 36 : 42;
+    const topContentY = barY + 6;
+    const availPortraitH = Math.max(240, this.viewH - topContentY - 6);
+    const portraitHintH = isPortrait && availPortraitH >= 320 ? 13 : 0;
+    const portraitUsableH = availPortraitH - portraitHintH;
+    const shieldZoneH = isPortrait
+      ? Math.max(66, Math.min(96, Math.round(portraitUsableH * 0.23)))
+      : 0;
+
+    const shieldY = isPortrait
+      ? Math.round(topContentY + shieldZoneH / 2)
+      : Math.round(this.viewH * 0.45);
+    const shieldR = isPortrait
+      ? Math.max(25, Math.min(36, Math.floor((shieldZoneH - 10) / 2)))
+      : 42;
 
     const halo = ctx.createRadialGradient(cx, shieldY, 10, cx, shieldY, shieldR + 20);
     halo.addColorStop(0, 'rgba(255, 255, 255, 0.08)');
@@ -1856,91 +1961,171 @@ export class PixelRenderer {
       x: number,
       y: number,
       width: number,
+      height: number,
       title: string,
       value: string,
       prevId: string,
       nextId: string,
       focused: boolean
     ) => {
-      ctx.fillStyle = focused ? '#141a24' : '#0b0e14';
-      ctx.fillRect(x, y, width, 32);
-      ctx.strokeStyle = focused ? '#efc462' : '#252d3a';
-      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 31);
+      ctx.fillStyle = focused ? '#161f2c' : '#0b0f17';
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeStyle = focused ? '#efc462' : '#2a3547';
+      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
 
-      ctx.fillStyle = '#7e8fa3';
-      ctx.font = '6px "Silkscreen", monospace';
+      const arrowW = isPortrait ? Math.max(30, Math.min(38, Math.round(width * 0.16))) : 20;
+      const arrowH = height - 4;
+
+      // Left ergonomic arrow button (◀)
+      ctx.fillStyle = focused ? '#243044' : '#1b2433';
+      ctx.fillRect(x + 2, y + 2, arrowW, arrowH);
+      ctx.fillStyle = 'rgba(239, 196, 98, 0.16)';
+      ctx.fillRect(x + 3, y + 3, arrowW - 2, 1);
+      ctx.strokeStyle = focused ? 'rgba(239, 196, 98, 0.8)' : 'rgba(138, 165, 196, 0.35)';
+      ctx.strokeRect(x + 2.5, y + 2.5, arrowW - 1, arrowH - 1);
+
+      // Right ergonomic arrow button (▶)
+      const rightBtnX = x + width - arrowW - 2;
+      ctx.fillStyle = focused ? '#243044' : '#1b2433';
+      ctx.fillRect(rightBtnX, y + 2, arrowW, arrowH);
+      ctx.fillStyle = 'rgba(239, 196, 98, 0.16)';
+      ctx.fillRect(rightBtnX + 1, y + 3, arrowW - 2, 1);
+      ctx.strokeStyle = focused ? 'rgba(239, 196, 98, 0.8)' : 'rgba(138, 165, 196, 0.35)';
+      ctx.strokeRect(rightBtnX + 0.5, y + 2.5, arrowW - 1, arrowH - 1);
+
       ctx.textAlign = 'center';
-      ctx.fillText(title, x + width / 2, y + 9, width - 10);
-      ctx.fillStyle = '#eef4fa';
-      ctx.font = 'bold 7px "Silkscreen", monospace';
-      ctx.fillText(value, x + width / 2, y + 23, Math.max(36, width - 44));
+      ctx.fillStyle = '#ffe078';
+      ctx.font = isPortrait ? 'bold 10.5px "Silkscreen", monospace' : 'bold 8.5px "Silkscreen", monospace';
+      ctx.fillText('◀', x + 2 + arrowW / 2, y + Math.round(height * 0.64));
+      ctx.fillText('▶', rightBtnX + arrowW / 2, y + Math.round(height * 0.64));
 
-      ctx.fillStyle = '#1c2432';
-      ctx.fillRect(x + 3, y + 12, 16, 16);
-      ctx.fillRect(x + width - 19, y + 12, 16, 16);
-      ctx.fillStyle = '#efc462';
-      ctx.font = 'bold 8px "Silkscreen", monospace';
-      ctx.fillText('◀', x + 11, y + 23);
-      ctx.fillText('▶', x + width - 11, y + 23);
+      // Centered title + value strictly inside middle safe zone
+      const innerMaxW = Math.max(40, width - arrowW * 2 - 14);
+      const midX = Math.round(x + width / 2);
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
+      ctx.fillText(title, midX, y + Math.round(height * 0.35), innerMaxW);
+      ctx.fillStyle = '#f2f7fc';
+      ctx.font = isPortrait ? 'bold 7.8px "Silkscreen", monospace' : 'bold 7px "Silkscreen", monospace';
+      ctx.fillText(value, midX, y + Math.round(height * 0.77), innerMaxW);
       ctx.textAlign = 'left';
 
-      this.addHit(prevId, x, y + 8, 22, 24);
-      this.addHit(nextId, x + width - 22, y + 8, 22, 24);
+      this.addHit(prevId, x - 2, y - 1, arrowW + 8, height + 2);
+      this.addHit(nextId, rightBtnX - 4, y - 1, arrowW + 8, height + 2);
     };
 
     const drawColorPalette = (
       x: number,
       y: number,
       width: number,
+      height: number,
       title: string,
       colors: Array<{ name: string; hex: string }>,
       activeHex: string,
       prefix: string,
-      focused: boolean
+      focused: boolean,
+      twoRows: boolean
     ) => {
-      ctx.fillStyle = focused ? '#141a24' : '#0b0e14';
-      ctx.fillRect(x, y, width, 40);
-      ctx.strokeStyle = focused ? '#efc462' : '#252d3a';
-      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, 39);
+      ctx.fillStyle = focused ? '#161f2c' : '#0b0f17';
+      ctx.fillRect(x, y, width, height);
+      ctx.strokeStyle = focused ? '#efc462' : '#2a3547';
+      ctx.strokeRect(x + 0.5, y + 0.5, width - 1, height - 1);
 
-      ctx.fillStyle = '#7e8fa3';
-      ctx.font = '6px "Silkscreen", monospace';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = '#8aa0b8';
+      ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
       ctx.fillText(title, x + 7, y + 10, width - 14);
 
-      const avail = width - 14;
-      const step = avail / 8;
-      const sw = Math.max(10, Math.floor(step - 3));
-      colors.forEach((c, i) => {
-        const sx = Math.round(x + 7 + i * step);
-        const sy = y + 15;
-        const isSel = c.hex === activeHex;
-        ctx.fillStyle = c.hex;
-        ctx.fillRect(sx, sy, sw, 18);
-        ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.22)';
-        ctx.lineWidth = isSel ? 1.5 : 1;
-        ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, 17);
-        this.addHit(`${prefix}_${i}`, sx - 1, sy - 2, sw + 2, 22);
-      });
+      const padInner = 7;
+      const availW = width - padInner * 2;
+      const topSwY = y + 14;
+      const availH = Math.max(16, height - 19);
+
+      if (twoRows) {
+        const cols = 4;
+        const rowsCount = 2;
+        const gapX = 5;
+        const gapY = 4;
+        const sw = Math.floor((availW - gapX * (cols - 1)) / cols);
+        const sh = Math.max(14, Math.floor((availH - gapY * (rowsCount - 1)) / rowsCount));
+        colors.forEach((c, i) => {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const sx = Math.round(x + padInner + col * (sw + gapX));
+          const sy = Math.round(topSwY + row * (sh + gapY));
+          const isSel = c.hex === activeHex;
+          ctx.fillStyle = c.hex;
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.24)';
+          ctx.lineWidth = isSel ? 2 : 1;
+          ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
+          if (isSel) {
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillRect(sx + sw - 5, sy + 2, 3, 3);
+          }
+          this.addHit(`${prefix}_${i}`, sx - 2, sy - 2, sw + 4, sh + 4);
+        });
+      } else {
+        const gapX = 3;
+        const sw = Math.max(10, Math.floor((availW - gapX * 7) / 8));
+        const sh = Math.max(18, availH);
+        const step = (availW - sw) / 7;
+        colors.forEach((c, i) => {
+          const sx = Math.round(x + padInner + i * step);
+          const sy = topSwY;
+          const isSel = c.hex === activeHex;
+          ctx.fillStyle = c.hex;
+          ctx.fillRect(sx, sy, sw, sh);
+          ctx.strokeStyle = isSel ? '#ffffff' : 'rgba(255,255,255,0.24)';
+          ctx.lineWidth = isSel ? 1.8 : 1;
+          ctx.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sh - 1);
+          this.addHit(`${prefix}_${i}`, sx - 1, sy - 2, sw + 2, sh + 4);
+        });
+      }
       ctx.lineWidth = 1;
     };
 
     let confirmY: number;
+    let cbH: number;
+    let cbW: number;
+
     if (isPortrait) {
       const boxW = this.viewW - padX * 2;
-      const topY = shieldY + shieldR + 14;
-      drawSelectorBox(padX, topY, boxW, t('shield_shape'), shapeName, 'crest_prev_shape', 'crest_next_shape', this.crestSelectFocusRow === 0);
-      drawSelectorBox(padX, topY + 37, boxW, t('nordic_pattern'), patternName, 'crest_prev_pattern', 'crest_next_pattern', this.crestSelectFocusRow === 1);
-      drawColorPalette(padX, topY + 75, boxW, t('color_bg'), CREST_BG_COLORS, w.crest.primaryColor, 'crest_bg', this.crestSelectFocusRow === 2);
-      drawColorPalette(padX, topY + 120, boxW, t('color_fg'), CREST_FG_COLORS, w.crest.secondaryColor, 'crest_fg', this.crestSelectFocusRow === 3);
-      confirmY = topY + 168;
+      const controlsY = topContentY + shieldZoneH + 3;
+      const controlsH = Math.max(185, portraitUsableH - shieldZoneH - 3);
+      const useTwoRowPalette = controlsH >= 244;
+      const gap = controlsH >= 285 ? 7 : 5;
+      const btnGapTop = gap + 2;
+
+      cbH = Math.max(28, Math.min(36, Math.round(controlsH * 0.12)));
+      const selH = Math.max(34, Math.min(44, Math.round(controlsH * 0.145)));
+      const palAvail = controlsH - selH * 2 - cbH - gap * 3 - btnGapTop;
+      const palH = Math.max(
+        useTwoRowPalette ? 54 : 40,
+        Math.min(useTwoRowPalette ? 70 : 52, Math.floor(palAvail / 2))
+      );
+      const usedStackH = selH * 2 + palH * 2 + cbH + gap * 3 + btnGapTop;
+      let curY = controlsY + Math.max(0, Math.round((controlsH - usedStackH) * 0.3));
+
+      drawSelectorBox(padX, curY, boxW, selH, t('shield_shape'), shapeName, 'crest_prev_shape', 'crest_next_shape', this.crestSelectFocusRow === 0);
+      curY += selH + gap;
+      drawSelectorBox(padX, curY, boxW, selH, t('nordic_pattern'), patternName, 'crest_prev_pattern', 'crest_next_pattern', this.crestSelectFocusRow === 1);
+      curY += selH + gap;
+      drawColorPalette(padX, curY, boxW, palH, t('color_bg'), CREST_BG_COLORS, w.crest.primaryColor, 'crest_bg', this.crestSelectFocusRow === 2, useTwoRowPalette);
+      curY += palH + gap;
+      drawColorPalette(padX, curY, boxW, palH, t('color_fg'), CREST_FG_COLORS, w.crest.secondaryColor, 'crest_fg', this.crestSelectFocusRow === 3, useTwoRowPalette);
+      curY += palH + btnGapTop;
+
+      confirmY = curY;
+      cbW = boxW;
     } else {
-      const sideW = Math.min(156, Math.max(126, Math.round(this.viewW * 0.31)));
+      const sideW = Math.min(162, Math.max(128, Math.round(this.viewW * 0.32)));
       const rightX = this.viewW - padX - sideW;
-      const rowY = Math.round(this.viewH * 0.27);
-      drawSelectorBox(padX, rowY, sideW, t('shield_shape'), shapeName, 'crest_prev_shape', 'crest_next_shape', this.crestSelectFocusRow === 0);
-      drawSelectorBox(padX, rowY + 44, sideW, t('nordic_pattern'), patternName, 'crest_prev_pattern', 'crest_next_pattern', this.crestSelectFocusRow === 1);
-      drawColorPalette(rightX, rowY, sideW, t('color_bg'), CREST_BG_COLORS, w.crest.primaryColor, 'crest_bg', this.crestSelectFocusRow === 2);
-      drawColorPalette(rightX, rowY + 46, sideW, t('color_fg'), CREST_FG_COLORS, w.crest.secondaryColor, 'crest_fg', this.crestSelectFocusRow === 3);
+      const rowY = Math.round(this.viewH * 0.25);
+      drawSelectorBox(padX, rowY, sideW, 34, t('shield_shape'), shapeName, 'crest_prev_shape', 'crest_next_shape', this.crestSelectFocusRow === 0);
+      drawSelectorBox(padX, rowY + 42, sideW, 34, t('nordic_pattern'), patternName, 'crest_prev_pattern', 'crest_next_pattern', this.crestSelectFocusRow === 1);
+      drawColorPalette(rightX, rowY, sideW, 40, t('color_bg'), CREST_BG_COLORS, w.crest.primaryColor, 'crest_bg', this.crestSelectFocusRow === 2, false);
+      drawColorPalette(rightX, rowY + 46, sideW, 40, t('color_fg'), CREST_FG_COLORS, w.crest.secondaryColor, 'crest_fg', this.crestSelectFocusRow === 3, false);
 
       // Flag preview under centered shield
       const flagY = shieldY + shieldR + 18;
@@ -1956,24 +2141,30 @@ export class PixelRenderer {
       ctx.fillRect(cx - 16, flagY + 10, 30, 3);
       ctx.fillRect(cx - 5, flagY + 6, 3, 12);
 
-      confirmY = Math.min(this.viewH - 42, flagY + 34);
+      cbH = 26;
+      cbW = Math.min(204, this.viewW - padX * 2);
+      confirmY = Math.min(this.viewH - cbH - 18, flagY + 34);
     }
 
-    const cbW = Math.min(200, this.viewW - padX * 2);
     const cbX = Math.round(cx - cbW / 2);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#2b2412';
-    ctx.fillRect(cbX, confirmY, cbW, 24);
+    ctx.fillStyle = '#332512';
+    ctx.fillRect(cbX, confirmY, cbW, cbH);
+    ctx.fillStyle = 'rgba(255, 224, 130, 0.22)';
+    ctx.fillRect(cbX + 1, confirmY + 1, cbW - 2, 1);
     ctx.strokeStyle = '#efc462';
-    ctx.strokeRect(cbX + 0.5, confirmY + 0.5, cbW - 1, 23);
-    ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 8px "Silkscreen", monospace';
-    ctx.fillText(t('seal_crest'), cx, confirmY + 15, cbW - 10);
-    this.addHit('crest_confirm', cbX, confirmY, cbW, 24);
+    ctx.strokeRect(cbX + 0.5, confirmY + 0.5, cbW - 1, cbH - 1);
+    ctx.fillStyle = '#fff0b3';
+    ctx.font = isPortrait ? 'bold 8.5px "Silkscreen", monospace' : 'bold 8px "Silkscreen", monospace';
+    ctx.fillText(t('seal_crest'), cx, confirmY + Math.round(cbH * 0.64), cbW - 14);
+    this.addHit('crest_confirm', cbX - 1, confirmY - 2, cbW + 2, cbH + 4);
 
-    ctx.fillStyle = '#6f7e91';
-    ctx.font = '7px "Silkscreen", monospace';
-    ctx.fillText(t('crest_hint'), cx, Math.min(this.viewH - 8, confirmY + 36));
+    const hintY = confirmY + cbH + 11;
+    if ((!isPortrait || portraitHintH > 0) && hintY <= this.viewH - 3) {
+      ctx.fillStyle = '#6f7e91';
+      ctx.font = isPortrait ? '5.8px "Silkscreen", monospace' : '7px "Silkscreen", monospace';
+      ctx.fillText(t('crest_hint'), cx, hintY, this.viewW - 18);
+    }
     ctx.textAlign = 'left';
   }
 
@@ -7198,7 +7389,7 @@ export class PixelRenderer {
     if (!monarch) return;
 
     const isNarrow = this.viewW < 380;
-    const menuReserve = isNarrow ? 38 : 26; // Space for top-right Menu button (☰)
+    const menuReserve = isNarrow ? 42 : 28; // Safe clearance for top-right Menu button (☰)
 
     const countRole = (role: Villager['role']) => {
       let left = 0;
@@ -7567,17 +7758,27 @@ export class PixelRenderer {
       }
     }
 
-    // Minimalist Floating Tactical Command Feedback (text only, no heavy box)
+    // Minimalist Floating Tactical Command Feedback (text only, bounded cleanly between left stack & right Menu button)
     if (w.activeCommand !== 'none' || w.commandFeedback) {
       const msgY = isMobileHud ? row1Y + 15 : cy + 14;
+      const hasClose = w.touchCommandMode !== 'none';
+      const leftSafe = isMobileHud ? 46 : 12;
+      const rightSafe = isMobileHud ? menuReserve + 4 : 12;
+      const laneW = Math.max(84, this.viewW - leftSafe - rightSafe - (hasClose ? 14 : 0));
+      const laneCenterX = Math.round(leftSafe + laneW / 2);
+
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = 'bold 7px "Silkscreen", monospace';
+      ctx.font = isNarrow ? 'bold 6.4px "Silkscreen", monospace' : 'bold 7px "Silkscreen", monospace';
       const feedbackTxt = w.commandFeedback ? w.commandFeedback.text : t('cmd_hint');
-      ctx.fillText(feedbackTxt, Math.round(this.viewW / 2), msgY);
+      ctx.fillText(feedbackTxt, laneCenterX, msgY, laneW);
 
-      if (w.touchCommandMode !== 'none') {
-        const closeX = Math.round(this.viewW / 2 + ctx.measureText(feedbackTxt).width / 2 + 8);
+      if (hasClose) {
+        const drawnW = Math.min(laneW, ctx.measureText(feedbackTxt).width);
+        const closeX = Math.min(
+          this.viewW - rightSafe - 4,
+          Math.round(laneCenterX + drawnW / 2 + 8)
+        );
         ctx.fillStyle = '#ff9aa2';
         ctx.font = 'bold 8px "Silkscreen", monospace';
         ctx.fillText('×', closeX, msgY);
@@ -7612,7 +7813,7 @@ export class PixelRenderer {
       const eDef = ELDER_DEFS[monarch.ridingElderId];
       const eCd = ridingElder?.activeCooldown ?? 0;
       const eReady = eCd <= 0;
-      const eBtnW = 36;
+      const eBtnW = 38;
       const eBtnH = 22;
       const rightAnchor = monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34;
       const bx = Math.round(rightAnchor - eBtnW);
@@ -7634,11 +7835,11 @@ export class PixelRenderer {
       ctx.textAlign = 'center';
       ctx.fillStyle = eReady ? eDef.accentColor : '#7e91a6';
       ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.fillText(eDef.powerShortTag.slice(0, 6), bx + Math.floor(eBtnW / 2), by + 10);
+      ctx.fillText(eDef.powerShortTag.slice(0, 6), bx + Math.floor(eBtnW / 2), by + 10, eBtnW - 6);
 
       ctx.fillStyle = eReady ? '#ffe58a' : '#9bb0c4';
       ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.fillText(eReady ? '[G] USAR' : `${Math.ceil(eCd)}s`, bx + Math.floor(eBtnW / 2), by + 18);
+      ctx.fillText(eReady ? '[G] USAR' : `${Math.ceil(eCd)}s`, bx + Math.floor(eBtnW / 2), by + 18, eBtnW - 6);
       ctx.textAlign = 'left';
       ctx.restore();
     }

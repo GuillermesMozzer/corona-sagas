@@ -187,6 +187,8 @@
       max-width: calc(100vw - 16px);
       max-height: calc(100dvh - 60px);
       overflow-y: auto;
+      overflow-x: hidden;
+      word-wrap: break-word;
       background: #0a1322;
       border: 2px solid #efc462;
       border-radius: 0;
@@ -697,6 +699,9 @@
     }
     .pixel-modal-card {
       width: min(380px, 100%);
+      max-width: calc(100vw - 16px);
+      overflow-x: hidden;
+      word-wrap: break-word;
       background: #0a1424;
       border: 2px solid #efc462;
       box-shadow: 6px 6px 0 #000000, inset 0 0 0 2px #1a2b44;
@@ -2164,7 +2169,7 @@
       </button>
       <input id="import-file-input" type="file" accept=".json,application/json" style="display:none;" />
       <div id="lbl-esc-hint" class="menu-hint">ESC ou toque aqui para sair da Tela Cheia</div>
-      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.38 · Altura do Chão Mobile</div>
+      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.39 · Ergonomia & Textos Mobile</div>
     </div>
 
     <!-- Complete In-Game Wiki Modal (Searchable 9-Category Encyclopedia) -->
