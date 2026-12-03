@@ -4256,12 +4256,59 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
   return false;
 }
 
+function spawnPortalStoneChunks(
+  w: WorldState,
+  portalX: number,
+  count: number,
+  minH: number,
+  maxH: number,
+  speedMult = 1
+): void {
+  const stonePalette = ['#2c3442', '#3c4657', '#526075', '#6c7c94', '#1e2430'];
+  for (let i = 0; i < count; i++) {
+    const isBig = Math.random() < 0.45 * speedMult;
+    const size = isBig ? (Math.random() < 0.35 ? 4 : 3) : 2;
+    const ox = (Math.random() - 0.5) * 32;
+    const oy = minH + Math.random() * Math.max(4, maxH - minH);
+    const outDir = ox >= 0 ? 1 : -1;
+    const life = 0.8 + Math.random() * 0.65;
+    spawnParticle(w, {
+      x: portalX + ox,
+      y: GROUND_Y - oy,
+      vx: outDir * (14 + Math.random() * 34) * speedMult + (Math.random() - 0.5) * 18,
+      vy: (-18 - Math.random() * 44) * speedMult,
+      size,
+      color: stonePalette[Math.floor(Math.random() * stonePalette.length)],
+      alpha: 1,
+      life,
+      maxLife: life,
+      kind: 'stone',
+    });
+  }
+}
+
 function damagePortal(w: WorldState, portal: WorldState['portals'][number], dmg: number): void {
   if (portal.destroyed) return;
   const prevRatio = portal.hp / Math.max(1, portal.maxHp);
   portal.hp = Math.max(0, portal.hp - dmg);
   portal.hitFlash = 0.16;
   const nextRatio = portal.hp / Math.max(1, portal.maxHp);
+
+  // Falling stone chips & chunks breaking off the portal on every single attack!
+  const intactMaxH = Math.max(14, Math.round(14 + 34 * nextRatio));
+  const hitChunkCount = dmg >= 18 ? 6 : dmg >= 10 ? 4 : 3;
+  spawnPortalStoneChunks(w, portal.x, hitChunkCount, 8, intactMaxH, 0.85);
+
+  // Larger structural stone sections shear off at progressive HP break stages!
+  const breakThresholds = [0.85, 0.70, 0.52, 0.34, 0.18];
+  for (const th of breakThresholds) {
+    if (prevRatio > th && nextRatio <= th) {
+      const stageTopH = Math.max(16, Math.round(16 + 34 * th));
+      spawnPortalStoneChunks(w, portal.x, 10, Math.max(6, stageTopH - 14), stageTopH, 1.15);
+      sound.playHammer(portal.x);
+      w.screenShake = Math.max(w.screenShake, 0.14);
+    }
+  }
 
   // Portal summons emergency Draugr defenders when crossing 66% & 33% HP thresholds!
   if ((prevRatio > 0.66 && nextRatio <= 0.66) || (prevRatio > 0.33 && nextRatio <= 0.33)) {
@@ -4276,6 +4323,7 @@ function damagePortal(w: WorldState, portal: WorldState['portals'][number], dmg:
     w.screenShake = 0.45;
     sound.playHorn(true, portal.x);
     sound.playBuildComplete(portal.x);
+    spawnPortalStoneChunks(w, portal.x, 24, 4, 34, 1.45);
     spawnBurst(w, portal.x, GROUND_Y - 26, 36, '#7ef5ff', 'shadow', 92);
     spawnBurst(w, portal.x, GROUND_Y - 22, 24, '#ffe58a', 'spark', 75);
     for (let c = 0; c < 10; c++) {
@@ -7648,6 +7696,16 @@ function updateParticlesAndAmbience(w: WorldState, dt: number): void {
     else if (p.kind === 'spark') p.vy += 120 * dt;
     p.x += p.vx * dt;
     p.y += p.vy * dt;
+    if (p.kind === 'stone' && p.y + p.size >= GROUND_Y) {
+      p.y = GROUND_Y - p.size;
+      if (Math.abs(p.vy) > 22) {
+        p.vy = -p.vy * 0.34;
+        p.vx *= 0.58;
+      } else {
+        p.vy = 0;
+        p.vx *= 0.72;
+      }
+    }
     p.alpha = Math.max(0, p.life / p.maxLife);
   }
 

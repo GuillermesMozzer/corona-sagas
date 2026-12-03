@@ -3861,34 +3861,157 @@ export class PixelRenderer {
 
   private drawPortals(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
     for (const p of w.portals) {
-      const sx = Math.round(p.x - camX);
+      const shakeX = p.hitFlash > 0 && !p.destroyed ? Math.round(Math.sin(w.elapsed * 78 + p.id) * 1.5) : 0;
+      const sx = Math.round(p.x - camX) + shakeX;
       if (sx < -48 || sx > this.viewW + 48) continue;
+
       if (p.destroyed) {
-        ctx.fillStyle = '#3b424d';
-        ctx.fillRect(sx - 16, GROUND_Y - 6, 32, 6);
+        // Collapsed portal stone ruins & scattered broken blocks
+        ctx.fillStyle = '#252c38';
+        ctx.fillRect(sx - 19, GROUND_Y - 5, 38, 5);
+        ctx.fillStyle = '#3b4454';
+        ctx.fillRect(sx - 17, GROUND_Y - 9, 10, 6);
+        ctx.fillRect(sx + 7, GROUND_Y - 8, 11, 5);
+        ctx.fillRect(sx - 6, GROUND_Y - 6, 12, 4);
+        ctx.fillStyle = '#556275';
+        ctx.fillRect(sx - 16, GROUND_Y - 9, 7, 2);
+        ctx.fillRect(sx + 8, GROUND_Y - 8, 8, 2);
+        ctx.fillRect(sx - 4, GROUND_Y - 6, 5, 1);
+        ctx.fillStyle = '#2d3544';
+        ctx.fillRect(sx - 23, GROUND_Y - 3, 4, 3);
+        ctx.fillRect(sx + 19, GROUND_Y - 3, 4, 3);
         continue;
       }
 
-      const pulse = 0.65 + 0.35 * Math.sin(p.pulseTime * 3.5);
+      const hpRatio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp)));
+      const dmgFrac = 1 - hpRatio;
+      const pulseSpeed = 3.5 + dmgFrac * 5.5;
+      const flicker = dmgFrac > 0.45 && Math.sin(w.elapsed * 26 + p.id) > 0.72 ? 0.55 : 1;
+      const pulse = (0.65 + 0.35 * Math.sin(p.pulseTime * pulseSpeed)) * flicker;
       const stoneDef = p.elementalStone ? ELEMENTAL_STONE_DEFS[p.elementalStone] : null;
+      const runeColor = stoneDef ? stoneDef.color : w.isBloodMoon ? '#ff5e6c' : '#6cf4ff';
+
+      // Inner dark-energy vortex shrinks & destabilizes as the stone arch crumbles
+      const vortexH = dmgFrac >= 0.82 ? 15 : dmgFrac >= 0.66 ? 22 : dmgFrac >= 0.48 ? 30 : 36;
+      const vortexW = dmgFrac >= 0.82 ? 14 : dmgFrac >= 0.66 ? 18 : 22;
       ctx.fillStyle = `rgba(92, 42, 138, ${(0.55 * pulse).toFixed(2)})`;
-      ctx.fillRect(sx - 11, GROUND_Y - 38, 22, 36);
+      ctx.fillRect(sx - Math.floor(vortexW / 2), GROUND_Y - vortexH - 2, vortexW, vortexH);
+      const innerH = Math.max(8, vortexH - 8);
+      const innerW = Math.max(8, vortexW - 8);
       ctx.fillStyle = stoneDef ? `${stoneDef.color}77` : `rgba(82, 226, 255, ${(0.45 * pulse).toFixed(2)})`;
-      ctx.fillRect(sx - 7, GROUND_Y - 32, 14, 28);
+      ctx.fillRect(sx - Math.floor(innerW / 2), GROUND_Y - innerH - 4, innerW, innerH);
+      const coreH = Math.max(5, Math.round(14 * (0.4 + 0.6 * hpRatio)));
       ctx.fillStyle = stoneDef ? stoneDef.highlight : '#d8fbff';
-      ctx.fillRect(sx - 2, GROUND_Y - 26 + Math.round(Math.sin(p.pulseTime * 5) * 3), 4, 14);
+      ctx.fillRect(sx - 2, GROUND_Y - innerH - 1 + Math.round(Math.sin(p.pulseTime * 5) * 2), 4, coreH);
 
-      ctx.fillStyle = p.hitFlash > 0 ? '#ffffff' : '#2c3442';
-      ctx.fillRect(sx - 18, GROUND_Y - 40, 7, 40);
-      ctx.fillRect(sx + 11, GROUND_Y - 40, 7, 40);
-      ctx.fillRect(sx - 16, GROUND_Y - 46, 32, 8);
-      ctx.fillRect(sx - 10, GROUND_Y - 50, 20, 4);
+      // Stone architecture — progressively loses crown, lintel & pillar blocks as damage accumulates!
+      const stoneMain = p.hitFlash > 0 ? '#ffffff' : '#2c3442';
+      const stoneHi = p.hitFlash > 0 ? '#ffffff' : '#434f63';
+      const stoneCrack = p.hitFlash > 0 ? '#dbe7f5' : '#11161f';
 
-      ctx.fillStyle = stoneDef ? stoneDef.color : w.isBloodMoon ? '#ff5e6c' : '#6cf4ff';
-      ctx.fillRect(sx - 15, GROUND_Y - 30, 2, 5);
-      ctx.fillRect(sx - 15, GROUND_Y - 18, 2, 5);
-      ctx.fillRect(sx + 13, GROUND_Y - 30, 2, 5);
-      ctx.fillRect(sx + 13, GROUND_Y - 18, 2, 5);
+      // Pillar heights shorten progressively after 52% damage
+      const leftPillarH = dmgFrac >= 0.82 ? 17 : dmgFrac >= 0.66 ? 28 : 40;
+      const rightPillarH = dmgFrac >= 0.82 ? 14 : dmgFrac >= 0.66 ? 23 : dmgFrac >= 0.48 ? 35 : 40;
+
+      // Left & right main stone pillars
+      ctx.fillStyle = stoneMain;
+      ctx.fillRect(sx - 18, GROUND_Y - leftPillarH, 7, leftPillarH);
+      ctx.fillRect(sx + 11, GROUND_Y - rightPillarH, 7, rightPillarH);
+
+      // Jagged chipped tops when pillars are snapped
+      if (dmgFrac >= 0.66) {
+        ctx.fillStyle = stoneHi;
+        ctx.fillRect(sx - 17, GROUND_Y - leftPillarH - 2, 4, 2);
+        ctx.fillRect(sx + 12, GROUND_Y - rightPillarH - 2, 4, 2);
+      }
+
+      // Upper lintel beam (breaks from right to center to fully collapsed)
+      ctx.fillStyle = stoneMain;
+      if (dmgFrac < 0.15) {
+        // Intact full lintel + intact keystone crown
+        ctx.fillRect(sx - 16, GROUND_Y - 46, 32, 8);
+        ctx.fillRect(sx - 10, GROUND_Y - 50, 20, 4);
+      } else if (dmgFrac < 0.30) {
+        // Stage 1: right chunk of crown broken off, small notch on right lintel
+        ctx.fillRect(sx - 16, GROUND_Y - 46, 28, 8);
+        ctx.fillRect(sx + 12, GROUND_Y - 43, 4, 5);
+        ctx.fillRect(sx - 10, GROUND_Y - 50, 13, 4);
+      } else if (dmgFrac < 0.48) {
+        // Stage 2: keystone crown gone, both outer corners of lintel chipped
+        ctx.fillRect(sx - 14, GROUND_Y - 46, 26, 7);
+        ctx.fillRect(sx - 16, GROUND_Y - 42, 4, 4);
+        ctx.fillRect(sx + 12, GROUND_Y - 42, 3, 4);
+      } else if (dmgFrac < 0.66) {
+        // Stage 3: center lintel bridge collapsed — only jagged broken left & right overhangs remain!
+        ctx.fillRect(sx - 16, GROUND_Y - 44, 12, 6);
+        ctx.fillRect(sx - 4, GROUND_Y - 42, 3, 3);
+        ctx.fillRect(sx + 6, GROUND_Y - 42, 10, 5);
+      }
+
+      // Chipped gouges & deep cracks carved into remaining pillars
+      if (dmgFrac >= 0.15) {
+        ctx.fillStyle = stoneCrack;
+        // Crack on upper left pillar
+        ctx.fillRect(sx - 15, GROUND_Y - Math.min(leftPillarH - 2, 36), 3, 1);
+        ctx.fillRect(sx - 13, GROUND_Y - Math.min(leftPillarH - 3, 35), 2, 2);
+      }
+      if (dmgFrac >= 0.30) {
+        // Chunk notched out of mid-right pillar & diagonal fissure
+        ctx.fillStyle = stoneCrack;
+        ctx.fillRect(sx + 15, GROUND_Y - Math.min(rightPillarH - 2, 26), 3, 4);
+        ctx.fillRect(sx - 18, GROUND_Y - Math.min(leftPillarH - 4, 24), 2, 3);
+        ctx.fillStyle = runeColor;
+        ctx.fillRect(sx - 14, GROUND_Y - Math.min(leftPillarH - 4, 34), 1, 3);
+      }
+      if (dmgFrac >= 0.48) {
+        ctx.fillStyle = stoneCrack;
+        ctx.fillRect(sx + 11, GROUND_Y - Math.min(rightPillarH - 3, 16), 4, 2);
+        ctx.fillRect(sx - 16, GROUND_Y - Math.min(leftPillarH - 3, 14), 4, 2);
+        ctx.fillStyle = runeColor;
+        ctx.fillRect(sx + 12, GROUND_Y - Math.min(rightPillarH - 4, 15), 2, 1);
+      }
+
+      // Glowing runes (extinguish/break away as upper pillars crumble)
+      ctx.fillStyle = runeColor;
+      if (leftPillarH >= 32) ctx.fillRect(sx - 15, GROUND_Y - 30, 2, 5);
+      if (leftPillarH >= 20) ctx.fillRect(sx - 15, GROUND_Y - 18, 2, 5);
+      if (rightPillarH >= 32 && dmgFrac < 0.48) ctx.fillRect(sx + 13, GROUND_Y - 30, 2, 5);
+      if (rightPillarH >= 20) ctx.fillRect(sx + 13, GROUND_Y - 18, 2, 5);
+
+      // Accumulating fallen stone rubble pile at the base as pieces break off!
+      if (dmgFrac >= 0.15) {
+        ctx.fillStyle = '#3b4454';
+        ctx.fillRect(sx + 16, GROUND_Y - 3, 4, 3);
+        ctx.fillStyle = '#56647a';
+        ctx.fillRect(sx + 16, GROUND_Y - 3, 3, 1);
+      }
+      if (dmgFrac >= 0.30) {
+        ctx.fillStyle = '#2d3544';
+        ctx.fillRect(sx - 21, GROUND_Y - 4, 5, 4);
+        ctx.fillStyle = '#56647a';
+        ctx.fillRect(sx - 20, GROUND_Y - 4, 3, 1);
+      }
+      if (dmgFrac >= 0.48) {
+        ctx.fillStyle = '#3b4454';
+        ctx.fillRect(sx - 9, GROUND_Y - 3, 5, 3);
+        ctx.fillRect(sx + 5, GROUND_Y - 4, 6, 4);
+        ctx.fillStyle = '#606f85';
+        ctx.fillRect(sx + 6, GROUND_Y - 4, 4, 1);
+      }
+      if (dmgFrac >= 0.66) {
+        ctx.fillStyle = '#2c3442';
+        ctx.fillRect(sx - 14, GROUND_Y - 6, 7, 6);
+        ctx.fillRect(sx + 14, GROUND_Y - 6, 8, 6);
+        ctx.fillStyle = '#5c6b82';
+        ctx.fillRect(sx - 13, GROUND_Y - 6, 5, 1);
+        ctx.fillRect(sx + 15, GROUND_Y - 6, 5, 1);
+      }
+      if (dmgFrac >= 0.82) {
+        ctx.fillStyle = '#3b4454';
+        ctx.fillRect(sx - 4, GROUND_Y - 5, 8, 5);
+        ctx.fillRect(sx - 24, GROUND_Y - 3, 4, 3);
+        ctx.fillRect(sx + 21, GROUND_Y - 3, 4, 3);
+      }
 
       // FLOATING ELEMENTAL STONE hovering above the 3 special Portals (Red Fire, Blue Ice, Yellow Thunder!)
       if (stoneDef) {
@@ -6812,6 +6935,10 @@ export class PixelRenderer {
       ctx.globalAlpha = p.alpha;
       ctx.fillStyle = p.color;
       ctx.fillRect(sx, Math.round(p.y), p.size, p.size);
+      if (p.kind === 'stone' && p.size >= 3) {
+        ctx.fillStyle = 'rgba(215, 228, 244, 0.38)';
+        ctx.fillRect(sx, Math.round(p.y), p.size - 1, 1);
+      }
     }
     ctx.globalAlpha = 1;
   }
