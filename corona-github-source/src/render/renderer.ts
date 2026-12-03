@@ -416,7 +416,7 @@ export class PixelRenderer {
     ctx.fillStyle = '#fff5c4';
     ctx.fillText('CORONA', cx, titleY - 0.6);
 
-    ctx.fillStyle = '#9ec4e0';
+    ctx.fillStyle = '#d8c5a3';
     ctx.font = '8px "Silkscreen", monospace';
     ctx.fillText(t('subtitle'), cx, titleY + 14);
 
@@ -425,189 +425,314 @@ export class PixelRenderer {
       const alreadyAnswered = isFeedbackAnswered();
       const waClaimed = isWhatsappRewardClaimed();
 
+      // Runic Wood & Bronze pixel-art button renderer (3-tier hierarchy, zero neon rainbow!)
+      const drawRunicWoodBtn = (
+        x: number,
+        y: number,
+        bw: number,
+        bh: number,
+        tier: 'primary' | 'standard' | 'muted' | 'subtle'
+      ) => {
+        const rx = Math.round(x);
+        const ry = Math.round(y);
+        const rw = Math.round(bw);
+        const rh = Math.round(bh);
+
+        // Grounded drop shadow for carved wooden plaque feel
+        ctx.fillStyle = tier === 'subtle' ? 'rgba(5, 3, 2, 0.48)' : 'rgba(5, 3, 2, 0.72)';
+        ctx.fillRect(rx + 1, ry + 2, rw, rh);
+
+        // Base dark oak plank fill
+        if (tier === 'primary') {
+          ctx.fillStyle = '#2d1f15';
+        } else if (tier === 'standard') {
+          ctx.fillStyle = '#201711';
+        } else if (tier === 'muted') {
+          ctx.fillStyle = '#19120d';
+        } else {
+          ctx.fillStyle = 'rgba(22, 16, 12, 0.86)';
+        }
+        ctx.fillRect(rx, ry, rw, rh);
+
+        // Subtle horizontal pixel wood grain streaks (carved oak planks)
+        if (tier !== 'subtle') {
+          ctx.fillStyle = tier === 'primary' ? 'rgba(66, 45, 29, 0.65)' : 'rgba(46, 33, 23, 0.55)';
+          const plankMid = ry + Math.round(rh * 0.42);
+          ctx.fillRect(rx + 2, ry + 3, rw - 4, 1);
+          ctx.fillRect(rx + 2, plankMid, rw - 4, 1);
+          ctx.fillStyle = 'rgba(11, 7, 4, 0.45)';
+          ctx.fillRect(rx + 2, plankMid + 1, rw - 4, 1);
+          if (rh >= 26) {
+            ctx.fillRect(rx + 2, ry + rh - 5, rw - 4, 1);
+          }
+        } else {
+          ctx.fillStyle = 'rgba(46, 34, 24, 0.40)';
+          ctx.fillRect(rx + 2, ry + Math.round(rh * 0.45), rw - 4, 1);
+        }
+
+        // Top warm bevel highlight & bottom dark inner bevel
+        ctx.fillStyle =
+          tier === 'primary'
+            ? 'rgba(247, 212, 128, 0.24)'
+            : tier === 'subtle'
+              ? 'rgba(196, 165, 120, 0.08)'
+              : 'rgba(218, 182, 128, 0.13)';
+        ctx.fillRect(rx + 1, ry + 1, rw - 2, 1);
+        ctx.fillStyle = 'rgba(8, 5, 3, 0.55)';
+        ctx.fillRect(rx + 1, ry + rh - 2, rw - 2, 1);
+
+        // Outer forged border (aged runic gold for primary, hammered bronze for game actions, dark iron for extras)
+        ctx.strokeStyle =
+          tier === 'primary'
+            ? '#d9ac52'
+            : tier === 'standard'
+              ? '#8c6d45'
+              : tier === 'muted'
+                ? '#6c5539'
+                : '#574534';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(rx + 0.5, ry + 0.5, rw - 1, rh - 1);
+
+        // Corner rivets / runic brass studs
+        if (tier === 'primary') {
+          const studColor = '#f4d17c';
+          const studHi = '#fff5cc';
+          const corners = [
+            [rx + 2, ry + 2],
+            [rx + rw - 4, ry + 2],
+            [rx + 2, ry + rh - 4],
+            [rx + rw - 4, ry + rh - 4],
+          ];
+          for (const [sx, sy] of corners) {
+            ctx.fillStyle = studColor;
+            ctx.fillRect(sx, sy, 2, 2);
+            ctx.fillStyle = studHi;
+            ctx.fillRect(sx, sy, 1, 1);
+          }
+          // Flanking engraved runic diamonds on primary button
+          const midY = ry + Math.floor(rh / 2);
+          ctx.fillStyle = '#d9ac52';
+          for (const dx of [rx + 11, rx + rw - 12]) {
+            ctx.fillRect(dx, midY - 2, 1, 5);
+            ctx.fillRect(dx - 1, midY - 1, 3, 3);
+            ctx.fillRect(dx - 2, midY, 5, 1);
+          }
+        } else if (tier === 'standard' || tier === 'muted') {
+          ctx.fillStyle = tier === 'standard' ? '#b08b57' : '#856947';
+          ctx.fillRect(rx + 2, ry + 2, 2, 2);
+          ctx.fillRect(rx + rw - 4, ry + 2, 2, 2);
+          ctx.fillRect(rx + 2, ry + rh - 4, 2, 2);
+          ctx.fillRect(rx + rw - 4, ry + rh - 4, 2, 2);
+          ctx.fillStyle = '#3b2b1d';
+          ctx.fillRect(rx + 3, ry + 3, 1, 1);
+          ctx.fillRect(rx + rw - 3, ry + 3, 1, 1);
+          ctx.fillRect(rx + 3, ry + rh - 3, 1, 1);
+          ctx.fillRect(rx + rw - 3, ry + rh - 3, 1, 1);
+        } else {
+          // Subtle 1px bronze pins on community buttons
+          ctx.fillStyle = '#826849';
+          ctx.fillRect(rx + 2, ry + 2, 1, 1);
+          ctx.fillRect(rx + rw - 3, ry + 2, 1, 1);
+          ctx.fillRect(rx + 2, ry + rh - 3, 1, 1);
+          ctx.fillRect(rx + rw - 3, ry + rh - 3, 1, 1);
+        }
+      };
+
+      // Carved bronze horizontal divider with central runic diamond
+      const drawRunicDivider = (x: number, y: number, wLine: number) => {
+        const dy = Math.round(y);
+        const midX = Math.round(x + wLine / 2);
+        ctx.fillStyle = 'rgba(168, 132, 82, 0.34)';
+        ctx.fillRect(x + 16, dy, midX - x - 22, 1);
+        ctx.fillRect(midX + 6, dy, x + wLine - 16 - (midX + 6), 1);
+        ctx.fillStyle = '#c49a52';
+        ctx.fillRect(midX, dy - 2, 1, 5);
+        ctx.fillRect(midX - 1, dy - 1, 3, 3);
+        ctx.fillRect(midX - 2, dy, 5, 1);
+      };
+
+      // Leather-bound runic grimoire icon (warm bronze & parchment, matching oak palette)
       const drawBookIcon = (bkx: number, bky: number) => {
-        ctx.fillStyle = '#84c5ff';
+        ctx.fillStyle = '#7c5330';
         ctx.fillRect(bkx, bky, 10, 8);
-        ctx.fillStyle = '#fff5d6';
+        ctx.fillStyle = '#f2e5c6';
         ctx.fillRect(bkx + 1, bky + 1, 3, 6);
         ctx.fillRect(bkx + 6, bky + 1, 3, 6);
-        ctx.fillStyle = '#efc462';
+        ctx.fillStyle = '#d9ac52';
         ctx.fillRect(bkx + 4, bky, 2, 8);
-        ctx.fillStyle = '#3b5c85';
+        ctx.fillStyle = '#5a3d24';
         ctx.fillRect(bkx + 2, bky + 2, 2, 1);
         ctx.fillRect(bkx + 2, bky + 4, 2, 1);
         ctx.fillRect(bkx + 6, bky + 2, 2, 1);
         ctx.fillRect(bkx + 6, bky + 4, 2, 1);
       };
 
+      // Forged steel & bronze crossed swords icon for Co-op
+      const drawCrossedSwordsIcon = (sx: number, sy: number) => {
+        const rx = Math.round(sx);
+        const ry = Math.round(sy);
+        // Steel blades forming an X
+        ctx.fillStyle = '#d4dde6';
+        for (let i = 0; i < 6; i++) {
+          ctx.fillRect(rx + i + 1, ry + i, 2, 1);
+          ctx.fillRect(rx + 7 - i, ry + i, 2, 1);
+        }
+        // Bronze crossguards & pommels
+        ctx.fillStyle = '#d4a650';
+        ctx.fillRect(rx + 1, ry + 6, 3, 1);
+        ctx.fillRect(rx + 6, ry + 6, 3, 1);
+        ctx.fillStyle = '#7c5330';
+        ctx.fillRect(rx + 1, ry + 7, 1, 2);
+        ctx.fillRect(rx + 8, ry + 7, 1, 2);
+      };
+
       if (isPortrait) {
-        // PORTRAIT MOBILE: Tall, thumb-friendly buttons with generous breathing room & clear visual grouping!
+        // PORTRAIT MOBILE: Carved runic oak plaques with generous breathing room
         const btnW = Math.min(236, this.viewW - 22);
         const bx = Math.round(cx - btnW / 2);
         const startY = titleY + 30;
         const availH = Math.max(170, footerTopY - startY - 8);
-        const idealH = 30 + 9 + 36 + 9 + 27 + 9 + 27 + 16 + 27 + 9 + 27; // 226px ideal
+        const idealH = 30 + 9 + 36 + 9 + 27 + 9 + 27 + 16 + 26 + 8 + 26;
         const k = Math.min(1, availH / idealH);
 
         const hNew = Math.round(30 * k);
         const hSlots = Math.round(36 * k);
         const hStd = Math.round(27 * k);
+        const hSub = Math.round(26 * k);
         const gap = Math.max(5, Math.round(9 * k));
+        const subGap = Math.max(5, Math.round(8 * k));
         const groupGap = Math.max(9, Math.round(16 * k));
 
         let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
 
-        // 1. NOVA CAMPANHA (Primary CTA)
-        ctx.fillStyle = 'rgba(26, 38, 56, 0.96)';
-        ctx.fillRect(bx, curY, btnW, hNew);
-        ctx.fillStyle = 'rgba(239, 196, 98, 0.14)';
-        ctx.fillRect(bx + 1, curY + 1, btnW - 2, Math.max(2, Math.round(hNew * 0.35)));
-        ctx.strokeStyle = '#efc462';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
+        // 1. NOVA CAMPANHA (Primary CTA — Runic Gold & Dark Oak)
+        drawRunicWoodBtn(bx, curY, btnW, hNew, 'primary');
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffe999';
+        ctx.fillStyle = '#fff2c6';
         ctx.font = 'bold 9px "Silkscreen", monospace';
-        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.64), btnW - 16);
+        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.64), btnW - 34);
         this.addHit('login_new', bx, curY, btnW, hNew);
         curY += hNew + gap;
 
         // 2. CAMPANHAS SALVAS
-        ctx.fillStyle = saved ? 'rgba(16, 30, 46, 0.95)' : 'rgba(14, 21, 32, 0.88)';
-        ctx.fillRect(bx, curY, btnW, hSlots);
-        ctx.strokeStyle = saved ? 'rgba(140, 210, 255, 0.82)' : 'rgba(140, 175, 210, 0.45)';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hSlots - 1);
+        drawRunicWoodBtn(bx, curY, btnW, hSlots, saved ? 'standard' : 'muted');
         if (saved) {
           drawShieldEmblem(ctx, saved.crest, bx + 19, curY + Math.round(hSlots / 2), 9);
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#e0f2ff';
+          ctx.fillStyle = '#f0e3c9';
           ctx.font = 'bold 8px "Silkscreen", monospace';
           ctx.fillText(
             `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
             bx + 36,
             curY + Math.round(hSlots * 0.43),
-            btnW - 42
+            btnW - 44
           );
-          ctx.fillStyle = '#9bb8d4';
+          ctx.fillStyle = '#b59f80';
           ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(
             `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
             bx + 36,
             curY + Math.round(hSlots * 0.78),
-            btnW - 42
+            btnW - 44
           );
         } else {
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#cfe2f2';
+          ctx.fillStyle = '#dfd1b8';
           ctx.font = 'bold 8px "Silkscreen", monospace';
-          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
-          ctx.fillStyle = '#8097ad';
+          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 18);
+          ctx.fillStyle = '#927f66';
           ctx.font = '6.5px "Silkscreen", monospace';
-          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.78), btnW - 16);
+          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.78), btnW - 18);
         }
         this.addHit('login_slots', bx, curY, btnW, hSlots);
         curY += hSlots + gap;
 
         // 3. CO-OP ONLINE
-        ctx.fillStyle = 'rgba(17, 42, 32, 0.95)';
-        ctx.fillRect(bx, curY, btnW, hStd);
-        ctx.strokeStyle = '#6fe87b';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
+        drawRunicWoodBtn(bx, curY, btnW, hStd, 'standard');
+        drawCrossedSwordsIcon(bx + 10, curY + Math.round((hStd - 9) / 2));
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#b4ffb9';
-        ctx.font = 'bold 8px "Silkscreen", monospace';
-        ctx.fillText('⚔ CO-OP ONLINE (CÓDIGO)', cx, curY + Math.round(hStd * 0.64), btnW - 16);
+        ctx.fillStyle = '#efe2c8';
+        ctx.font = 'bold 7.8px "Silkscreen", monospace';
+        ctx.fillText('CO-OP ONLINE (CÓDIGO)', cx + 5, curY + Math.round(hStd * 0.64), btnW - 34);
         this.addHit('login_coop', bx, curY, btnW, hStd);
         curY += hStd + gap;
 
         // 4. WIKI COMPLETA DO JOGO
-        ctx.fillStyle = 'rgba(18, 34, 58, 0.96)';
-        ctx.fillRect(bx, curY, btnW, hStd);
-        ctx.strokeStyle = '#84c5ff';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
-        drawBookIcon(bx + 9, curY + Math.round((hStd - 8) / 2));
+        drawRunicWoodBtn(bx, curY, btnW, hStd, 'standard');
+        drawBookIcon(bx + 10, curY + Math.round((hStd - 8) / 2));
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#e6f5ff';
+        ctx.fillStyle = '#efe2c8';
         ctx.font = 'bold 7.6px "Silkscreen", monospace';
-        ctx.fillText('WIKI COMPLETA DO JOGO', cx + 5, curY + Math.round(hStd * 0.64), btnW - 32);
+        ctx.fillText('WIKI COMPLETA DO JOGO', cx + 5, curY + Math.round(hStd * 0.64), btnW - 34);
         this.addHit('login_wiki', bx, curY, btnW, hStd);
         curY += hStd + groupGap;
 
-        // Subtle divider between Game Actions and Community/Rewards
-        ctx.fillStyle = 'rgba(140, 175, 210, 0.22)';
-        ctx.fillRect(bx + 18, curY - Math.round(groupGap / 2), btnW - 36, 1);
+        // Carved bronze divider between Game Actions and Community/Rewards
+        drawRunicDivider(bx, curY - Math.round(groupGap / 2), btnW);
 
-        // 5. AVALIAR (+3) | WHATSAPP (+3) side-by-side with comfortable center gap
+        // 5. AVALIAR (+3) | WHATSAPP (+3) — sober aged-iron oak plaques
         const halfGap = 8;
         const halfW = Math.floor((btnW - halfGap) / 2);
         const rightX = bx + halfW + halfGap;
         const rightW = btnW - halfW - halfGap;
 
-        ctx.fillStyle = alreadyAnswered ? 'rgba(16, 26, 38, 0.90)' : 'rgba(15, 36, 48, 0.95)';
-        ctx.fillRect(bx, curY, halfW, hStd);
-        ctx.strokeStyle = alreadyAnswered ? 'rgba(130, 175, 205, 0.55)' : '#5ce1e6';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hStd - 1);
-        this.drawPixelStar(ctx, bx + 10, curY + hStd / 2, 1, true);
+        drawRunicWoodBtn(bx, curY, halfW, hSub, 'subtle');
+        this.drawPixelStar(ctx, bx + 10, curY + hSub / 2, 1, !alreadyAnswered);
         if (!alreadyAnswered) {
-          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hStd / 2, 1, w.elapsed);
+          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hSub / 2, 1, w.elapsed);
         }
         ctx.textAlign = 'center';
-        ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
+        ctx.fillStyle = alreadyAnswered ? '#9d8d76' : '#d6c7ad';
         ctx.font = 'bold 6.8px "Silkscreen", monospace';
         ctx.fillText(
           alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
           bx + halfW / 2,
-          curY + Math.round(hStd * 0.64),
+          curY + Math.round(hSub * 0.64),
           halfW - 28
         );
-        this.addHit('login_feedback', bx, curY, halfW, hStd);
+        this.addHit('login_feedback', bx, curY, halfW, hSub);
 
-        ctx.fillStyle = 'rgba(11, 44, 27, 0.95)';
-        ctx.fillRect(rightX, curY, rightW, hStd);
-        ctx.strokeStyle = '#25d366';
-        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hStd - 1);
-        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hStd - 11) / 2));
+        drawRunicWoodBtn(rightX, curY, rightW, hSub, 'subtle');
+        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hSub - 11) / 2));
         if (!waClaimed) {
-          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hStd / 2, 1, w.elapsed);
+          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hSub / 2, 1, w.elapsed);
         }
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#b8ffd2';
+        ctx.fillStyle = waClaimed ? '#9d8d76' : '#d6c7ad';
         ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(
           waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
           rightX + rightW / 2 + (waClaimed ? 5 : 2),
-          curY + Math.round(hStd * 0.64),
+          curY + Math.round(hSub * 0.64),
           rightW - 28
         );
-        this.addHit('login_whatsapp', rightX, curY, rightW, hStd);
-        curY += hStd + gap;
+        this.addHit('login_whatsapp', rightX, curY, rightW, hSub);
+        curY += hSub + subGap;
 
         // 6. CONVIDE AMIGOS
-        ctx.fillStyle = 'rgba(17, 36, 58, 0.95)';
-        ctx.fillRect(bx, curY, btnW, hStd);
-        ctx.strokeStyle = '#efc462';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hStd - 1);
-        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hStd / 2, 1, w.elapsed);
-        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hStd / 2, 1, w.elapsed + 1.2);
+        drawRunicWoodBtn(bx, curY, btnW, hSub, 'subtle');
+        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hSub / 2, 1, w.elapsed);
+        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hSub / 2, 1, w.elapsed + 1.2);
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 7.4px "Silkscreen", monospace';
-        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hStd * 0.64), btnW - 34);
-        this.addHit('login_invite', bx, curY, btnW, hStd);
+        ctx.fillStyle = '#dfd0b3';
+        ctx.font = 'bold 7.2px "Silkscreen", monospace';
+        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hSub * 0.64), btnW - 36);
+        this.addHit('login_invite', bx, curY, btnW, hSub);
       } else {
-        // LANDSCAPE (Desktop / Tablet / Horizontal Phone): Clean 5-row airy grid pairing Co-op + Wiki side-by-side!
-        const btnW = Math.min(256, this.viewW - 36);
+        // LANDSCAPE (Desktop / Tablet / Horizontal Phone): Clean 5-row carved oak grid
+        const btnW = Math.min(258, this.viewW - 36);
         const bx = Math.round(cx - btnW / 2);
         const startY = titleY + 22;
         const availH = Math.max(128, footerTopY - startY - 6);
-        const idealH = 24 + 7 + 28 + 7 + 23 + 9 + 22 + 7 + 22; // 149px ideal
+        const idealH = 25 + 7 + 28 + 7 + 23 + 12 + 21 + 7 + 21;
         const k = Math.min(1, availH / idealH);
 
-        const hNew = Math.round(24 * k);
+        const hNew = Math.round(25 * k);
         const hSlots = Math.round(28 * k);
-        const hRow = Math.round(22 * k);
+        const hRow = Math.round(23 * k);
+        const hSub = Math.round(21 * k);
         const gap = Math.max(4, Math.round(7 * k));
-        const groupGap = Math.max(6, Math.round(9 * k));
+        const groupGap = Math.max(8, Math.round(12 * k));
         const halfGap = 8;
         const halfW = Math.floor((btnW - halfGap) / 2);
         const rightX = bx + halfW + halfGap;
@@ -615,132 +740,112 @@ export class PixelRenderer {
 
         let curY = startY + Math.max(0, Math.round((availH - idealH * k) * 0.25));
 
-        // 1. NOVA CAMPANHA
-        ctx.fillStyle = 'rgba(26, 38, 56, 0.96)';
-        ctx.fillRect(bx, curY, btnW, hNew);
-        ctx.fillStyle = 'rgba(239, 196, 98, 0.13)';
-        ctx.fillRect(bx + 1, curY + 1, btnW - 2, Math.max(2, Math.round(hNew * 0.35)));
-        ctx.strokeStyle = '#efc462';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hNew - 1);
+        // 1. NOVA CAMPANHA (Primary CTA — Runic Gold & Dark Oak)
+        drawRunicWoodBtn(bx, curY, btnW, hNew, 'primary');
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffe999';
+        ctx.fillStyle = '#fff2c6';
         ctx.font = 'bold 8.5px "Silkscreen", monospace';
-        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.65), btnW - 16);
+        ctx.fillText(t('new_campaign'), cx, curY + Math.round(hNew * 0.65), btnW - 34);
         this.addHit('login_new', bx, curY, btnW, hNew);
         curY += hNew + gap;
 
         // 2. CAMPANHAS SALVAS
-        ctx.fillStyle = saved ? 'rgba(16, 30, 46, 0.95)' : 'rgba(14, 21, 32, 0.88)';
-        ctx.fillRect(bx, curY, btnW, hSlots);
-        ctx.strokeStyle = saved ? 'rgba(140, 210, 255, 0.82)' : 'rgba(140, 175, 210, 0.45)';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hSlots - 1);
+        drawRunicWoodBtn(bx, curY, btnW, hSlots, saved ? 'standard' : 'muted');
         if (saved) {
           drawShieldEmblem(ctx, saved.crest, bx + 18, curY + Math.round(hSlots / 2), 8);
           ctx.textAlign = 'left';
-          ctx.fillStyle = '#e0f2ff';
+          ctx.fillStyle = '#f0e3c9';
           ctx.font = 'bold 7.5px "Silkscreen", monospace';
           ctx.fillText(
             `${t('slots_btn')} (${savedCount}/${MAX_SAVE_SLOTS})`,
             bx + 34,
             curY + Math.round(hSlots * 0.44),
-            btnW - 40
+            btnW - 42
           );
-          ctx.fillStyle = '#9bb8d4';
+          ctx.fillStyle = '#b59f80';
           ctx.font = '6.5px "Silkscreen", monospace';
           ctx.fillText(
             `Slot ${saved.slot + 1} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
             bx + 34,
             curY + Math.round(hSlots * 0.80),
-            btnW - 40
+            btnW - 42
           );
         } else {
           ctx.textAlign = 'center';
-          ctx.fillStyle = '#cfe2f2';
+          ctx.fillStyle = '#dfd1b8';
           ctx.font = 'bold 7.5px "Silkscreen", monospace';
-          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 16);
-          ctx.fillStyle = '#8097ad';
+          ctx.fillText(`${t('slots_btn')} (0/${MAX_SAVE_SLOTS})`, cx, curY + Math.round(hSlots * 0.44), btnW - 18);
+          ctx.fillStyle = '#927f66';
           ctx.font = '6.5px "Silkscreen", monospace';
-          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.80), btnW - 16);
+          ctx.fillText(t('no_save'), cx, curY + Math.round(hSlots * 0.80), btnW - 18);
         }
         this.addHit('login_slots', bx, curY, btnW, hSlots);
         curY += hSlots + gap;
 
-        // 3. CO-OP ONLINE | WIKI DO JOGO (side-by-side!)
-        ctx.fillStyle = 'rgba(17, 42, 32, 0.95)';
-        ctx.fillRect(bx, curY, halfW, hRow);
-        ctx.strokeStyle = '#6fe87b';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hRow - 1);
+        // 3. CO-OP ONLINE | WIKI DO JOGO (side-by-side carved bronze oak)
+        drawRunicWoodBtn(bx, curY, halfW, hRow, 'standard');
+        drawCrossedSwordsIcon(bx + 7, curY + Math.round((hRow - 9) / 2));
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#b4ffb9';
-        ctx.font = 'bold 7.2px "Silkscreen", monospace';
-        ctx.fillText('⚔ CO-OP ONLINE', bx + halfW / 2, curY + Math.round(hRow * 0.65), halfW - 10);
+        ctx.fillStyle = '#efe2c8';
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        ctx.fillText('CO-OP ONLINE', bx + halfW / 2 + 6, curY + Math.round(hRow * 0.65), halfW - 22);
         this.addHit('login_coop', bx, curY, halfW, hRow);
 
-        ctx.fillStyle = 'rgba(18, 34, 58, 0.96)';
-        ctx.fillRect(rightX, curY, rightW, hRow);
-        ctx.strokeStyle = '#84c5ff';
-        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hRow - 1);
-        drawBookIcon(rightX + 6, curY + Math.round((hRow - 8) / 2));
+        drawRunicWoodBtn(rightX, curY, rightW, hRow, 'standard');
+        drawBookIcon(rightX + 7, curY + Math.round((hRow - 8) / 2));
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#e6f5ff';
-        ctx.font = 'bold 7.2px "Silkscreen", monospace';
+        ctx.fillStyle = '#efe2c8';
+        ctx.font = 'bold 7px "Silkscreen", monospace';
         ctx.fillText('WIKI DO JOGO', rightX + rightW / 2 + 6, curY + Math.round(hRow * 0.65), rightW - 22);
         this.addHit('login_wiki', rightX, curY, rightW, hRow);
         curY += hRow + groupGap;
 
+        // Carved bronze divider between Game Actions and Community/Rewards
+        drawRunicDivider(bx, curY - Math.round(groupGap / 2), btnW);
+
         // 4. AVALIAR (+3) | WHATSAPP (+3)
-        ctx.fillStyle = alreadyAnswered ? 'rgba(16, 26, 38, 0.90)' : 'rgba(15, 36, 48, 0.95)';
-        ctx.fillRect(bx, curY, halfW, hRow);
-        ctx.strokeStyle = alreadyAnswered ? 'rgba(130, 175, 205, 0.55)' : '#5ce1e6';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, halfW - 1, hRow - 1);
-        this.drawPixelStar(ctx, bx + 10, curY + hRow / 2, 1, true);
+        drawRunicWoodBtn(bx, curY, halfW, hSub, 'subtle');
+        this.drawPixelStar(ctx, bx + 10, curY + hSub / 2, 1, !alreadyAnswered);
         if (!alreadyAnswered) {
-          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hRow / 2, 1, w.elapsed);
+          this.drawPixelDiamondIcon(ctx, bx + halfW - 10, curY + hSub / 2, 1, w.elapsed);
         }
         ctx.textAlign = 'center';
-        ctx.fillStyle = alreadyAnswered ? '#b7d4e8' : '#b8f7ff';
-        ctx.font = 'bold 6.6px "Silkscreen", monospace';
+        ctx.fillStyle = alreadyAnswered ? '#9d8d76' : '#d6c7ad';
+        ctx.font = 'bold 6.5px "Silkscreen", monospace';
         ctx.fillText(
           alreadyAnswered ? `${t('rate_short_btn')} ✓` : `${t('rate_short_btn')} +3`,
           bx + halfW / 2,
-          curY + Math.round(hRow * 0.65),
+          curY + Math.round(hSub * 0.65),
           halfW - 26
         );
-        this.addHit('login_feedback', bx, curY, halfW, hRow);
+        this.addHit('login_feedback', bx, curY, halfW, hSub);
 
-        ctx.fillStyle = 'rgba(11, 44, 27, 0.95)';
-        ctx.fillRect(rightX, curY, rightW, hRow);
-        ctx.strokeStyle = '#25d366';
-        ctx.strokeRect(rightX + 0.5, curY + 0.5, rightW - 1, hRow - 1);
-        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hRow - 11) / 2));
+        drawRunicWoodBtn(rightX, curY, rightW, hSub, 'subtle');
+        this.drawPixelWhatsAppIcon(ctx, rightX + 6, curY + Math.round((hSub - 11) / 2));
         if (!waClaimed) {
-          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hRow / 2, 1, w.elapsed);
+          this.drawPixelDiamondIcon(ctx, rightX + rightW - 9, curY + hSub / 2, 1, w.elapsed);
         }
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#b8ffd2';
-        ctx.font = 'bold 6.5px "Silkscreen", monospace';
+        ctx.fillStyle = waClaimed ? '#9d8d76' : '#d6c7ad';
+        ctx.font = 'bold 6.4px "Silkscreen", monospace';
         ctx.fillText(
           waClaimed ? `${t('whatsapp_btn')} ✓` : `${t('whatsapp_btn')} +3`,
           rightX + rightW / 2 + (waClaimed ? 5 : 2),
-          curY + Math.round(hRow * 0.65),
+          curY + Math.round(hSub * 0.65),
           rightW - 26
         );
-        this.addHit('login_whatsapp', rightX, curY, rightW, hRow);
-        curY += hRow + gap;
+        this.addHit('login_whatsapp', rightX, curY, rightW, hSub);
+        curY += hSub + gap;
 
         // 5. CONVIDE AMIGOS
-        ctx.fillStyle = 'rgba(17, 36, 58, 0.95)';
-        ctx.fillRect(bx, curY, btnW, hRow);
-        ctx.strokeStyle = '#efc462';
-        ctx.strokeRect(bx + 0.5, curY + 0.5, btnW - 1, hRow - 1);
-        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hRow / 2, 1, w.elapsed);
-        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hRow / 2, 1, w.elapsed + 1.2);
+        drawRunicWoodBtn(bx, curY, btnW, hSub, 'subtle');
+        this.drawPixelDiamondIcon(ctx, bx + 12, curY + hSub / 2, 1, w.elapsed);
+        this.drawPixelDiamondIcon(ctx, bx + btnW - 12, curY + hSub / 2, 1, w.elapsed + 1.2);
         ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffe999';
-        ctx.font = 'bold 7.2px "Silkscreen", monospace';
-        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hRow * 0.65), btnW - 34);
-        this.addHit('login_invite', bx, curY, btnW, hRow);
+        ctx.fillStyle = '#dfd0b3';
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        ctx.fillText(t('invite_btn'), cx, curY + Math.round(hSub * 0.65), btnW - 36);
+        this.addHit('login_invite', bx, curY, btnW, hSub);
       }
     }
 
