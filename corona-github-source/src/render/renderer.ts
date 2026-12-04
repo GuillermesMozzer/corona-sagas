@@ -8667,13 +8667,6 @@ export class PixelRenderer {
         ctx.font = 'bold 7.5px "Silkscreen", monospace';
         ctx.fillText(`${Math.ceil(cd)}s`, jx, jy + 3);
         ctx.textAlign = 'left';
-      } else if (!isMobileHud) {
-        // Tiny keyboard badge beneath the weapon attack icon for desktop players
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(215, 228, 242, 0.85)';
-        ctx.font = 'bold 4.8px "Silkscreen", monospace';
-        ctx.fillText('CTRL', jx, by + size + 8);
-        ctx.textAlign = 'left';
       }
       ctx.restore();
     }
@@ -8887,13 +8880,6 @@ export class PixelRenderer {
         ctx.fillStyle = '#edf5ff';
         ctx.font = 'bold 7.5px "Silkscreen", monospace';
         ctx.fillText(`${Math.ceil(mCd)}s`, mx, my + 3);
-        ctx.textAlign = 'left';
-      } else if (!isMobileHud) {
-        // Tiny keyboard badge beneath the mount buff icon for desktop players
-        ctx.textAlign = 'center';
-        ctx.fillStyle = 'rgba(215, 228, 242, 0.85)';
-        ctx.font = 'bold 4.8px "Silkscreen", monospace';
-        ctx.fillText('SHIFT', mx, mby + size + 8);
         ctx.textAlign = 'left';
       }
       ctx.restore();
