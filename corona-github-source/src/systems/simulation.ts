@@ -957,6 +957,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
   w.fireTrails = [];
   w.lightningBolts = [];
   w.activePrompt = null;
+  w.priorityShopKind = null;
   w.timeOfDay = 0.04;
   w.isNight = false;
   w.nightWaveStage = 0;
@@ -3396,8 +3397,37 @@ export function togglePriorityTask(w: WorldState, kind: BuilderTaskKind, id: num
 }
 
 /**
+ * Toggles priority on a recruitment tool shop (strictly one shop can be prioritized at a time).
+ * Incoming recruited peasants will fetch tools from the prioritized shop first until its stock hits 0.
+ */
+export function togglePriorityShop(w: WorldState, kind: ToolShopKind): boolean {
+  if (w.mode !== 'playing') return false;
+  const shop = w.shops.find((s) => s.kind === kind);
+  if (!shop || !isShopUnlocked(w, shop.kind)) return false;
+
+  if (w.priorityShopKind === kind) {
+    w.priorityShopKind = null;
+    sound.playCoinDrop();
+    return true;
+  }
+
+  w.priorityShopKind = kind;
+  w.selectedVillagerId = null;
+  const side: -1 | 1 = shop.x < getCenterX(w) ? -1 : 1;
+  sound.playOrder(side);
+  spawnBurst(w, shop.x, GROUND_Y - 34, 10, '#ffe066', 'spark', 36);
+  w.commandFeedback = {
+    mode: 'build',
+    side,
+    text: '▼ TENDA PRIORITÁRIA!',
+    timer: 1.5,
+  };
+  return true;
+}
+
+/**
  * Finds the nearest already-ordered builder task (construction, marked tree/rock/mine/yggdrasil)
- * near the monarch and marks/toggles it as the prioritized task (equivalent to clicking it).
+ * or unlocked tool shop near the monarch and marks/toggles it as prioritized.
  */
 export function prioritizeNearestTask(w: WorldState, monarchIndex = 0): boolean {
   if (w.mode !== 'playing') return false;
@@ -3457,6 +3487,21 @@ export function prioritizeNearestTask(w: WorldState, monarchIndex = 0): boolean 
       bestDist = d;
       best = cand;
     }
+  }
+
+  let bestShop: ToolShopKind | null = null;
+  let bestShopDist = 28;
+  for (const shop of w.shops) {
+    if (!isShopUnlocked(w, shop.kind)) continue;
+    const d = Math.abs(shop.x - m.x);
+    if (d <= bestShopDist) {
+      bestShopDist = d;
+      bestShop = shop.kind;
+    }
+  }
+
+  if (bestShop && (!best || bestShopDist < bestDist)) {
+    return togglePriorityShop(w, bestShop);
   }
   if (!best) return false;
   return togglePriorityTask(w, best.kind, best.id);
@@ -6460,9 +6505,14 @@ function updateVillagers(w: WorldState, dt: number): void {
       // Finish delivering any coins already carried to the Banker first so no gold is lost
       if (v.carriedCoins > 0 && deliverCarriedCoinsToBanker(w, v, dt)) continue;
 
-      const stockedShop = w.shops
-        .filter((s) => isShopUnlocked(w, s.kind) && s.stock > 0)
-        .sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x))[0];
+      const prioShop = w.priorityShopKind
+        ? w.shops.find((s) => s.kind === w.priorityShopKind && isShopUnlocked(w, s.kind) && s.stock > 0) ?? null
+        : null;
+      const stockedShop =
+        prioShop ??
+        w.shops
+          .filter((s) => isShopUnlocked(w, s.kind) && s.stock > 0)
+          .sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x))[0];
 
       if (stockedShop) {
         v.state = 'seeking_tool';

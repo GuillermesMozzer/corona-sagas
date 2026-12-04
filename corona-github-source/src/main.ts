@@ -108,6 +108,7 @@ import {
   showBanner,
   stepWorld,
   summonOrDismissSpiritAdvisor,
+  togglePriorityShop,
   togglePriorityTask,
   triggerCoinDrop,
   triggerElderPower,
@@ -115,7 +116,7 @@ import {
   triggerMountPower,
   withdrawFromBanker,
 } from './systems/simulation';
-import { getSeasonTransitionHudAlpha, type BuilderTaskKind, type CommandMode, type InputState, type WorldState } from './types';
+import { getSeasonTransitionHudAlpha, type BuilderTaskKind, type CommandMode, type InputState, type ToolShopKind, type WorldState } from './types';
 import { createInitialWorld, getSavedDifficulty, saveDayHalfMinutes, saveDifficulty } from './world/initWorld';
 import { ISLAND_DEFINITIONS } from './world/islands';
 
@@ -2016,6 +2017,14 @@ function handleCanvasHit(hitId: string): boolean {
         sound.playCoinDrop();
       }
       return true;
+    }
+    if (hitId.startsWith('shop_prio_')) {
+      const kind = hitId.slice('shop_prio_'.length) as ToolShopKind;
+      if (togglePriorityShop(world, kind)) {
+        ptrMoveSide = 0;
+        ptrSprint = false;
+        return true;
+      }
     }
     if (hitId.startsWith('task_prio_')) {
       const rest = hitId.slice('task_prio_'.length);

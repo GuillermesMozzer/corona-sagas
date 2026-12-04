@@ -4991,6 +4991,11 @@ export class PixelRenderer {
       const sx = Math.round(shop.x - camX);
       if (sx < -32 || sx > this.viewW + 32) continue;
 
+      const isPriorityShop = w.priorityShopKind === shop.kind;
+      if (w.mode === 'playing') {
+        this.addHit(`shop_prio_${shop.kind}`, sx - 15, GROUND_Y - 40 + this.worldOffsetY, 30, 42);
+      }
+
       // Wooden signboard mounted above the tent with the respective tool pixel icon!
       const signX = sx - 8;
       const signY = GROUND_Y - 38;
@@ -4998,8 +5003,8 @@ export class PixelRenderer {
       ctx.fillStyle = '#4e3524';
       ctx.fillRect(sx - 5, GROUND_Y - 27, 2, 4);
       ctx.fillRect(sx + 3, GROUND_Y - 27, 2, 4);
-      // Wooden plaque border & oak plank fill
-      ctx.fillStyle = '#3b2414';
+      // Wooden plaque border & oak plank fill (gold rim when prioritized!)
+      ctx.fillStyle = isPriorityShop ? '#ffe066' : '#3b2414';
       ctx.fillRect(signX - 1, signY - 1, 18, 14);
       ctx.fillStyle = '#7c5230';
       ctx.fillRect(signX, signY, 16, 12);
@@ -5008,11 +5013,15 @@ export class PixelRenderer {
       ctx.fillStyle = '#5e3c20';
       ctx.fillRect(signX, signY + 10, 16, 2);
       // Tiny iron corner nails
-      ctx.fillStyle = '#c8d4e0';
+      ctx.fillStyle = isPriorityShop ? '#fff6b8' : '#c8d4e0';
       ctx.fillRect(signX + 1, signY + 1, 1, 1);
       ctx.fillRect(signX + 14, signY + 1, 1, 1);
       // Respective tool pixel icon centered on the wooden sign
       this.drawPixelIcon(ctx, shop.kind, sx - 4, signY + 2);
+
+      if (isPriorityShop) {
+        this.drawPriorityDownArrow(ctx, w, sx, signY - 5);
+      }
 
       // Tent wooden poles & clan-colored awning
       ctx.fillStyle = '#4e3524';

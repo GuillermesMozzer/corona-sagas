@@ -134,6 +134,7 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
   state.hasOrderedVillager = state.hasOrderedVillager ?? (state.day > 1);
   state.nextOrderSeq = state.nextOrderSeq ?? 1;
   state.priorityTask = state.priorityTask ?? null;
+  state.priorityShopKind = state.priorityShopKind ?? null;
   state.discoveredHud = state.discoveredHud ?? {};
   state.completedActionClasses = state.completedActionClasses ?? {};
   if (state.appearance) {

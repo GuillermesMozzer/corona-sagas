@@ -1059,6 +1059,7 @@ export interface WorldState {
   hasOrderedVillager?: boolean;
   nextOrderSeq?: number;
   priorityTask?: PriorityTaskRef | null;
+  priorityShopKind?: ToolShopKind | null;
   discoveredHud?: DiscoveredHudItems;
   completedActionClasses?: Record<string, boolean>;
   localPlayerUid?: string;
