@@ -19,6 +19,7 @@ import {
   type BuilderTaskKind,
   type Coin,
   type CommandMode,
+  type Elder,
   type ElderId,
   type ElementalStaffId,
   type Enemy,
@@ -2824,7 +2825,9 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       showBanner(
         w,
         `${def.name.toUpperCase()} MONTOU NO CAVALO!`,
-        `${def.powerName}: pressione [G] ou toque no botão · ${def.canLeaveWalls ? 'Pode sair dos muros!' : 'Fica dentro dos muros.'}`,
+        elder.id === 'builder_elder'
+          ? 'Aproxime-se de construções para acelerar obras e ver dicas · [G] desmonta como Gerente de Obras'
+          : `${def.powerName}: pressione [G] · ${def.canLeaveWalls ? 'Pode sair dos muros!' : 'Fica dentro dos muros.'}`,
         def.accentColor
       );
       saveCampaign(w);
@@ -4791,40 +4794,24 @@ export function triggerElderPower(w: WorldState, monarchIndex = 0): boolean {
     return converted;
   }
 
-  // 3. ANCIÃO DAS OBRAS — Repara muros/torres (+35% HP) e acelera obras ativas!
+  // 3. ANCIÃO DAS OBRAS — Desmonta para atuar como Gerente de Obras autônomo (montado ativa por proximidade!)
   if (elder.id === 'builder_elder') {
-    elder.activeCooldown = def.powerCooldown;
-    let boosted = 0;
-    for (const wall of w.walls) {
-      if (wall.level > 0 && !wall.destroyed && wall.hp < wall.maxHp) {
-        wall.hp = Math.min(wall.maxHp, wall.hp + Math.round(wall.maxHp * 0.35));
-        spawnBurst(w, wall.x, GROUND_Y - 18, 10, def.accentColor, 'spark', 40);
-        boosted++;
-      }
-      if (wall.underConstruction) {
-        wall.buildProgress = Math.min(0.98, wall.buildProgress + 0.35);
-        boosted++;
-      }
-    }
-    for (const tw of w.towers) {
-      if (tw.level > 0 && !tw.destroyed && tw.hp < tw.maxHp) {
-        tw.hp = Math.min(tw.maxHp, tw.hp + Math.round(tw.maxHp * 0.35));
-        spawnBurst(w, tw.x, GROUND_Y - 20, 10, def.accentColor, 'spark', 40);
-        boosted++;
-      }
-      if (tw.underConstruction) {
-        tw.buildProgress = Math.min(0.98, tw.buildProgress + 0.35);
-        boosted++;
-      }
-    }
-    sound.playBuildComplete();
-    spawnBurst(w, m.x, GROUND_Y - 20, 20, def.accentColor, 'spark', 58);
+    const safe = getKingdomSafeBounds(w);
+    elder.state = 'walking';
+    elder.ridingMonarchId = null;
+    m.ridingElderId = null;
+    elder.x = Math.max(safe.left, Math.min(safe.right, m.x));
+    elder.targetX = elder.x;
+    elder.vx = 0;
+    elder.managerBubbleText = 'Gerente ativo!';
+    elder.managerBubbleTimer = 2.6;
+    w.builderElderTip = null;
+    sound.playCoinDrop(elder.x);
+    spawnBurst(w, elder.x, GROUND_Y - 18, 16, def.accentColor, 'spark', 46);
     showBanner(
       w,
-      'MESTRE DAS OBRAS!',
-      boosted > 0
-        ? 'Muralhas e torres reforçadas (+35%) e construções aceleradas!'
-        : 'Aproxime-se de Muros, Torres, Fazendas ou do Reino (Nv.4+) para evoluí-los!',
+      'ANCIÃO DAS OBRAS — GERENTE ATIVO!',
+      'Coordenando pedreiros, marcando madeira/pedra e acelerando reformas automaticamente!',
       def.accentColor
     );
     return true;
@@ -4938,17 +4925,286 @@ export function triggerElderPower(w: WorldState, monarchIndex = 0): boolean {
   return false;
 }
 
+/**
+ * Computes a contextual construction upgrade tip when the Builder Elder is mounted behind the Monarch.
+ */
+function computeBuilderElderTip(w: WorldState, m: Monarch): string | null {
+  const maxDist = 66;
+  let bestDist = maxDist;
+  let tip: string | null = null;
+
+  // 1. Kingdom Hall
+  const hallDist = Math.abs(m.x - w.hall.x);
+  if (hallDist < bestDist) {
+    bestDist = hallDist;
+    const maxCap = getIslandMaxKingdomLevel(w);
+    if (w.hall.underConstruction) {
+      tip = `Obra do Reino Nv.${w.hall.targetLevel ?? w.hall.level + 1} acelerada por mim!`;
+    } else if (w.hall.level >= MAX_KINGDOM_LEVEL) {
+      tip = 'Salão Real no nível máximo (Nv.10)!';
+    } else if (w.hall.level >= maxCap) {
+      tip =
+        w.currentIsland === 1
+          ? 'Ilha I chega ao Nv.2 · Erga o Drakkar e zarpe para evoluir mais!'
+          : 'Ative os altares de Construção e Forja desta ilha para liberar o próximo nível!';
+    } else {
+      const nextLv = w.hall.level + 1;
+      const cost = getHallUpgradeResourceCost(w.hall.level, w.currentIsland);
+      const oreNeeded = nextLv >= 7 ? 2 : nextLv >= 4 ? 1 : 0;
+      const metal = PRECIOUS_METALS[getIslandMetalId(w.currentIsland)];
+      const oreHave = w.resources.preciousOres?.[metal.id] ?? 0;
+      if (oreNeeded > 0 && oreHave < oreNeeded) {
+        tip = `Reino Nv.${nextLv}: minere ${oreNeeded - oreHave} ${metal.name} na mina para evoluir!`;
+      } else if (cost.iron > 0 && w.resources.iron < cost.iron) {
+        tip = `Reino Nv.${nextLv}: funda mais ${cost.iron - w.resources.iron} Ferro na Forja!`;
+      } else if (w.resources.wood < cost.wood || w.resources.stone < cost.stone) {
+        tip = `Reino Nv.${nextLv}: junte ${cost.wood} Madeiras e ${cost.stone} Pedras para subir de nível!`;
+      } else {
+        tip = `Reino pronto p/ Nv.${nextLv}! Invista ${cost.coins} moedas · [G] me desmonta p/ gerenciar!`;
+      }
+    }
+  }
+
+  // 2. Walls
+  for (const wall of w.walls) {
+    const d = Math.abs(m.x - wall.x);
+    if (d < bestDist) {
+      bestDist = d;
+      if (wall.underConstruction) {
+        tip = `Muro em obra p/ Nv.${wall.targetLevel}: acelerando os pedreiros!`;
+      } else if (wall.destroyed) {
+        tip = 'Muro caído! Pague para reconstruir ou me desmonte [G] para reformar automático!';
+      } else if (wall.level > 0 && wall.hp < wall.maxHp) {
+        tip = 'Muro avariado! Reparando a estrutura automaticamente...';
+      } else if (wall.level === 0) {
+        tip = 'Terreno de muralha: erga o muro para proteger o reino e estender as cercas!';
+      } else if (wall.level < w.hall.level) {
+        const nextLv = wall.level + 1;
+        const wCost = getWallUpgradeResourceCost(wall.level, w.hall.level, false, wall.previousLevel, w.currentIsland);
+        const pal = getTierMaterialPalette(nextLv);
+        tip = `Muro Nv.${wall.level} → Nv.${nextLv} (${pal.name}): ${wCost.coins}🪙 ${wCost.wood} Mad ${wCost.stone} Ped${wCost.iron > 0 ? ` ${wCost.iron} Fer` : ''}`;
+      } else {
+        tip = `Muro Nv.${wall.level} no limite do Reino · Evolua o Salão para reforçar ainda mais!`;
+      }
+    }
+  }
+
+  // 3. Archer Towers
+  for (const tw of w.towers) {
+    const d = Math.abs(m.x - tw.x);
+    if (d < bestDist) {
+      bestDist = d;
+      if (tw.underConstruction) {
+        tip = `Torre em obra p/ Nv.${tw.targetLevel}: acelerando a construção!`;
+      } else if (tw.destroyed) {
+        tip = 'Torre derrubada! Reconstrua para recolocar seus arqueiros no alto!';
+      } else if (tw.level > 0 && tw.hp < tw.maxHp) {
+        tip = 'Torre danificada! Aplicando reparos rápidos...';
+      } else if (tw.level === 0) {
+        tip = 'Construa esta Torre para posicionar arqueiros com alcance elevado!';
+      } else if (tw.level < w.hall.level) {
+        const nextLv = tw.level + 1;
+        const nextCap = getTowerArcherCap(nextLv);
+        tip = `Torre Nv.${tw.level} → Nv.${nextLv}: aumenta altura e suporta até ${nextCap} arqueiro(s)!`;
+      } else {
+        tip = `Torre Nv.${tw.level} no máximo atual · Evolua o Reino para ampliar!`;
+      }
+    }
+  }
+
+  // 4. Farms
+  for (const farm of w.farms) {
+    const d = Math.abs(m.x - farm.x);
+    if (d < bestDist) {
+      bestDist = d;
+      if (!isFarmsUnlocked(w)) {
+        tip = 'Evolua o Reino para Nv.2 para liberar Fazendas e colheitas diárias!';
+      } else if (farm.underConstruction) {
+        tip = 'Fazenda em ampliação: acelerando a obra!';
+      } else if (farm.level === 0) {
+        tip = 'Erga a Fazenda para seus fazendeiros gerarem moedas todos os dias!';
+      } else if (farm.level < w.hall.level) {
+        tip = `Fazenda Nv.${farm.level} → Nv.${farm.level + 1}: comporta mais fazendeiros e rende mais moedas!`;
+      } else {
+        tip = `Fazenda Nv.${farm.level} no nível máximo do Reino!`;
+      }
+    }
+  }
+
+  // 5. Storage Warehouses
+  for (const wh of w.warehouses ?? []) {
+    const d = Math.abs(m.x - wh.x);
+    if (d < bestDist) {
+      bestDist = d;
+      const rName = wh.kind === 'wood' ? 'Madeira' : wh.kind === 'stone' ? 'Pedra' : 'Ferro';
+      if (wh.underConstruction) {
+        tip = `Armazém de ${rName} em obra: acelerando ampliação!`;
+      } else if (wh.level >= MAX_WAREHOUSE_LEVEL) {
+        tip = `Armazém de ${rName} no nível máximo (${getResourceStorageCap(w, wh.kind)})!`;
+      } else {
+        const nextCap = getWarehouseCapacityForLevel(wh.kind, wh.level + 1);
+        tip = `Armazém de ${rName} Nv.${wh.level} → Nv.${wh.level + 1}: amplia limite p/ ${nextCap}!`;
+      }
+    }
+  }
+
+  // 6. Forge
+  if (w.forge) {
+    const d = Math.abs(m.x - w.forge.x);
+    if (d < bestDist) {
+      bestDist = d;
+      if (w.forge.underConstruction) {
+        tip = 'Forja em construção: acelerando os pedreiros!';
+      } else if (!w.forge.built) {
+        tip = 'Construa a Forja para transformar Madeira + Pedra em Ferro!';
+      } else {
+        tip = `Forja pronta! Pague 1🪙 (3 Mad + 3 Ped) para fundir +${getForgeIronOutput(w)} Ferro!`;
+      }
+    }
+  }
+
+  // 7. Boat & Dock
+  const boatDist = Math.abs(m.x - w.boat.x);
+  if (boatDist < bestDist) {
+    bestDist = boatDist;
+    if (w.boat.underConstruction) {
+      tip = 'Drakkar em construção: acelerando o casco!';
+    } else if (!w.boat.built) {
+      tip = 'Construa o Drakkar para levar tropas e até 30 Madeiras + 30 Pedras!';
+    } else if (w.dock.required && !w.dock.built) {
+      tip = w.dock.underConstruction
+        ? 'Porto em construção: acelerando o cais!'
+        : 'Construa o Porto ao lado (com Ferro da Forja) para navegar novamente!';
+    }
+  }
+
+  // 8. Brewery Camp
+  for (const camp of w.camps) {
+    if (!camp.isBrewerySite) continue;
+    const d = Math.abs(m.x - camp.x);
+    if (d < bestDist) {
+      bestDist = d;
+      if (camp.breweryUnderConstruction) {
+        tip = 'Cervejaria em obra: acelerando construção!';
+      } else if (!camp.isBrewery) {
+        tip = 'Transforme em Cervejaria para atrair errantes de ambos os lados!';
+      }
+    }
+  }
+
+  return tip;
+}
+
+/**
+ * Accelerates nearby active constructions and repairs damaged walls/towers around the Builder Elder.
+ * Returns true if he actively boosted or repaired something this frame.
+ */
+function applyBuilderElderProximityAura(
+  w: WorldState,
+  elderX: number,
+  dt: number,
+  isMounted: boolean
+): boolean {
+  const reach = isMounted ? 76 : 58;
+  const buildBoost = dt * (isMounted ? 0.14 : 0.09);
+  const repairRate = dt * (isMounted ? 34 : 26);
+  let helped = false;
+
+  if (w.hall.underConstruction && Math.abs(w.hall.x - elderX) <= reach) {
+    w.hall.buildProgress = Math.min(0.99, (w.hall.buildProgress ?? 0) + buildBoost);
+    helped = true;
+  }
+  for (const wall of w.walls) {
+    if (Math.abs(wall.x - elderX) > reach) continue;
+    if (wall.underConstruction) {
+      wall.buildProgress = Math.min(0.99, wall.buildProgress + buildBoost);
+      helped = true;
+    } else if (wall.level > 0 && !wall.destroyed && wall.hp < wall.maxHp) {
+      wall.hp = Math.min(wall.maxHp, wall.hp + repairRate);
+      helped = true;
+    }
+  }
+  for (const tw of w.towers) {
+    if (Math.abs(tw.x - elderX) > reach) continue;
+    if (tw.underConstruction) {
+      tw.buildProgress = Math.min(0.99, tw.buildProgress + buildBoost);
+      helped = true;
+    } else if (tw.level > 0 && !tw.destroyed && tw.hp < tw.maxHp) {
+      tw.hp = Math.min(tw.maxHp, tw.hp + repairRate);
+      helped = true;
+    }
+  }
+  for (const farm of w.farms) {
+    if (farm.underConstruction && Math.abs(farm.x - elderX) <= reach) {
+      farm.buildProgress = Math.min(0.99, farm.buildProgress + buildBoost);
+      helped = true;
+    }
+  }
+  for (const wh of w.warehouses ?? []) {
+    if (wh.underConstruction && Math.abs(wh.x - elderX) <= reach) {
+      wh.buildProgress = Math.min(0.99, wh.buildProgress + buildBoost);
+      helped = true;
+    }
+  }
+  if (w.forge && w.forge.underConstruction && !w.forge.built && Math.abs(w.forge.x - elderX) <= reach) {
+    w.forge.buildProgress = Math.min(0.99, w.forge.buildProgress + buildBoost);
+    helped = true;
+  }
+  if (w.boat.underConstruction && !w.boat.built && Math.abs(w.boat.x - elderX) <= reach) {
+    w.boat.buildProgress = Math.min(0.99, w.boat.buildProgress + buildBoost);
+    helped = true;
+  }
+  if (w.dock.underConstruction && !w.dock.built && Math.abs(w.dock.x - elderX) <= reach) {
+    w.dock.buildProgress = Math.min(0.99, w.dock.buildProgress + buildBoost);
+    helped = true;
+  }
+  for (const camp of w.camps) {
+    if (camp.breweryUnderConstruction && !camp.isBrewery && Math.abs(camp.x - elderX) <= reach) {
+      camp.breweryBuildProgress = Math.min(0.99, (camp.breweryBuildProgress ?? 0) + buildBoost);
+      helped = true;
+    }
+  }
+
+  return helped;
+}
+
+/**
+ * Draws coins from the Builder Elder's manager pouch first, falling back directly to the Kingdom Bank.
+ */
+function spendBuilderElderCoins(w: WorldState, elder: Elder, amount: number): boolean {
+  if (amount <= 0) return true;
+  const pouch = elder.managerCoins ?? 0;
+  const bankAvail = w.hall.level >= 2 ? Math.max(0, Math.floor(w.banker.balance)) : 0;
+  if (pouch + bankAvail < amount) return false;
+  const fromPouch = Math.min(pouch, amount);
+  elder.managerCoins = pouch - fromPouch;
+  const fromBank = amount - fromPouch;
+  if (fromBank > 0) {
+    w.banker.balance = Math.max(0, w.banker.balance - fromBank);
+  }
+  return true;
+}
+
 function updateElders(w: WorldState, dt: number): void {
   const elders = w.elders;
-  if (!elders || elders.length === 0) return;
+  if (!elders || elders.length === 0) {
+    w.builderElderTip = null;
+    return;
+  }
 
   const safe = getKingdomSafeBounds(w);
   const cx = getCenterX(w);
+  let activeBuilderTip: string | null = null;
 
   for (const elder of elders) {
     elder.activeCooldown = Math.max(0, elder.activeCooldown - dt);
     elder.animTime += dt * (Math.abs(elder.vx) > 4 ? 7 : 2.2);
     elder.abilityTimer -= dt;
+    elder.managerActionTimer = Math.max(0, (elder.managerActionTimer ?? 0) - dt);
+    if ((elder.managerBubbleTimer ?? 0) > 0) {
+      elder.managerBubbleTimer = Math.max(0, (elder.managerBubbleTimer ?? 0) - dt);
+      if (elder.managerBubbleTimer <= 0) elder.managerBubbleText = null;
+    }
 
     if (!elder.rescued) {
       elder.state = 'cottage';
@@ -4992,6 +5248,18 @@ function updateElders(w: WorldState, dt: number): void {
         continue;
       }
 
+      // Mounted Builder Elder: contextual proximity effect + live upgrade tips near any construction!
+      if (elder.id === 'builder_elder') {
+        const helped = applyBuilderElderProximityAura(w, m.x, dt, true);
+        if (helped && elder.abilityTimer <= 0) {
+          elder.abilityTimer = 0.85;
+          spawnBurst(w, m.x, GROUND_Y - 22, 4, ELDER_DEFS.builder_elder.accentColor, 'spark', 28);
+        }
+        if (m === w.monarchs[0]) {
+          activeBuilderTip = computeBuilderElderTip(w, m);
+        }
+      }
+
       // Subtle riding ambiance for Bard
       if (elder.id === 'bard' && elder.abilityTimer <= 0) {
         elder.abilityTimer = 2.4;
@@ -5000,7 +5268,302 @@ function updateElders(w: WorldState, dt: number): void {
       continue;
     }
 
-    // Rescued Elder walking safely inside the kingdom walls!
+    // --- DISMOUNTED BUILDER ELDER: AUTONOMOUS GERENTE DE OBRAS! ---
+    if (elder.id === 'builder_elder') {
+      const minX = Math.min(safe.left, cx - 60);
+      const maxX = Math.max(safe.right, cx + 60);
+      const helpedNearby = applyBuilderElderProximityAura(w, elder.x, dt, false);
+      if (helpedNearby && elder.abilityTimer <= 0) {
+        elder.abilityTimer = 1.0;
+        spawnBurst(w, elder.x, GROUND_Y - 18, 4, ELDER_DEFS.builder_elder.accentColor, 'spark', 26);
+        if (!elder.managerBubbleText) {
+          elder.managerBubbleText = 'Acelerando!';
+          elder.managerBubbleTimer = 1.6;
+        }
+      }
+
+      // 1. Collect dropped player coins nearby to fund autonomous works
+      const nearbyDroppedCoin =
+        (elder.managerCoins ?? 0) < 30
+          ? w.coins
+              .filter(
+                (c) =>
+                  c.fromMonarch &&
+                  c.pickupDelay <= 0 &&
+                  c.x >= minX - 24 &&
+                  c.x <= maxX + 24 &&
+                  Math.abs(c.x - elder.x) < 110
+              )
+              .sort((a, b) => Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0] ?? null
+          : null;
+
+      // 2. Active construction sites or damaged defenses inside safe bounds
+      const activeSites: number[] = [];
+      if (w.hall.underConstruction) activeSites.push(w.hall.x);
+      for (const wall of w.walls) {
+        if (wall.x < minX - 20 || wall.x > maxX + 20) continue;
+        if (wall.underConstruction || (wall.level > 0 && !wall.destroyed && wall.hp < wall.maxHp)) {
+          activeSites.push(wall.x);
+        }
+      }
+      for (const tw of w.towers) {
+        if (tw.x < minX - 20 || tw.x > maxX + 20) continue;
+        if (tw.underConstruction || (tw.level > 0 && !tw.destroyed && tw.hp < tw.maxHp)) {
+          activeSites.push(tw.x);
+        }
+      }
+      for (const farm of w.farms) {
+        if (farm.underConstruction) activeSites.push(farm.x);
+      }
+      for (const wh of w.warehouses ?? []) {
+        if (wh.underConstruction) activeSites.push(wh.x);
+      }
+      if (w.forge && w.forge.underConstruction && !w.forge.built) activeSites.push(w.forge.x);
+      if (!w.isNight && w.boat.underConstruction && !w.boat.built) activeSites.push(w.boat.x);
+      if (!w.isNight && w.dock.underConstruction && !w.dock.built) activeSites.push(w.dock.x);
+      for (const camp of w.camps) {
+        if (!w.isNight && camp.breweryUnderConstruction && !camp.isBrewery) activeSites.push(camp.x);
+      }
+      const nearestSiteX =
+        activeSites.length > 0
+          ? activeSites.sort((a, b) => Math.abs(a - elder.x) - Math.abs(b - elder.x))[0]
+          : null;
+
+      // 3. Withdraw directly from the Bank when manager pouch is low
+      const needsBankWithdraw =
+        (elder.managerCoins ?? 0) < 4 && w.hall.level >= 2 && Math.floor(w.banker.balance) >= 2;
+
+      if (elder.x < minX - 18) {
+        moveToward(elder, minX + 16, 44, dt);
+      } else if (elder.x > maxX + 18) {
+        moveToward(elder, maxX - 16, 44, dt);
+      } else if (nearbyDroppedCoin) {
+        moveToward(elder, nearbyDroppedCoin.x, 42, dt);
+      } else if (nearestSiteX !== null) {
+        const clampedSite = Math.max(minX, Math.min(maxX, nearestSiteX));
+        if (Math.abs(elder.x - clampedSite) > 18) {
+          moveToward(elder, clampedSite, 38, dt);
+        } else {
+          elder.vx = 0;
+          elder.facing = nearestSiteX >= elder.x ? 1 : -1;
+        }
+      } else if (needsBankWithdraw) {
+        if (moveToward(elder, w.banker.x, 38, dt)) {
+          const take = Math.min(8, Math.floor(w.banker.balance), 30 - (elder.managerCoins ?? 0));
+          if (take > 0) {
+            w.banker.balance = Math.max(0, w.banker.balance - take);
+            elder.managerCoins = (elder.managerCoins ?? 0) + take;
+            sound.playCoinPickup(w.banker.x);
+            spawnBurst(w, elder.x, GROUND_Y - 16, 8, '#ffe066', 'spark', 36);
+            elder.managerBubbleText = `Banco +${take}`;
+            elder.managerBubbleTimer = 2.0;
+          }
+        }
+      } else {
+        if (Math.abs(elder.x - elder.targetX) < 8 || Math.random() < dt * 0.22) {
+          elder.targetX = minX + 14 + Math.random() * Math.max(24, maxX - minX - 28);
+        }
+        moveToward(elder, elder.targetX, 24, dt);
+      }
+
+      // 4. Autonomous Gerente de Obras actions: auto-mark Trees & Rocks + auto-reform/upgrade!
+      if ((elder.managerActionTimer ?? 0) <= 0 && w.hall.level >= 1) {
+        const hasBuilders = w.villagers.some((v) => v.role === 'builder' && v.state !== 'embarked');
+        const availCoins = (elder.managerCoins ?? 0) + (w.hall.level >= 2 ? Math.floor(w.banker.balance) : 0);
+
+        if (hasBuilders && availCoins >= 1) {
+          let acted = false;
+
+          // 4a. Auto-rebuild fallen walls & towers (reforms!)
+          if (nearestSiteX === null) {
+            const fallenWall = w.walls
+              .filter((wall) => wall.destroyed && !wall.underConstruction)
+              .sort((a, b) => Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0];
+            if (fallenWall) {
+              const cost = getWallUpgradeResourceCost(
+                fallenWall.level,
+                w.hall.level,
+                true,
+                fallenWall.previousLevel,
+                w.currentIsland
+              );
+              if (cost.coins > 0 && hasRequiredMaterials(w, cost) && spendBuilderElderCoins(w, elder, cost.coins)) {
+                consumeMaterials(w, cost);
+                fallenWall.underConstruction = true;
+                fallenWall.buildProgress = 0;
+                fallenWall.targetLevel = Math.max(1, fallenWall.previousLevel || 1);
+                fallenWall.orderedAt = stampOrderSeq(w);
+                elder.targetX = Math.max(minX, Math.min(maxX, fallenWall.x));
+                elder.managerBubbleText = 'Reforma Muro!';
+                elder.managerBubbleTimer = 2.4;
+                sound.playHammer(fallenWall.x);
+                spawnBurst(w, fallenWall.x, GROUND_Y - 16, 10, '#84e8ff', 'spark', 40);
+                acted = true;
+              }
+            }
+          }
+
+          if (!acted && nearestSiteX === null) {
+            const fallenTower = w.towers
+              .filter((tw) => tw.destroyed && !tw.underConstruction)
+              .sort((a, b) => Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0];
+            if (fallenTower) {
+              const cost = getTowerUpgradeResourceCost(
+                fallenTower.level,
+                w.hall.level,
+                true,
+                fallenTower.previousLevel,
+                w.currentIsland
+              );
+              if (cost.coins > 0 && hasRequiredMaterials(w, cost) && spendBuilderElderCoins(w, elder, cost.coins)) {
+                consumeMaterials(w, cost);
+                fallenTower.underConstruction = true;
+                fallenTower.buildProgress = 0;
+                fallenTower.targetLevel = Math.max(1, fallenTower.previousLevel || 1);
+                fallenTower.orderedAt = stampOrderSeq(w);
+                elder.targetX = Math.max(minX, Math.min(maxX, fallenTower.x));
+                elder.managerBubbleText = 'Reforma Torre!';
+                elder.managerBubbleTimer = 2.4;
+                sound.playHammer(fallenTower.x);
+                spawnBurst(w, fallenTower.x, GROUND_Y - 18, 10, '#84e8ff', 'spark', 40);
+                acted = true;
+              }
+            }
+          }
+
+          // 4b. Daytime: automatically point out Trees & Rocks for builders to harvest!
+          if (!acted && !w.isNight) {
+            const mapW = getWorldWidth(w);
+            const leftSafeRes = Math.max(
+              260,
+              ...w.portals.filter((p) => !p.destroyed && p.side === -1).map((p) => p.x + 85)
+            );
+            const rightSafeRes = Math.min(
+              mapW - 260,
+              ...w.portals.filter((p) => !p.destroyed && p.side === 1).map((p) => p.x - 85)
+            );
+            const woodCap = getResourceStorageCap(w, 'wood');
+            const stoneCap = getResourceStorageCap(w, 'stone');
+            const markedTrees = w.trees.filter((tr) => tr.marked && !tr.chopped).length;
+            const markedRocks = w.rocks.filter((r) => r.marked && !r.mined).length;
+
+            const preferStone = w.resources.stone < w.resources.wood && w.resources.stone < stoneCap && markedRocks < 2;
+            if (!preferStone && w.resources.wood < woodCap && markedTrees < 3) {
+              const candTree = w.trees
+                .filter((tr) => !tr.chopped && !tr.marked && tr.x >= leftSafeRes && tr.x <= rightSafeRes)
+                .sort((a, b) => Math.abs(a.x - cx) - Math.abs(b.x - cx))[0];
+              if (candTree && spendBuilderElderCoins(w, elder, 1)) {
+                candTree.marked = true;
+                candTree.orderedAt = stampOrderSeq(w);
+                elder.facing = candTree.x >= elder.x ? 1 : -1;
+                elder.managerBubbleText = 'Produzir Madeira!';
+                elder.managerBubbleTimer = 2.2;
+                sound.playCoinDrop(candTree.x);
+                spawnBurst(w, candTree.x, GROUND_Y - 20, 8, '#84e8ff', 'spark', 36);
+                spawnBurst(w, elder.x, GROUND_Y - 18, 5, '#ffe066', 'spark', 24);
+                acted = true;
+              }
+            }
+            if (!acted && w.resources.stone < stoneCap && markedRocks < 2) {
+              const candRock = w.rocks
+                .filter((r) => !r.mined && !r.marked && r.x >= leftSafeRes && r.x <= rightSafeRes)
+                .sort((a, b) => Math.abs(a.x - cx) - Math.abs(b.x - cx))[0];
+              if (candRock && spendBuilderElderCoins(w, elder, 1)) {
+                candRock.marked = true;
+                candRock.orderedAt = stampOrderSeq(w);
+                elder.facing = candRock.x >= elder.x ? 1 : -1;
+                elder.managerBubbleText = 'Minerar Pedra!';
+                elder.managerBubbleTimer = 2.2;
+                sound.playCoinDrop(candRock.x);
+                spawnBurst(w, candRock.x, GROUND_Y - 14, 8, '#84e8ff', 'spark', 36);
+                spawnBurst(w, elder.x, GROUND_Y - 18, 5, '#ffe066', 'spark', 24);
+                acted = true;
+              }
+            }
+          }
+
+          // 4c. Automatic Improvements: upgrade already-built Walls, Towers or Farms when spare resources & coins exist!
+          if (!acted && nearestSiteX === null) {
+            const woodReserve = 6;
+            const stoneReserve = 6;
+            const hasSpareMats = (c: ResourceCost) =>
+              w.resources.wood >= c.wood + woodReserve &&
+              w.resources.stone >= c.stone + stoneReserve &&
+              w.resources.iron >= c.iron;
+
+            const upWall = w.walls
+              .filter((wall) => !wall.destroyed && !wall.underConstruction && wall.level >= 1 && wall.level < w.hall.level)
+              .sort((a, b) => a.level - b.level || Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0];
+            if (upWall) {
+              const cost = getWallUpgradeResourceCost(upWall.level, w.hall.level, false, upWall.previousLevel, w.currentIsland);
+              if (cost.coins > 0 && hasSpareMats(cost) && spendBuilderElderCoins(w, elder, cost.coins)) {
+                consumeMaterials(w, cost);
+                upWall.underConstruction = true;
+                upWall.buildProgress = 0;
+                upWall.targetLevel = upWall.level + 1;
+                upWall.orderedAt = stampOrderSeq(w);
+                elder.targetX = Math.max(minX, Math.min(maxX, upWall.x));
+                elder.managerBubbleText = `Muro Nv.${upWall.targetLevel}!`;
+                elder.managerBubbleTimer = 2.4;
+                sound.playHammer(upWall.x);
+                spawnBurst(w, upWall.x, GROUND_Y - 18, 10, '#84e8ff', 'spark', 42);
+                acted = true;
+              }
+            }
+
+            if (!acted) {
+              const upTower = w.towers
+                .filter((tw) => !tw.destroyed && !tw.underConstruction && tw.level >= 1 && tw.level < w.hall.level)
+                .sort((a, b) => a.level - b.level || Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0];
+              if (upTower) {
+                const cost = getTowerUpgradeResourceCost(upTower.level, w.hall.level, false, upTower.previousLevel, w.currentIsland);
+                if (cost.coins > 0 && hasSpareMats(cost) && spendBuilderElderCoins(w, elder, cost.coins)) {
+                  consumeMaterials(w, cost);
+                  upTower.underConstruction = true;
+                  upTower.buildProgress = 0;
+                  upTower.targetLevel = upTower.level + 1;
+                  upTower.orderedAt = stampOrderSeq(w);
+                  elder.targetX = Math.max(minX, Math.min(maxX, upTower.x));
+                  elder.managerBubbleText = `Torre Nv.${upTower.targetLevel}!`;
+                  elder.managerBubbleTimer = 2.4;
+                  sound.playHammer(upTower.x);
+                  spawnBurst(w, upTower.x, GROUND_Y - 20, 10, '#84e8ff', 'spark', 42);
+                  acted = true;
+                }
+              }
+            }
+
+            if (!acted && isFarmsUnlocked(w)) {
+              const upFarm = w.farms
+                .filter((f) => !f.underConstruction && f.level >= 1 && f.level < w.hall.level)
+                .sort((a, b) => a.level - b.level || Math.abs(a.x - elder.x) - Math.abs(b.x - elder.x))[0];
+              if (upFarm) {
+                const cost = getFarmUpgradeResourceCost(upFarm.level, w.hall.level, w.currentIsland);
+                if (cost.coins > 0 && hasSpareMats(cost) && spendBuilderElderCoins(w, elder, cost.coins)) {
+                  consumeMaterials(w, cost);
+                  upFarm.underConstruction = true;
+                  upFarm.buildProgress = 0;
+                  upFarm.orderedAt = stampOrderSeq(w);
+                  elder.targetX = Math.max(minX, Math.min(maxX, upFarm.x));
+                  elder.managerBubbleText = `Fazenda Nv.${upFarm.level + 1}!`;
+                  elder.managerBubbleTimer = 2.4;
+                  sound.playHammer(upFarm.x);
+                  spawnBurst(w, upFarm.x, GROUND_Y - 14, 10, '#84e8ff', 'spark', 40);
+                  acted = true;
+                }
+              }
+            }
+          }
+
+          elder.managerActionTimer = acted ? 5.2 : 3.0;
+        } else {
+          elder.managerActionTimer = 2.5;
+        }
+      }
+      continue;
+    }
+
+    // Other rescued Elders walking safely inside the kingdom walls!
     const minX = Math.min(safe.left, cx - 40);
     const maxX = Math.max(safe.right, cx + 40);
     if (elder.x < minX) {
@@ -5047,6 +5610,8 @@ function updateElders(w: WorldState, dt: number): void {
       }
     }
   }
+
+  w.builderElderTip = activeBuilderTip;
 }
 
 function updateMonarch(
@@ -6614,7 +7179,9 @@ function updateVillagers(w: WorldState, dt: number): void {
       const sideScore = (wx: number) => ((wx < getCenterX(w) ? -1 : 1) === v.side ? 0 : 1200);
       const odinMult = w.activeGod === 'odin' ? 1.5 : 1.0;
       const buildBuffMult = isConstructionBuffActive(w) ? 1.35 : 1.0;
-      const workMult = odinMult * buildBuffMult;
+      const builderElder = (w.elders ?? []).find((e) => e.id === 'builder_elder' && e.rescued);
+      const elderMgrMult = builderElder && Math.abs(builderElder.x - v.x) < 120 ? 1.65 : 1.0;
+      const workMult = odinMult * buildBuffMult * elderMgrMult;
 
       const assigned = builderAssignments.get(v.id);
 
@@ -8086,11 +8653,29 @@ function updateCoins(w: WorldState, dt: number): void {
     }
 
     if (c.pickupDelay <= 0 && Math.abs(GROUND_Y - c.y) < 22) {
+      // Dismounted Builder Elder collects nearby dropped coins from the Monarch to act as Gerente de Obras!
+      const builderElder = (w.elders ?? []).find(
+        (e) => e.id === 'builder_elder' && e.rescued && e.state === 'walking' && (e.managerCoins ?? 0) < 30
+      );
+      if (builderElder && c.fromMonarch && Math.abs(builderElder.x - c.x) < 22) {
+        builderElder.managerCoins = (builderElder.managerCoins ?? 0) + 1;
+        builderElder.managerBubbleText = `+1 (${builderElder.managerCoins})`;
+        builderElder.managerBubbleTimer = 1.6;
+        sound.playCoinPickup(c.x);
+        spawnBurst(w, builderElder.x, GROUND_Y - 16, 6, '#84e8ff', 'spark', 28);
+        w.coins.splice(i, 1);
+        continue;
+      }
+
       const wandererClaimed =
         c.fromMonarch &&
         c.age < 5 &&
         w.villagers.some((v) => v.role === 'wanderer' && Math.abs(v.x - c.x) < 95);
-      if (!wandererClaimed) {
+      const builderElderClaimed =
+        c.fromMonarch &&
+        c.age < 4 &&
+        Boolean(builderElder && Math.abs(builderElder.x - c.x) < 62);
+      if (!wandererClaimed && !builderElderClaimed) {
         let picked = false;
         for (let mi = 0; mi < w.monarchs.length; mi++) {
           const m = w.monarchs[mi];

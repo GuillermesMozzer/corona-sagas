@@ -174,6 +174,10 @@ export interface Elder {
   animTime: number;
   abilityTimer: number;
   activeCooldown: number;
+  managerCoins?: number; // Coins received from Monarch or Bank for autonomous Builder Elder management
+  managerActionTimer?: number;
+  managerBubbleText?: string | null;
+  managerBubbleTimer?: number;
 }
 
 export type ElementalStoneKind = 'fire' | 'ice' | 'thunder';
@@ -1062,6 +1066,7 @@ export interface WorldState {
   nextOrderSeq?: number;
   priorityTask?: PriorityTaskRef | null;
   priorityShopKind?: ToolShopKind | null;
+  builderElderTip?: string | null;
   discoveredHud?: DiscoveredHudItems;
   completedActionClasses?: Record<string, boolean>;
   localPlayerUid?: string;
