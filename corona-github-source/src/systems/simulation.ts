@@ -5442,176 +5442,6 @@ export function triggerElderPower(w: WorldState, monarchIndex = 0): boolean {
 }
 
 /**
- * Computes a contextual construction upgrade tip when the Builder Elder is mounted behind the Monarch.
- */
-function computeBuilderElderTip(w: WorldState, m: Monarch): string | null {
-  const maxDist = 66;
-  let bestDist = maxDist;
-  let tip: string | null = null;
-
-  // 1. Kingdom Hall
-  const hallDist = Math.abs(m.x - w.hall.x);
-  if (hallDist < bestDist) {
-    bestDist = hallDist;
-    const maxCap = getIslandMaxKingdomLevel(w);
-    if (w.hall.underConstruction) {
-      tip = `Obra do Reino Nv.${w.hall.targetLevel ?? w.hall.level + 1} acelerada por mim!`;
-    } else if (w.hall.level >= MAX_KINGDOM_LEVEL) {
-      tip = 'Salão Real no nível máximo (Nv.10)!';
-    } else if (w.hall.level >= maxCap) {
-      tip =
-        w.currentIsland === 1
-          ? 'Ilha I chega ao Nv.2 · Erga o Drakkar e zarpe para evoluir mais!'
-          : 'Ative os altares de Construção e Forja desta ilha para liberar o próximo nível!';
-    } else {
-      const nextLv = w.hall.level + 1;
-      const cost = getHallUpgradeResourceCost(w.hall.level, w.currentIsland);
-      const oreNeeded = nextLv >= 7 ? 2 : nextLv >= 4 ? 1 : 0;
-      const metal = PRECIOUS_METALS[getIslandMetalId(w.currentIsland)];
-      const oreHave = w.resources.preciousOres?.[metal.id] ?? 0;
-      if (oreNeeded > 0 && oreHave < oreNeeded) {
-        tip = `Reino Nv.${nextLv}: minere ${oreNeeded - oreHave} ${metal.name} na mina para evoluir!`;
-      } else if (cost.iron > 0 && w.resources.iron < cost.iron) {
-        tip = `Reino Nv.${nextLv}: funda mais ${cost.iron - w.resources.iron} Ferro na Forja!`;
-      } else if (w.resources.wood < cost.wood || w.resources.stone < cost.stone) {
-        tip = `Reino Nv.${nextLv}: junte ${cost.wood} Madeiras e ${cost.stone} Pedras para subir de nível!`;
-      } else {
-        tip = `Reino pronto p/ Nv.${nextLv}! Invista ${cost.coins} moedas · [G] me desmonta p/ gerenciar!`;
-      }
-    }
-  }
-
-  // 2. Walls
-  for (const wall of w.walls) {
-    const d = Math.abs(m.x - wall.x);
-    if (d < bestDist) {
-      bestDist = d;
-      if (wall.underConstruction) {
-        tip = `Muro em obra p/ Nv.${wall.targetLevel}: acelerando os pedreiros!`;
-      } else if (wall.destroyed) {
-        tip = 'Muro caído! Pague para reconstruir ou me desmonte [G] para reformar automático!';
-      } else if (wall.level > 0 && wall.hp < wall.maxHp) {
-        tip = 'Muro avariado! Reparando a estrutura automaticamente...';
-      } else if (wall.level === 0) {
-        tip = 'Terreno de muralha: erga o muro para proteger o reino e estender as cercas!';
-      } else if (wall.level < w.hall.level) {
-        const nextLv = wall.level + 1;
-        const wCost = getWallUpgradeResourceCost(wall.level, w.hall.level, false, wall.previousLevel, w.currentIsland);
-        const pal = getTierMaterialPalette(nextLv);
-        tip = `Muro Nv.${wall.level} → Nv.${nextLv} (${pal.name}): ${wCost.coins}🪙 ${wCost.wood} Mad ${wCost.stone} Ped${wCost.iron > 0 ? ` ${wCost.iron} Fer` : ''}`;
-      } else {
-        tip = `Muro Nv.${wall.level} no limite do Reino · Evolua o Salão para reforçar ainda mais!`;
-      }
-    }
-  }
-
-  // 3. Archer Towers
-  for (const tw of w.towers) {
-    const d = Math.abs(m.x - tw.x);
-    if (d < bestDist) {
-      bestDist = d;
-      if (tw.underConstruction) {
-        tip = `Torre em obra p/ Nv.${tw.targetLevel}: acelerando a construção!`;
-      } else if (tw.destroyed) {
-        tip = 'Torre derrubada! Reconstrua para recolocar seus arqueiros no alto!';
-      } else if (tw.level > 0 && tw.hp < tw.maxHp) {
-        tip = 'Torre danificada! Aplicando reparos rápidos...';
-      } else if (tw.level === 0) {
-        tip = 'Construa esta Torre para posicionar arqueiros com alcance elevado!';
-      } else if (tw.level < w.hall.level) {
-        const nextLv = tw.level + 1;
-        const nextCap = getTowerArcherCap(nextLv);
-        tip = `Torre Nv.${tw.level} → Nv.${nextLv}: aumenta altura e suporta até ${nextCap} arqueiro(s)!`;
-      } else {
-        tip = `Torre Nv.${tw.level} no máximo atual · Evolua o Reino para ampliar!`;
-      }
-    }
-  }
-
-  // 4. Farms
-  for (const farm of w.farms) {
-    const d = Math.abs(m.x - farm.x);
-    if (d < bestDist) {
-      bestDist = d;
-      if (!isFarmsUnlocked(w)) {
-        tip = 'Evolua o Reino para Nv.2 para liberar Fazendas e colheitas diárias!';
-      } else if (farm.underConstruction) {
-        tip = 'Fazenda em ampliação: acelerando a obra!';
-      } else if (farm.level === 0) {
-        tip = 'Erga a Fazenda para seus fazendeiros gerarem moedas todos os dias!';
-      } else if (farm.level < w.hall.level) {
-        tip = `Fazenda Nv.${farm.level} → Nv.${farm.level + 1}: comporta mais fazendeiros e rende mais moedas!`;
-      } else {
-        tip = `Fazenda Nv.${farm.level} no nível máximo do Reino!`;
-      }
-    }
-  }
-
-  // 5. Storage Warehouses
-  for (const wh of w.warehouses ?? []) {
-    const d = Math.abs(m.x - wh.x);
-    if (d < bestDist) {
-      bestDist = d;
-      const rName = getStorageResourceLabel(wh.kind);
-      if (wh.underConstruction) {
-        tip = `Armazém de ${rName} em obra: acelerando ampliação!`;
-      } else if (wh.level >= MAX_WAREHOUSE_LEVEL) {
-        tip = `Armazém de ${rName} no nível máximo (${getResourceStorageCap(w, wh.kind)})!`;
-      } else {
-        const nextCap = getWarehouseCapacityForLevel(wh.kind, wh.level + 1);
-        tip = `Armazém de ${rName} Nv.${wh.level} → Nv.${wh.level + 1}: amplia limite p/ ${nextCap}!`;
-      }
-    }
-  }
-
-  // 6. Forge
-  if (w.forge) {
-    const d = Math.abs(m.x - w.forge.x);
-    if (d < bestDist) {
-      bestDist = d;
-      if (w.forge.underConstruction) {
-        tip = 'Forja em construção: acelerando os pedreiros!';
-      } else if (!w.forge.built) {
-        tip = 'Construa a Forja para transformar Madeira + Pedra em Ferro!';
-      } else {
-        tip = `Forja pronta! Pague 1🪙 (3 Mad + 3 Ped) para fundir +${getForgeIronOutput(w)} Ferro!`;
-      }
-    }
-  }
-
-  // 7. Boat & Dock
-  const boatDist = Math.abs(m.x - w.boat.x);
-  if (boatDist < bestDist) {
-    bestDist = boatDist;
-    if (w.boat.underConstruction) {
-      tip = 'Drakkar em construção: acelerando o casco!';
-    } else if (!w.boat.built) {
-      tip = 'Construa o Drakkar para levar tropas e até 30 Madeiras + 30 Pedras!';
-    } else if (w.dock.required && !w.dock.built) {
-      tip = w.dock.underConstruction
-        ? 'Porto em construção: acelerando o cais!'
-        : 'Construa o Porto ao lado (com Ferro da Forja) para navegar novamente!';
-    }
-  }
-
-  // 8. Brewery Camp
-  for (const camp of w.camps) {
-    if (!camp.isBrewerySite) continue;
-    const d = Math.abs(m.x - camp.x);
-    if (d < bestDist) {
-      bestDist = d;
-      if (camp.breweryUnderConstruction) {
-        tip = 'Cervejaria em obra: acelerando construção!';
-      } else if (!camp.isBrewery) {
-        tip = 'Transforme em Cervejaria para atrair errantes de ambos os lados!';
-      }
-    }
-  }
-
-  return tip;
-}
-
-/**
  * Accelerates nearby active constructions and repairs damaged walls/towers around the Builder Elder.
  * Returns true if he actively boosted or repaired something this frame.
  */
@@ -5710,7 +5540,6 @@ function updateElders(w: WorldState, dt: number): void {
 
   const safe = getKingdomSafeBounds(w);
   const cx = getCenterX(w);
-  let activeBuilderTip: string | null = null;
 
   for (const elder of elders) {
     elder.activeCooldown = Math.max(0, elder.activeCooldown - dt);
@@ -5764,15 +5593,12 @@ function updateElders(w: WorldState, dt: number): void {
         continue;
       }
 
-      // Mounted Builder Elder: contextual proximity effect + live upgrade tips near any construction!
+      // Mounted Builder Elder: accelerates nearby constructions & repairs automatically
       if (elder.id === 'builder_elder') {
         const helped = applyBuilderElderProximityAura(w, m.x, dt, true);
         if (helped && elder.abilityTimer <= 0) {
           elder.abilityTimer = 0.85;
           spawnBurst(w, m.x, GROUND_Y - 22, 4, ELDER_DEFS.builder_elder.accentColor, 'spark', 28);
-        }
-        if (m === w.monarchs[0]) {
-          activeBuilderTip = computeBuilderElderTip(w, m);
         }
       }
 
@@ -6127,7 +5953,7 @@ function updateElders(w: WorldState, dt: number): void {
     }
   }
 
-  w.builderElderTip = activeBuilderTip;
+  w.builderElderTip = null;
 }
 
 function updateMonarch(

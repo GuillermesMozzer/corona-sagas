@@ -6280,25 +6280,7 @@ export class PixelRenderer {
       this.drawElderSprite(ctx, w, elder.id, sx, GROUND_Y - bob, elder.facing, stride, false);
 
       if (elder.id === 'builder_elder') {
-        // Temporary concise action badge when coordinating works, marking wood/stone, or withdrawing from bank
-        if (elder.managerBubbleText && (elder.managerBubbleTimer ?? 0) > 0) {
-          const txt = elder.managerBubbleText;
-          ctx.save();
-          ctx.font = 'bold 5.5px "Silkscreen", monospace';
-          const tw = Math.ceil(ctx.measureText(txt).width);
-          const bw = tw + 8;
-          const bx = Math.round(sx - bw / 2);
-          const by = GROUND_Y - 34;
-          ctx.fillStyle = 'rgba(10, 22, 36, 0.88)';
-          ctx.fillRect(bx, by, bw, 10);
-          ctx.strokeStyle = 'rgba(132, 232, 255, 0.72)';
-          ctx.lineWidth = 1;
-          ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, 9);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#aef4ff';
-          ctx.fillText(txt, sx, by + 7.5);
-          ctx.restore();
-        } else if (localMon && Math.abs(localMon.x - elder.x) < 70 && (elder.managerCoins ?? 0) > 0) {
+        if (localMon && Math.abs(localMon.x - elder.x) < 70 && (elder.managerCoins ?? 0) > 0) {
           // Subtle pouch coin indicator when monarch approaches dismounted Gerente de Obras
           const coinTxt = `${elder.managerCoins}`;
           ctx.save();
@@ -9651,39 +9633,6 @@ export class PixelRenderer {
       ctx.fillText(arrow, ti.x, ti.y + 3);
       ctx.restore();
       ctx.textAlign = 'left';
-    }
-
-    // Contextual Construction Tip Pill when Builder Elder is mounted and near any building (replaces bottom-right button!)
-    if (monarch.ridingElderId === 'builder_elder' && w.builderElderTip && w.mode === 'playing') {
-      const tipTxt = w.builderElderTip;
-      const isTipPortrait = this.viewH > this.viewW;
-      const maxTipW = Math.min(this.viewW - 24, isTipPortrait ? this.viewW - 16 : 340);
-      ctx.save();
-      ctx.font = isTipPortrait ? 'bold 5.6px "Silkscreen", monospace' : 'bold 6px "Silkscreen", monospace';
-      const lines = this.wrapCanvasLines(ctx, tipTxt, maxTipW - 18, 2);
-      const widest = lines.reduce((acc, ln) => Math.max(acc, Math.ceil(ctx.measureText(ln).width)), 0);
-      const boxW = Math.min(maxTipW, widest + 22);
-      const lineH = isTipPortrait ? 8 : 8.5;
-      const boxH = lines.length * lineH + 7;
-      const boxX = Math.round((this.viewW - boxW) / 2);
-      const boxY = isMobileHud ? 34 : 24;
-
-      ctx.fillStyle = 'rgba(10, 22, 36, 0.88)';
-      ctx.fillRect(boxX, boxY, boxW, boxH);
-      ctx.strokeStyle = 'rgba(132, 232, 255, 0.72)';
-      ctx.lineWidth = 1;
-      ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxW - 1, boxH - 1);
-      // Tiny golden architect square icon on left
-      ctx.fillStyle = '#ffe066';
-      ctx.fillRect(boxX + 5, boxY + 4, 2, 6);
-      ctx.fillRect(boxX + 5, boxY + 4, 5, 2);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = '#d8f6ff';
-      lines.forEach((ln, idx) => {
-        ctx.fillText(ln, boxX + 14, boxY + 9 + idx * lineH, boxW - 18);
-      });
-      ctx.restore();
     }
 
     const showActionButtons = w.mode === 'playing' || (w.mode === 'paused' && this.horizonAdjustActive);
