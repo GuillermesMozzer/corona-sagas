@@ -36,6 +36,7 @@ import {
   type SpiritAdviceTopic,
   type SpiritAdvisorBaseline,
   type SpiritAdvisorState,
+  type StorageResourceKind,
   type ToolShopKind,
   type Villager,
   type VillagerRole,
@@ -57,6 +58,7 @@ import { canElderLeaveWalls, createDefaultElders, ELDER_DEFS, ELDER_ORDER } from
 import {
   createDefaultPreciousMine,
   createDefaultStaffAltars,
+  createDefaultWarehouses,
   createDefaultWeaponShrine,
   createDefaultYggdrasilTree,
   generateIslandSnapshot,
@@ -320,6 +322,65 @@ export function getForgeSmeltResourceCost(): ResourceCost {
 
 export function getForgeIronOutput(w: WorldState): number {
   return 2 + (isForgeBuffActive(w) ? 1 : 0) + (w.hall.level >= 5 ? 1 : 0) + (w.hall.level >= 8 ? 1 : 0);
+}
+
+export const MAX_WAREHOUSE_LEVEL = 5;
+
+export function getWarehouseCapacityForLevel(kind: StorageResourceKind, level: number): number {
+  const table = kind === 'iron' ? [15, 35, 60, 95, 140, 200] : [25, 50, 85, 130, 185, 260];
+  const idx = Math.max(0, Math.min(table.length - 1, Math.floor(level)));
+  return table[idx];
+}
+
+export function getResourceStorageCap(w: WorldState, kind: StorageResourceKind): number {
+  const wh = (w.warehouses ?? []).find((item) => item.kind === kind);
+  return getWarehouseCapacityForLevel(kind, wh?.level ?? 0);
+}
+
+export function getWarehouseUpgradeResourceCost(kind: StorageResourceKind, level: number): ResourceCost {
+  if (level >= MAX_WAREHOUSE_LEVEL) return { coins: 0, wood: 0, stone: 0, iron: 0 };
+  const target = level + 1;
+  if (kind === 'wood') {
+    const costs: ResourceCost[] = [
+      { coins: 4, wood: 8, stone: 4, iron: 0 },
+      { coins: 7, wood: 16, stone: 8, iron: 0 },
+      { coins: 10, wood: 26, stone: 14, iron: 2 },
+      { coins: 14, wood: 40, stone: 22, iron: 5 },
+      { coins: 18, wood: 58, stone: 32, iron: 9 },
+    ];
+    return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
+  }
+  if (kind === 'stone') {
+    const costs: ResourceCost[] = [
+      { coins: 4, wood: 5, stone: 8, iron: 0 },
+      { coins: 7, wood: 10, stone: 16, iron: 0 },
+      { coins: 10, wood: 16, stone: 26, iron: 2 },
+      { coins: 14, wood: 24, stone: 40, iron: 5 },
+      { coins: 18, wood: 34, stone: 58, iron: 9 },
+    ];
+    return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
+  }
+  const costs: ResourceCost[] = [
+    { coins: 5, wood: 6, stone: 8, iron: 2 },
+    { coins: 8, wood: 12, stone: 14, iron: 6 },
+    { coins: 12, wood: 18, stone: 22, iron: 12 },
+    { coins: 16, wood: 26, stone: 32, iron: 20 },
+    { coins: 20, wood: 36, stone: 44, iron: 30 },
+  ];
+  return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
+}
+
+function addStoredResource(w: WorldState, kind: StorageResourceKind, amount: number, worldX?: number): number {
+  if (amount <= 0) return 0;
+  const cur = w.resources[kind] ?? 0;
+  const cap = Math.max(cur, getResourceStorageCap(w, kind));
+  const next = Math.min(cap, cur + amount);
+  w.resources[kind] = next;
+  const gained = next - cur;
+  if (gained <= 0 && cur >= getResourceStorageCap(w, kind)) {
+    triggerMissingResourcesFeedback(w, [kind], worldX);
+  }
+  return gained;
 }
 
 export function getIslandBuffResourceCost(kind: 'construction' | 'forge', islandId: number): ResourceCost {
@@ -669,6 +730,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
       bankerBalance: departingBankerBalance,
       hall: { ...w.hall },
       forge: w.forge ? { ...w.forge } : null,
+      warehouses: (w.warehouses ?? []).map((wh) => ({ ...wh })),
       shops: w.shops.map((s) => ({ ...s })),
       walls: w.walls.map((wall) => ({ ...wall })),
       towers: w.towers.map((tw) => ({ ...tw })),
@@ -719,6 +781,10 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.centerX = nextSnap.centerX ?? nextSnap.hall.x;
     w.hall = { ...nextSnap.hall };
     w.forge = nextSnap.forge ? { ...nextSnap.forge } : null;
+    w.warehouses =
+      nextSnap.warehouses && nextSnap.warehouses.length >= 3
+        ? nextSnap.warehouses.map((wh) => ({ ...wh }))
+        : createDefaultWarehouses(() => uid(w), w.centerX);
     w.shops = nextSnap.shops.map((s) => ({ ...s }));
     w.walls = nextSnap.walls.map((wall) => ({ ...wall }));
     w.towers = (nextSnap.towers ?? []).map((tw) => ({ ...tw }));
@@ -817,6 +883,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.centerX = fresh.centerX;
     w.hall = fresh.hall;
     w.forge = fresh.forge;
+    w.warehouses = fresh.warehouses ?? createDefaultWarehouses(() => uid(w), fresh.centerX);
     w.shops = fresh.shops;
     w.walls = fresh.walls;
     w.towers = fresh.towers;
@@ -1235,6 +1302,40 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
               targetId: 0,
             };
           }
+        }
+      }
+    }
+  }
+
+  // 1d. Resource Storage Warehouses (Wood, Stone, Iron — build & upgrade Lv.1..5 to expand storage capacity!)
+  if (w.hall.level >= 1 && w.warehouses?.length) {
+    for (const wh of w.warehouses) {
+      if (wh.underConstruction || wh.level >= MAX_WAREHOUSE_LEVEL) continue;
+      const whDist = Math.abs(m.x - wh.x);
+      if (whDist < 24 && whDist < bestDist) {
+        const wCost = getWarehouseUpgradeResourceCost(wh.kind, wh.level);
+        if (wCost.coins <= 0) continue;
+        const pending = countPendingFlyingCoins(w, 'warehouse_build', wh.id);
+        if (wh.coinsPaid < wCost.coins) {
+          const nextLv = wh.level + 1;
+          const nextCap = getWarehouseCapacityForLevel(wh.kind, nextLv);
+          const kindLabel =
+            wh.kind === 'wood' ? 'Madeira' : wh.kind === 'stone' ? 'Pedra' : 'Ferro';
+          bestDist = whDist;
+          best = {
+            x: wh.x,
+            y: GROUND_Y - 40,
+            label: `Armazém ${kindLabel} Nv.${nextLv} (${nextCap})`,
+            actionClass: 'warehouse_build',
+            cost: wCost.coins,
+            paid: wh.coinsPaid,
+            pending,
+            woodCost: wCost.wood,
+            stoneCost: wCost.stone,
+            ironCost: wCost.iron,
+            targetType: 'warehouse_build',
+            targetId: wh.id,
+          };
         }
       }
     }
@@ -2145,6 +2246,33 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       markActionClassCompleted(w, 'forge_build');
       sound.playHammer(fc.targetX);
       showBanner(w, 'FORJA EM CONSTRUÇÃO!', 'Construtores erguendo a Forja de Ferro!', '#ff9b52');
+    }
+    return;
+  }
+
+  if (fc.targetType === 'warehouse_build' && w.warehouses?.length) {
+    const wh = w.warehouses.find((item) => item.id === fc.targetId);
+    if (!wh || wh.underConstruction || wh.level >= MAX_WAREHOUSE_LEVEL) return;
+    const wCost = getWarehouseUpgradeResourceCost(wh.kind, wh.level);
+    wh.coinsPaid += 1;
+    if (wh.coinsPaid >= wCost.coins) {
+      if (!hasRequiredMaterials(w, wCost)) {
+        wh.coinsPaid = Math.max(0, wh.coinsPaid - 1);
+        if (w.monarchs[0]) {
+          w.monarchs[0].coins = Math.min(w.monarchs[0].maxCoins, w.monarchs[0].coins + 1);
+          w.resources.gold = w.monarchs[0].coins;
+        }
+        triggerMissingResourcesFeedback(w, getMissingMaterialKeys(w, wCost), fc.targetX);
+        return;
+      }
+      consumeMaterials(w, wCost);
+      wh.coinsPaid = 0;
+      wh.underConstruction = true;
+      wh.buildProgress = 0;
+      wh.targetLevel = wh.level + 1;
+      wh.orderedAt = stampOrderSeq(w);
+      markActionClassCompleted(w, 'warehouse_build');
+      sound.playHammer(fc.targetX);
     }
     return;
   }
@@ -3193,6 +3321,10 @@ function findOrderedTaskX(w: WorldState, kind: BuilderTaskKind, id: number): num
   if (kind === 'forge') {
     return w.forge && w.forge.underConstruction && !w.forge.built ? w.forge.x : null;
   }
+  if (kind === 'warehouse') {
+    const item = (w.warehouses ?? []).find((x) => x.id === id && x.underConstruction);
+    return item ? item.x : null;
+  }
   if (kind === 'boat') {
     return w.boat.underConstruction && !w.boat.built ? w.boat.x : null;
   }
@@ -3282,6 +3414,11 @@ export function prioritizeNearestTask(w: WorldState, monarchIndex = 0): boolean 
   }
   if (w.forge && w.forge.underConstruction && !w.forge.built) {
     candidates.push({ kind: 'forge', id: 0, x: w.forge.x });
+  }
+  for (const wh of w.warehouses ?? []) {
+    if (wh.underConstruction) {
+      candidates.push({ kind: 'warehouse', id: wh.id, x: wh.x });
+    }
   }
   if (w.boat.underConstruction && !w.boat.built) {
     candidates.push({ kind: 'boat', id: 0, x: w.boat.x });
@@ -4286,7 +4423,7 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
   if (w.resources.stone >= 5 && w.resources.wood >= 5) {
     w.resources.stone -= 5;
     w.resources.wood -= 5;
-    w.resources.iron += 3;
+    addStoredResource(w, 'iron', 3, m.x);
     w.resources.preciousOres[metalId] = oreHave + 2;
     sound.playBuildComplete();
     spawnBurst(w, m.x, GROUND_Y - 18, 20, metalDef.highlight, 'spark', 58);
@@ -4303,8 +4440,8 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
   // 2. Precious Ore -> Iron + Stone + Gold Coins
   if (oreHave >= 3) {
     w.resources.preciousOres[metalId] = oreHave - 3;
-    w.resources.iron += 6;
-    w.resources.stone += 4;
+    addStoredResource(w, 'iron', 6, m.x);
+    addStoredResource(w, 'stone', 4, m.x);
     for (let i = 0; i < 4; i++) {
       spawnCoin(w, m.x, GROUND_Y - 16, (i - 1.5) * 18, -68 - Math.random() * 14, false, 0.2);
     }
@@ -4323,8 +4460,8 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
   // 3. Excess Wood -> Stone + Iron
   if (w.resources.wood >= 8) {
     w.resources.wood -= 8;
-    w.resources.stone += 6;
-    w.resources.iron += 2;
+    addStoredResource(w, 'stone', 6, m.x);
+    addStoredResource(w, 'iron', 2, m.x);
     sound.playBuildComplete();
     spawnBurst(w, m.x, GROUND_Y - 18, 16, '#cfdbe6', 'stone', 48);
     showBanner(w, 'CONVERSÃO DE MADEIRA!', '8 Madeira ➔ +6 Pedra e +2 Ferro!', '#cfdbe6');
@@ -4335,8 +4472,8 @@ function performForgeElderConversion(w: WorldState, m: Monarch): boolean {
   // 4. Excess Stone -> Wood + Iron
   if (w.resources.stone >= 8) {
     w.resources.stone -= 8;
-    w.resources.wood += 6;
-    w.resources.iron += 2;
+    addStoredResource(w, 'wood', 6, m.x);
+    addStoredResource(w, 'iron', 2, m.x);
     sound.playBuildComplete();
     spawnBurst(w, m.x, GROUND_Y - 18, 16, '#e0b376', 'wood', 48);
     showBanner(w, 'CONVERSÃO DE PEDRA!', '8 Pedra ➔ +6 Madeira e +2 Ferro!', '#e0b376');
@@ -5116,7 +5253,7 @@ function updateForgeAndRegrowth(w: WorldState, dt: number): void {
       w.forge.smeltQueue = Math.max(0, w.forge.smeltQueue - 1);
       w.forge.smelting = w.forge.smeltQueue > 0;
       const produced = getForgeIronOutput(w);
-      w.resources.iron += produced;
+      addStoredResource(w, 'iron', produced, w.forge.x);
       sound.playBuildComplete(w.forge.x);
       spawnBurst(w, w.forge.x, GROUND_Y - 18, 12, '#b8d0e6', 'spark', 45);
       showBanner(w, 'FERRO FORJADO!', `+${produced} Ferro adicionado ao estoque!`, '#b8d0e6');
@@ -5978,6 +6115,17 @@ function buildBuilderTaskAssignments(
       orderedAt: w.forge.orderedAt ?? 0,
     });
   }
+  for (const wh of w.warehouses ?? []) {
+    if (wh.underConstruction && (!isEveningOrNight || Math.abs(wh.x - getCenterX(w)) < 560)) {
+      tasks.push({
+        kind: 'warehouse',
+        id: wh.id,
+        x: wh.x,
+        side: wh.x < getCenterX(w) ? -1 : 1,
+        orderedAt: wh.orderedAt ?? wh.id,
+      });
+    }
+  }
   if (w.boat.underConstruction && !w.boat.built && !isEveningOrNight) {
     tasks.push({
       kind: 'boat',
@@ -6448,6 +6596,39 @@ function updateVillagers(w: WorldState, dt: number): void {
         continue;
       }
 
+      if (assigned?.kind === 'warehouse') {
+        const wh = (w.warehouses ?? []).find((item) => item.id === assigned.id && item.underConstruction);
+        if (wh) {
+          v.state = 'working';
+          v.targetId = wh.id;
+          const standX = wh.x - 12 + (v.id % 3) * 4;
+          if (moveToward(v, standX, 52, dt)) {
+            v.facing = wh.x >= v.x ? 1 : -1;
+            wh.buildProgress += dt * 0.28 * workMult;
+            if (v.actionTimer <= 0) {
+              v.actionTimer = 0.42;
+              sound.playHammer(wh.x);
+              const chipColor =
+                wh.kind === 'wood' ? '#c7935b' : wh.kind === 'stone' ? '#bcc9d6' : '#9ed2ff';
+              const chipKind = wh.kind === 'wood' ? 'wood' : 'stone';
+              spawnBurst(w, wh.x, GROUND_Y - 14, 4, chipColor, chipKind, 26);
+            }
+            if (wh.buildProgress >= 1) {
+              wh.buildProgress = 1;
+              wh.underConstruction = false;
+              wh.level = Math.min(MAX_WAREHOUSE_LEVEL, Math.max(wh.level + 1, wh.targetLevel || wh.level + 1));
+              clearPriorityIfMatches(w, 'warehouse', wh.id);
+              sound.playBuildComplete(wh.x);
+              const burstColor =
+                wh.kind === 'wood' ? '#e8bc82' : wh.kind === 'stone' ? '#d4e0ec' : '#9ed2ff';
+              spawnBurst(w, wh.x, GROUND_Y - 20, 16, burstColor, 'spark', 50);
+              saveCampaign(w);
+            }
+          }
+          continue;
+        }
+      }
+
       if (assigned?.kind === 'boat' && w.boat.underConstruction && !w.boat.built) {
         v.state = 'working';
         v.targetId = 0;
@@ -6584,7 +6765,8 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedRock.mined = true;
               markedRock.marked = false;
               markedRock.mineProgress = 0;
-              w.resources.stone += Math.max(1, Math.round(spec.stone * getDifficultyConfig(w.difficulty).resourceYieldMult));
+              const stoneYield = Math.max(1, Math.round(spec.stone * getDifficultyConfig(w.difficulty).resourceYieldMult));
+              addStoredResource(w, 'stone', stoneYield, markedRock.x);
               clearPriorityIfMatches(w, 'rock', markedRock.id);
               sound.playBuildComplete(markedRock.x);
               spawnBurst(w, markedRock.x, GROUND_Y - 10, 14, '#bcc9d6', 'stone', 50);
@@ -6694,7 +6876,8 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedTree.chopped = true;
               markedTree.marked = false;
               markedTree.chopProgress = 0;
-              w.resources.wood += Math.max(1, Math.round(spec.wood * getDifficultyConfig(w.difficulty).resourceYieldMult));
+              const woodYield = Math.max(1, Math.round(spec.wood * getDifficultyConfig(w.difficulty).resourceYieldMult));
+              addStoredResource(w, 'wood', woodYield, markedTree.x);
               clearPriorityIfMatches(w, 'tree', markedTree.id);
               sound.playBuildComplete(markedTree.x);
               spawnBurst(w, markedTree.x, GROUND_Y - 22, 14, '#69946b', 'leaf', 48);

@@ -32,6 +32,7 @@ import {
   type Rock,
   type RunePuzzle,
   type StaffAltar,
+  type StorageWarehouse,
   type ToolShop,
   type Tree,
   type TutorialState,
@@ -154,6 +155,41 @@ export function createDefaultForge(_islandId: number, cx = CENTER_X): ForgeState
   };
 }
 
+export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): StorageWarehouse[] {
+  return [
+    {
+      id: uid(),
+      kind: 'wood',
+      x: cx - 324,
+      level: 0,
+      underConstruction: false,
+      buildProgress: 0,
+      targetLevel: 0,
+      coinsPaid: 0,
+    },
+    {
+      id: uid(),
+      kind: 'stone',
+      x: cx - 460,
+      level: 0,
+      underConstruction: false,
+      buildProgress: 0,
+      targetLevel: 0,
+      coinsPaid: 0,
+    },
+    {
+      id: uid(),
+      kind: 'iron',
+      x: cx - 526,
+      level: 0,
+      underConstruction: false,
+      buildProgress: 0,
+      targetLevel: 0,
+      coinsPaid: 0,
+    },
+  ];
+}
+
 export function createDefaultWeaponShrine(islandId: number, cx = CENTER_X): WeaponShrine {
   return {
     weaponId: getIslandWeaponId(islandId),
@@ -239,6 +275,7 @@ export function backfillIslandWoodAndStone(
     mountShrine?: { x: number } | null;
     puzzle?: { x: number } | null;
     islandBuffs?: Array<{ x: number }>;
+    warehouses?: Array<{ x: number }>;
     towers?: Array<{ x: number }>;
     walls?: Array<{ x: number }>;
     camps?: Array<{ x: number }>;
@@ -269,6 +306,7 @@ export function backfillIslandWoodAndStone(
     ...(target.mountShrine ? [{ x: target.mountShrine.x, r: 28 }] : []),
     ...(target.puzzle ? [{ x: target.puzzle.x, r: 28 }] : []),
     ...(target.islandBuffs ?? []).map((b) => ({ x: b.x, r: 22 })),
+    ...(target.warehouses ?? []).map((wh) => ({ x: wh.x, r: 22 })),
     ...(target.towers ?? []).map((tw) => ({ x: tw.x, r: 18 })),
     ...(target.walls ?? []).map((w) => ({ x: w.x, r: 24 })),
     ...(target.camps ?? []).map((c) => ({ x: c.x, r: 30 })),
@@ -480,6 +518,7 @@ export function generateIslandSnapshot(
   ];
 
   const forge = createDefaultForge(islandId, cx);
+  const warehouses = createDefaultWarehouses(uid, cx);
   const islandBuffs = createDefaultIslandBuffs(islandId, cx);
 
   // Harbor Cove on the East side (Boat on Island 1 needs 30 coins to build; Islands 2..9 arrive with boat ashore and need Dock!)
@@ -705,6 +744,7 @@ export function generateIslandSnapshot(
     ...(mountShrine ? [{ x: mountShrine.x, r: 28 }] : []),
     ...(puzzle ? [{ x: puzzle.x, r: 28 }] : []),
     ...islandBuffs.map((b) => ({ x: b.x, r: 22 })),
+    ...warehouses.map((wh) => ({ x: wh.x, r: 22 })),
     ...towers.map((tw) => ({ x: tw.x, r: 18 })),
     ...walls.map((w) => ({ x: w.x, r: 24 })),
     ...camps.map((c) => ({ x: c.x, r: 30 })),
@@ -971,6 +1011,7 @@ export function generateIslandSnapshot(
     bankerBalance: 0,
     hall,
     forge,
+    warehouses,
     shops,
     walls,
     towers,

@@ -324,7 +324,7 @@ export interface Villager {
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
-export type BuilderTaskKind = 'wall' | 'tower' | 'forge' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil';
+export type BuilderTaskKind = 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil';
 
 export interface PriorityTaskRef {
   kind: BuilderTaskKind;
@@ -427,6 +427,20 @@ export interface ForgeState {
   smeltQueue: number;
   armorCoinsPaid?: number;
   armorForgedSlot?: ArmorSlot | null;
+  orderedAt?: number;
+}
+
+export type StorageResourceKind = 'wood' | 'stone' | 'iron';
+
+export interface StorageWarehouse {
+  id: number;
+  kind: StorageResourceKind;
+  x: number;
+  level: number; // 0 = unbuilt site (base cap), 1..5 = built/upgraded warehouse
+  underConstruction: boolean;
+  buildProgress: number; // 0..1
+  targetLevel: number;
+  coinsPaid: number;
   orderedAt?: number;
 }
 
@@ -601,6 +615,7 @@ export interface IslandSnapshot {
   bankerBalance?: number;
   hall: Hall;
   forge: ForgeState | null;
+  warehouses?: StorageWarehouse[];
   shops: ToolShop[];
   walls: Wall[];
   towers: ArcherTower[];
@@ -734,6 +749,7 @@ export type PromptTargetType =
   | 'banker_withdraw'
   | 'villager_tribute'
   | 'forge_build'
+  | 'warehouse_build'
   | 'forge_smelt'
   | 'forge_armor'
   | 'forge_convert'
@@ -1076,6 +1092,7 @@ export interface WorldState {
   hall: Hall;
   banker: BankerState;
   forge: ForgeState | null;
+  warehouses?: StorageWarehouse[];
   shops: ToolShop[];
   walls: Wall[];
   towers: ArcherTower[];

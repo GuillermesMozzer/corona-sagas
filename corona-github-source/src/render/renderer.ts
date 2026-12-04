@@ -51,6 +51,7 @@ import {
   getBankerDailyRatePct,
   getFarmMaxFarmers,
   getFarmStorageCap,
+  getResourceStorageCap,
   getSeasonForDay,
   getSpiritButtonScreenPos,
   getTowerArcherCap,
@@ -315,6 +316,7 @@ export class PixelRenderer {
     this.drawHall(ctx, w, camX);
     this.drawBanker(ctx, w, camX);
     this.drawForge(ctx, w, camX);
+    this.drawWarehouses(ctx, w, camX);
     this.drawShops(ctx, w, camX);
     this.drawFarms(ctx, w, camX);
     this.drawStaffAltars(ctx, w, camX);
@@ -4327,6 +4329,143 @@ export class PixelRenderer {
     }
   }
 
+  private drawWarehouses(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    if (w.hall.level < 1 || !w.warehouses?.length) return;
+    for (const wh of w.warehouses) {
+      const sx = Math.round(wh.x - camX);
+      if (sx < -36 || sx > this.viewW + 36) continue;
+
+      const curQty = w.resources[wh.kind] ?? 0;
+      const cap = Math.max(1, getResourceStorageCap(w, wh.kind));
+      const fillFrac = Math.max(0, Math.min(1, curQty / cap));
+      const isWood = wh.kind === 'wood';
+      const isStone = wh.kind === 'stone';
+      const accent = isWood ? '#e8bc82' : isStone ? '#d4e0ec' : '#9ed2ff';
+
+      if (wh.level <= 0) {
+        // Unbuilt storage plot: foundation pad + tiny stockpile + resource signpost
+        ctx.fillStyle = isWood ? '#4e3522' : isStone ? '#47525e' : '#313d4d';
+        ctx.fillRect(sx - 13, GROUND_Y - 4, 26, 4);
+        ctx.fillStyle = isWood ? '#6e4c30' : isStone ? '#667585' : '#4a5a70';
+        ctx.fillRect(sx - 11, GROUND_Y - 6, 22, 2);
+
+        // Small wooden signpost displaying the warehouse's resource icon
+        ctx.fillStyle = '#3b2516';
+        ctx.fillRect(sx - 1, GROUND_Y - 17, 2, 13);
+        ctx.fillStyle = '#5c3b22';
+        ctx.fillRect(sx - 5, GROUND_Y - 22, 10, 8);
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(sx - 5 + 0.5, GROUND_Y - 22 + 0.5, 9, 7);
+        this.drawMaterialIcon(ctx, wh.kind, sx - 3, GROUND_Y - 20);
+      } else {
+        // Built & upgradeable Nordic Storage Warehouse (Lv.1..5)
+        const lv = wh.level;
+        const bodyW = 22 + Math.min(4, lv - 1);
+        const halfW = Math.floor(bodyW / 2);
+        const bodyH = 14 + lv * 2;
+        const topY = GROUND_Y - bodyH;
+
+        // Main structure walls
+        if (isWood) {
+          ctx.fillStyle = '#5c3c24';
+          ctx.fillRect(sx - halfW, topY, bodyW, bodyH);
+          ctx.fillStyle = '#7a5232';
+          ctx.fillRect(sx - halfW + 1, topY + 2, bodyW - 2, bodyH - 3);
+        } else if (isStone) {
+          ctx.fillStyle = '#4a5664';
+          ctx.fillRect(sx - halfW, topY, bodyW, bodyH);
+          ctx.fillStyle = '#687788';
+          ctx.fillRect(sx - halfW + 1, topY + 2, bodyW - 2, bodyH - 3);
+        } else {
+          ctx.fillStyle = '#2d3948';
+          ctx.fillRect(sx - halfW, topY, bodyW, bodyH);
+          ctx.fillStyle = '#475970';
+          ctx.fillRect(sx - halfW + 1, topY + 2, bodyW - 2, bodyH - 3);
+          // Steel rivets on iron vault
+          ctx.fillStyle = '#a8c8e8';
+          ctx.fillRect(sx - halfW + 2, topY + 3, 1, 1);
+          ctx.fillRect(sx + halfW - 3, topY + 3, 1, 1);
+        }
+
+        // Open storage bay interior showing live stacked resources rising with fillFrac!
+        const bayW = bodyW - 8;
+        const bayH = Math.max(8, bodyH - 5);
+        const bayX = sx - Math.floor(bayW / 2);
+        const bayY = GROUND_Y - bayH;
+        ctx.fillStyle = '#131922';
+        ctx.fillRect(bayX, bayY, bayW, bayH);
+
+        const pileRows = fillFrac > 0 ? Math.max(1, Math.round(fillFrac * Math.floor(bayH / 2.6))) : 0;
+        for (let r = 0; r < pileRows; r++) {
+          const ry = GROUND_Y - 3 - r * 3;
+          if (ry < bayY) break;
+          if (isWood) {
+            // Stacked circular cut logs
+            for (let lx = bayX + 1; lx < bayX + bayW - 2; lx += 4) {
+              ctx.fillStyle = '#8a582e';
+              ctx.fillRect(lx, ry, 3, 2);
+              ctx.fillStyle = '#e8bc82';
+              ctx.fillRect(lx + 1, ry, 1, 1);
+            }
+          } else if (isStone) {
+            // Stacked quarried granite blocks
+            for (let lx = bayX + 1; lx < bayX + bayW - 3; lx += 5) {
+              ctx.fillStyle = '#8b9bab';
+              ctx.fillRect(lx, ry, 4, 2);
+              ctx.fillStyle = '#dce7f2';
+              ctx.fillRect(lx, ry, 3, 1);
+            }
+          } else {
+            // Stacked gleaming iron ingots
+            for (let lx = bayX + 1; lx < bayX + bayW - 3; lx += 5) {
+              ctx.fillStyle = '#6da6d8';
+              ctx.fillRect(lx, ry, 4, 2);
+              ctx.fillStyle = '#e0f3ff';
+              ctx.fillRect(lx + 1, ry, 2, 1);
+            }
+          }
+        }
+
+        // Pitched Nordic roof
+        const roofColor = isWood ? '#3d2515' : isStone ? '#333e4a' : '#1f2836';
+        const roofTrim = lv >= 3 ? '#efc462' : accent;
+        ctx.fillStyle = roofColor;
+        ctx.fillRect(sx - halfW - 2, topY - 3, bodyW + 4, 4);
+        ctx.fillRect(sx - halfW + 1, topY - 6, bodyW - 2, 3);
+        ctx.fillRect(sx - halfW + 4, topY - 8, Math.max(6, bodyW - 8), 2);
+        ctx.fillStyle = roofTrim;
+        ctx.fillRect(sx - halfW - 2, topY, bodyW + 4, 1);
+
+        // Resource emblem plaque mounted cleanly on the gable
+        ctx.fillStyle = '#182230';
+        ctx.fillRect(sx - 4, topY - 7, 8, 7);
+        this.drawMaterialIcon(ctx, wh.kind, sx - 3, topY - 6);
+
+        // Tiny gold level pips on roof edge (1..5)
+        for (let i = 0; i < lv; i++) {
+          const px = sx - Math.floor((lv * 3 - 1) / 2) + i * 3;
+          ctx.fillStyle = '#ffe066';
+          ctx.fillRect(px, topY - 10, 2, 1);
+        }
+
+        // Subtle base fill bar (turns warm amber when warehouse is full!)
+        ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
+        ctx.fillRect(sx - halfW + 1, GROUND_Y - 2, bodyW - 2, 2);
+        ctx.fillStyle = fillFrac >= 0.99 ? '#ffba52' : accent;
+        ctx.fillRect(sx - halfW + 1, GROUND_Y - 2, Math.round((bodyW - 2) * fillFrac), 2);
+      }
+
+      if (wh.underConstruction) {
+        const barY = wh.level > 0 ? GROUND_Y - (14 + wh.level * 2) - 16 : GROUND_Y - 28;
+        ctx.fillStyle = 'rgba(10,14,20,0.84)';
+        ctx.fillRect(sx - 12, barY, 24, 4);
+        ctx.fillStyle = accent;
+        ctx.fillRect(sx - 11, barY + 1, Math.round(22 * wh.buildProgress), 2);
+      }
+    }
+  }
+
   private drawIslandBuffs(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
     if (w.hall.level < 1 || !w.islandBuffs.length) return;
     for (const buff of w.islandBuffs) {
@@ -6067,7 +6206,7 @@ export class PixelRenderer {
 
     const prio = w.priorityTask;
     const registerTarget = (
-      kind: 'wall' | 'tower' | 'forge' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil',
+      kind: 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil',
       id: number,
       worldX: number,
       halfW: number,
@@ -6117,6 +6256,11 @@ export class PixelRenderer {
     }
     if (w.forge && w.forge.underConstruction && !w.forge.built) {
       registerTarget('forge', 0, w.forge.x, 18, 28);
+    }
+    for (const wh of w.warehouses ?? []) {
+      if (wh.underConstruction) {
+        registerTarget('warehouse', wh.id, wh.x, 16, Math.max(26, 18 + wh.level * 2));
+      }
     }
     if (w.boat.underConstruction && !w.boat.built) {
       registerTarget('boat', 0, w.boat.x, 26, 30);
@@ -7917,16 +8061,16 @@ export class PixelRenderer {
       }
     }
 
-    // 3. GROUP 2: Wood, Stone, Iron icons + counts (also briefly appear & vibrate if missing on an attempted action!)
-    const resItems: Array<{ kind: 'wood' | 'stone' | 'iron'; count: number; color: string }> = [];
+    // 3. GROUP 2: Wood, Stone, Iron icons + count/cap (also briefly appear & vibrate if missing or full!)
+    const resItems: Array<{ kind: 'wood' | 'stone' | 'iron'; count: number; cap: number; color: string }> = [];
     if (disc.wood || (w.resourceShakeTimers?.wood ?? 0) > 0) {
-      resItems.push({ kind: 'wood', count: w.resources.wood, color: '#e8bc82' });
+      resItems.push({ kind: 'wood', count: w.resources.wood, cap: getResourceStorageCap(w, 'wood'), color: '#e8bc82' });
     }
     if (disc.stone || (w.resourceShakeTimers?.stone ?? 0) > 0) {
-      resItems.push({ kind: 'stone', count: w.resources.stone, color: '#d4e0ec' });
+      resItems.push({ kind: 'stone', count: w.resources.stone, cap: getResourceStorageCap(w, 'stone'), color: '#d4e0ec' });
     }
     if (disc.iron || (w.resourceShakeTimers?.iron ?? 0) > 0) {
-      resItems.push({ kind: 'iron', count: w.resources.iron, color: '#9ed2ff' });
+      resItems.push({ kind: 'iron', count: w.resources.iron, cap: getResourceStorageCap(w, 'iron'), color: '#9ed2ff' });
     }
 
     if (resItems.length > 0) {
@@ -7934,15 +8078,16 @@ export class PixelRenderer {
       if (isMobileHud) {
         for (const item of resItems) {
           const sh = this.getResourceShake(w, item.kind);
+          const isFull = item.count >= item.cap;
           this.drawMaterialIcon(ctx, item.kind, stackX + sh.dx, stackY - 5 + sh.dy);
-          ctx.fillStyle = sh.active ? '#ff7b7b' : item.color;
-          ctx.fillText(`${item.count}`, stackX + 9 + sh.dx, stackY + sh.dy);
+          ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
+          ctx.fillText(`${item.count}/${item.cap}`, stackX + 9 + sh.dx, stackY + sh.dy);
           advanceStack();
         }
       } else {
         if (drewGroup1 && cx > 8) cx += isNarrow ? 10 : 16; // Respiro maior
         const group2EstW = resItems.reduce(
-          (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}`).width) + 7,
+          (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}/${it.cap}`).width) + 7,
           0
         );
         if (cx > 8 && cx + group2EstW > rightLimit) {
@@ -7950,12 +8095,13 @@ export class PixelRenderer {
           cy = row2Y;
         }
         for (const item of resItems) {
-          const txt = `${item.count}`;
+          const txt = `${item.count}/${item.cap}`;
           const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
           ensureRoom(wItem);
           const sh = this.getResourceShake(w, item.kind);
+          const isFull = item.count >= item.cap;
           this.drawMaterialIcon(ctx, item.kind, cx + sh.dx, cy - 5 + sh.dy);
-          ctx.fillStyle = sh.active ? '#ff7b7b' : item.color;
+          ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
           ctx.fillText(txt, cx + 8 + sh.dx, cy + sh.dy);
           cx += wItem + 7;
         }
