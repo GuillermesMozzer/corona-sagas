@@ -673,6 +673,108 @@
       color: #ffd5da;
       cursor: pointer;
     }
+    #coop-voice-channels-box,
+    #clash-diplomacy-box {
+      padding: 6px 7px;
+      border-bottom: 1px solid #243752;
+      background: rgba(11, 20, 34, 0.92);
+      display: none;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 150px;
+      overflow-y: auto;
+    }
+    #coop-voice-channels-box.visible,
+    #clash-diplomacy-box.visible {
+      display: flex;
+    }
+    .vc-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 9.5px;
+      color: #9ec4e0;
+    }
+    .vc-add-btn {
+      font-family: 'Silkscreen', 'Chakra Petch', monospace;
+      font-size: 9px;
+      padding: 2px 6px;
+      background: #173d25;
+      border: 1px solid #6fe87b;
+      color: #c8ffd2;
+      cursor: pointer;
+    }
+    .vc-row {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      padding: 4px 5px;
+      background: #0f1a2b;
+      border: 1px solid #2b4161;
+    }
+    .vc-row.active {
+      border-color: #efc462;
+      background: #1c222e;
+    }
+    .vc-row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .vc-join-btn {
+      flex: 1;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: #eef4fa;
+      font-family: 'Silkscreen', 'Chakra Petch', monospace;
+      font-size: 10px;
+      cursor: pointer;
+      padding: 0;
+    }
+    .vc-join-btn.locked {
+      color: #7c8ca0;
+    }
+    .vc-del-btn {
+      background: #471620;
+      border: 1px solid #e06774;
+      color: #ffd5da;
+      font-family: 'Silkscreen', 'Chakra Petch', monospace;
+      font-size: 9px;
+      padding: 1px 4px;
+      cursor: pointer;
+    }
+    .vc-auth-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 3px;
+    }
+    .vc-auth-pill {
+      font-family: 'Silkscreen', 'Chakra Petch', monospace;
+      font-size: 8.5px;
+      padding: 2px 5px;
+      background: #121d2e;
+      border: 1px solid #354c6b;
+      color: #96adc4;
+      cursor: pointer;
+    }
+    .vc-auth-pill.allowed {
+      background: #183d27;
+      border-color: #6fe87b;
+      color: #c8ffd2;
+    }
+    .vc-auth-pill.ally {
+      background: #17334a;
+      border-color: #5ce1e6;
+      color: #c7fbff;
+    }
+    .vc-auth-pill.war {
+      background: #421822;
+      border-color: #ff6b78;
+      color: #ffd0d5;
+    }
     #coop-chat-messages {
       flex: 1;
       overflow-y: auto;
@@ -2081,6 +2183,8 @@
           <button id="coop-chat-close" type="button" aria-label="Fechar Chat">✕</button>
         </div>
       </div>
+      <div id="coop-voice-channels-box"></div>
+      <div id="clash-diplomacy-box"></div>
       <div id="coop-chat-messages"></div>
       <form id="coop-chat-form">
         <input id="coop-chat-input" type="text" maxlength="180" autocomplete="off" placeholder="Digite sua mensagem..." />
@@ -2328,7 +2432,7 @@
       </button>
       <input id="import-file-input" type="file" accept=".json,application/json" style="display:none;" />
       <div id="lbl-esc-hint" class="menu-hint">ESC ou toque aqui para sair da Tela Cheia</div>
-      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.78 · Menu Minimalista + Personagem & Brasão HD</div>
+      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.79 · Disputa de Reinos (Valhalla) + Canais de Voz</div>
     </div>
 
     <!-- Complete In-Game Wiki Modal (Searchable 9-Category Encyclopedia) -->
@@ -2405,6 +2509,22 @@
 
         <div style="font-size:10px;color:#8aa8c7;line-height:1.35;">
           Ao copiar, você recebe a mensagem completa com o link já preenchido. Quando seu amigo entrar pelo link (ou digitar seu código) e fizer login com o Google, a foto e o nome dele aparecem aqui automaticamente!
+        </div>
+      </div>
+    </div>
+
+    <!-- Disputa de Reinos (Valhalla 10-Player Mode) Modal -->
+    <div id="clash-mode-modal" class="pixel-modal" role="dialog" aria-modal="true" aria-label="Disputa de Reinos">
+      <div class="pixel-modal-card">
+        <div class="pixel-modal-title">⚡ DISPUTA DE REINOS (ATÉ 10)</div>
+        <div style="font-size:11.5px;color:#d6e4f2;line-height:1.4;">
+          Crie uma sala e reúna até 10 monarcas no Salão de Valhalla (Thor, Freya e Loki), ou entre com o código do Host. Todos customizam personagem e brasão e caem do céu em um continente 10× maior!
+        </div>
+        <div id="clash-mode-status" class="pixel-modal-status"></div>
+        <div class="pixel-modal-actions" style="flex-direction:column;gap:8px;">
+          <button id="btn-clash-host" class="pixel-btn primary" type="button" style="width:100%;">👑 Criar Sala (Host)</button>
+          <button id="btn-clash-join" class="pixel-btn" type="button" style="width:100%;border-color:#efc462;color:#ffe58a;">⚔ Entrar com Código</button>
+          <button id="btn-clash-cancel" class="pixel-btn" type="button" style="width:100%;">Cancelar</button>
         </div>
       </div>
     </div>

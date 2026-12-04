@@ -47,29 +47,39 @@ import {
   type PlayerMetricRow,
 } from './cloud/googleAuthCloud';
 import {
+  MAX_CLASH_PLAYERS,
   MAX_COOP_PLAYERS,
+  MAX_CUSTOM_VOICE_CHANNELS,
   adminUnbanCommunityPlayer,
+  arePlayersAllied,
   coopState,
   fetchCommunityBans,
   getMicInputVolume,
   getVoiceOutVolume,
   guestSyncCoopFrame,
   hostCloseCoopRoom,
+  hostCreateVoiceChannel,
+  hostDeleteVoiceChannel,
   hostKickCoopPlayer,
+  hostOpenClashRoom,
   hostOpenCoopRoom,
   hostSyncCoopWorld,
+  hostToggleVoiceChannelMember,
   isMicInputEnabled,
   isVoiceOutEnabled,
   joinCoopRoomAsGuest,
   leaveCoopAsGuest,
   reportAndBanCoopPlayer,
   resumeRemoteCoopAudio,
+  seedClashGodAlliances,
+  selectVoiceChannel,
   sendCoopChatMessage,
   setCoopChatOpen,
   setGuestForceExitHandler,
   setMicInputVolume,
   setVoiceOutVolume,
   subscribeCoop,
+  toggleClashAllyInRoom,
   toggleCoopMicrophone,
   toggleMicInput,
   toggleVoiceOut,
@@ -77,6 +87,10 @@ import {
   type CommunityBanRecord,
   type CoopMember,
 } from './cloud/coopSystem';
+import {
+  createValhallaLobbyWorld,
+  launchClashFromValhalla,
+} from './systems/kingdomClash';
 import {
   FRIENDS_PER_TIER,
   WHATSAPP_COMMUNITY_URL,
@@ -399,8 +413,18 @@ const focusInputOverlay = document.getElementById('focus-input-overlay') as HTML
 const focusColorSwatch = document.getElementById('focus-color-swatch') as HTMLDivElement | null;
 const focusTextInput = document.getElementById('focus-text-input') as HTMLInputElement | null;
 const focusConfirmBtn = document.getElementById('focus-confirm-btn') as HTMLButtonElement | null;
-type FocusInputMode = 'name' | 'hex_bg' | 'hex_fg' | null;
+const coopVoiceChannelsBox = document.getElementById('coop-voice-channels-box') as HTMLDivElement | null;
+const clashDiplomacyBox = document.getElementById('clash-diplomacy-box') as HTMLDivElement | null;
+const clashModeModal = document.getElementById('clash-mode-modal') as HTMLDivElement | null;
+const clashModeStatus = document.getElementById('clash-mode-status') as HTMLDivElement | null;
+const btnClashHost = document.getElementById('btn-clash-host') as HTMLButtonElement | null;
+const btnClashJoin = document.getElementById('btn-clash-join') as HTMLButtonElement | null;
+const btnClashCancel = document.getElementById('btn-clash-cancel') as HTMLButtonElement | null;
+type FocusInputMode = 'name' | 'hex_bg' | 'hex_fg' | 'coop_code' | 'clash_code' | 'voice_channel_name' | null;
 let focusInputMode: FocusInputMode = null;
+type PendingOnlineFlow = 'none' | 'coop_guest' | 'clash_host' | 'clash_guest';
+let pendingOnlineFlow: PendingOnlineFlow = 'none';
+let clashModalOpen = false;
 
 // WhatsApp Community (+3 Diamonds) + Invite Friends (+3/+5 Diamonds) + Co-op Menu DOM elements
 function openWhatsappCommunity(): void {
@@ -949,9 +973,22 @@ function closeReportModal(): void {
   coopReportModal?.classList.remove('open');
 }
 
+function isMobileOrTabletDevice(): boolean {
+  return (
+    (typeof window !== 'undefined' &&
+      (window.matchMedia?.('(pointer: coarse)').matches || window.innerWidth <= 960)) ||
+    navigator.maxTouchPoints > 0
+  );
+}
+
 function openJoinCoopModal(): void {
   if (!authCloudState.user) {
     sound.playHit();
+    return;
+  }
+  if (isMobileOrTabletDevice()) {
+    // On mobile/tablet, use the exact same top-pinned fullscreen-masked code placeholder!
+    openFocusInput('coop_code');
     return;
   }
   joinModalOpen = true;
@@ -965,6 +1002,35 @@ function closeJoinCoopModal(): void {
   joinModalOpen = false;
   coopJoinModal?.classList.remove('open');
 }
+
+function openClashModeModal(): void {
+  if (!authCloudState.user) {
+    sound.playHit();
+    return;
+  }
+  clashModalOpen = true;
+  if (clashModeStatus) clashModeStatus.textContent = '';
+  clashModeModal?.classList.add('open');
+}
+
+function closeClashModeModal(): void {
+  clashModalOpen = false;
+  clashModeModal?.classList.remove('open');
+}
+
+btnClashCancel?.addEventListener('click', () => {
+  closeClashModeModal();
+});
+
+btnClashHost?.addEventListener('click', () => {
+  closeClashModeModal();
+  startClashCustomization('clash_host', null);
+});
+
+btnClashJoin?.addEventListener('click', () => {
+  closeClashModeModal();
+  openFocusInput('clash_code');
+});
 
 let referralModalOpen = false;
 
@@ -1278,14 +1344,20 @@ sound.setOnMusicStateChange(() => {
 });
 
 function updateCoopUI(): void {
-  const inCampaign = world.mode === 'playing' || world.mode === 'paused' || world.mode === 'world_map';
-  const isPlaying = world.mode === 'playing';
+  const inCampaign =
+    world.mode === 'playing' ||
+    world.mode === 'paused' ||
+    world.mode === 'world_map' ||
+    world.mode === 'valhalla_lobby';
+  const isPlayingOrLobby = world.mode === 'playing' || world.mode === 'valhalla_lobby';
   const isHost = coopState.active && coopState.role === 'host';
   const isGuest = coopState.active && coopState.role === 'guest';
+  const isClash = coopState.roomType === 'clash' || Boolean(world.kingdomClash?.active);
+  const maxP = coopState.maxPlayers || (isClash ? MAX_CLASH_PLAYERS : MAX_COOP_PLAYERS);
   const myUid = authCloudState.user?.uid ?? '';
 
-  // Gameplay Quick Rail (Chat bubble + Microphone directly below Menu button — only visible while Co-op is active)
-  coopQuickRail?.classList.toggle('visible', isPlaying && coopState.active);
+  // Gameplay & Valhalla Quick Rail (Chat bubble + Microphone — visible while online room is active)
+  coopQuickRail?.classList.toggle('visible', isPlayingOrLobby && coopState.active);
   if (btnCoopChat) {
     btnCoopChat.classList.toggle('active', coopState.chatOpen);
   }
@@ -1298,39 +1370,159 @@ function updateCoopUI(): void {
     btnCoopMic.classList.toggle('speaking', coopState.micOn && coopState.speaking);
     btnCoopMic.classList.toggle('muted', !coopState.micOn);
     btnCoopMic.title = coopState.micOn
-      ? 'Microfone Ligado na sala Co-op (clique para mutar)'
+      ? 'Microfone Ligado (clique para mutar)'
       : 'Abrir Microfone';
   }
 
-  // In-Game Text Chat Drawer (only open while Co-op is active)
-  coopChatPanel?.classList.toggle('open', isPlaying && coopState.active && coopState.chatOpen);
+  // In-Game & Valhalla Text Chat + Voice Channels Drawer
+  coopChatPanel?.classList.toggle('open', isPlayingOrLobby && coopState.active && coopState.chatOpen);
   if (coopChatOpenRoom) {
     coopChatOpenRoom.style.display = 'none';
   }
   if (coopChatTitle) {
+    const modeLabel = isClash ? 'DISPUTA' : 'CO-OP';
     coopChatTitle.textContent = coopState.roomCode
-      ? `CHAT CO-OP · ${coopState.roomCode} (${coopState.members.length}/${MAX_COOP_PLAYERS})`
+      ? `${modeLabel} · ${coopState.roomCode} (${coopState.members.length}/${maxP})`
       : 'CHAT DA CAMPANHA';
   }
+
+  // 1. Voice Channels Section (1 Fixed General + up to 4 Host-Authorized Custom Channels)
+  if (coopVoiceChannelsBox) {
+    const showVc = isPlayingOrLobby && coopState.active;
+    coopVoiceChannelsBox.classList.toggle('visible', showVc);
+    if (showVc) {
+      coopVoiceChannelsBox.innerHTML = '';
+      const customChannels = coopState.voiceChannels.filter((c) => !c.isGeneral);
+      const hdr = document.createElement('div');
+      hdr.className = 'vc-header-row';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = `🎤 CANAIS DE VOZ (${customChannels.length}/${MAX_CUSTOM_VOICE_CHANNELS} + GERAL)`;
+      hdr.appendChild(titleSpan);
+      if (isHost && customChannels.length < MAX_CUSTOM_VOICE_CHANNELS) {
+        const addBtn = document.createElement('button');
+        addBtn.type = 'button';
+        addBtn.className = 'vc-add-btn';
+        addBtn.textContent = '+ CANAL';
+        addBtn.addEventListener('click', () => {
+          openFocusInput('voice_channel_name');
+        });
+        hdr.appendChild(addBtn);
+      }
+      coopVoiceChannelsBox.appendChild(hdr);
+
+      for (const ch of coopState.voiceChannels) {
+        const isCurrent = coopState.myVoiceChannelId === ch.id;
+        const canEnter = ch.isGeneral || isHost || ch.allowedUids[myUid] === true;
+        const inChannelCount = coopState.members.filter((m) => (m.voiceChannelId || 'general') === ch.id).length;
+
+        const row = document.createElement('div');
+        row.className = `vc-row${isCurrent ? ' active' : ''}`;
+
+        const top = document.createElement('div');
+        top.className = 'vc-row-top';
+
+        const joinBtn = document.createElement('button');
+        joinBtn.type = 'button';
+        joinBtn.className = `vc-join-btn${canEnter ? '' : ' locked'}`;
+        const icon = ch.isGeneral ? '🌐' : canEnter ? '🔊' : '🔒';
+        joinBtn.textContent = `${icon} ${ch.name} (${inChannelCount})${isCurrent ? ' · ATIVO' : ''}`;
+        joinBtn.addEventListener('click', async () => {
+          const res = await selectVoiceChannel(ch.id);
+          if (!res.ok) {
+            sound.playHit();
+            showBanner(world, 'CANAL RESTRITO', res.error ?? 'Apenas autorizados pelo Host.', '#ff6b78');
+          } else {
+            sound.playCoinDrop();
+          }
+        });
+        top.appendChild(joinBtn);
+
+        if (isHost && !ch.isGeneral) {
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'vc-del-btn';
+          delBtn.textContent = '✕';
+          delBtn.title = 'Excluir canal';
+          delBtn.addEventListener('click', () => {
+            void hostDeleteVoiceChannel(ch.id);
+          });
+          top.appendChild(delBtn);
+        }
+        row.appendChild(top);
+
+        // Host authorization pills for custom channels (strictly controls who may enter!)
+        if (isHost && !ch.isGeneral) {
+          const otherMembers = coopState.members.filter((m) => m.uid !== myUid);
+          if (otherMembers.length > 0) {
+            const authWrap = document.createElement('div');
+            authWrap.className = 'vc-auth-wrap';
+            for (const mem of otherMembers) {
+              const allowed = ch.allowedUids[mem.uid] === true;
+              const pill = document.createElement('button');
+              pill.type = 'button';
+              pill.className = `vc-auth-pill${allowed ? ' allowed' : ''}`;
+              const shortName = (mem.appearance?.name?.trim() || mem.displayName).slice(0, 10);
+              pill.textContent = allowed ? `✓ ${shortName}` : `+ ${shortName}`;
+              pill.title = allowed ? 'Remover autorização' : 'Autorizar jogador neste canal';
+              pill.addEventListener('click', () => {
+                void hostToggleVoiceChannelMember(ch.id, mem.uid);
+              });
+              authWrap.appendChild(pill);
+            }
+            row.appendChild(authWrap);
+          }
+        }
+        coopVoiceChannelsBox.appendChild(row);
+      }
+    }
+  }
+
+  // 2. Clash Faction Diplomacy (Alliances vs Mata-Mata)
+  if (clashDiplomacyBox) {
+    const others = coopState.members.filter((m) => m.uid !== myUid);
+    const showDip = isPlayingOrLobby && coopState.active && isClash && others.length > 0;
+    clashDiplomacyBox.classList.toggle('visible', showDip);
+    if (showDip) {
+      clashDiplomacyBox.innerHTML = '';
+      const hdr = document.createElement('div');
+      hdr.className = 'vc-header-row';
+      hdr.textContent = '⚔ DIPLOMACIA (FACÇÃO OU MATA-MATA)';
+      clashDiplomacyBox.appendChild(hdr);
+
+      const wrap = document.createElement('div');
+      wrap.className = 'vc-auth-wrap';
+      for (const mem of others) {
+        const allied = arePlayersAllied(coopState.allies, myUid, mem.uid);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = `vc-auth-pill ${allied ? 'ally' : 'war'}`;
+        const shortName = (mem.appearance?.name?.trim() || mem.displayName).slice(0, 10);
+        btn.textContent = allied ? `🤝 ${shortName}` : `⚔ ${shortName}`;
+        btn.title = allied ? 'Aliado (não atacam) — clique para declarar guerra' : 'Inimigo (Mata-Mata) — clique para aliar';
+        btn.addEventListener('click', () => {
+          void toggleClashAllyInRoom(mem.uid);
+          sound.playCoinDrop();
+        });
+        wrap.appendChild(btn);
+      }
+      clashDiplomacyBox.appendChild(wrap);
+    }
+  }
+
   if (coopChatMessages) {
     const atBottom =
       coopChatMessages.scrollHeight - coopChatMessages.scrollTop - coopChatMessages.clientHeight < 28;
     if (coopState.messages.length === 0) {
       coopChatMessages.innerHTML = coopState.active
-        ? '<div class="chat-msg-sys">Sala Co-op conectada! Digite abaixo ou ligue o microfone para conversar em tempo real.</div>'
-        : '<div class="chat-msg-sys">Chat pronto! Clique em + CO-OP acima (ou no Menu ☰) para gerar um código e jogar/conversar com até 4 jogadores.</div>';
+        ? '<div class="chat-msg-sys">Sala conectada! Use o chat ou os canais de voz acima para formar facções ou combinar batalhas.</div>'
+        : '<div class="chat-msg-sys">Chat pronto!</div>';
     } else {
-      const hintLine = !coopState.active
-        ? '<div class="chat-msg-sys">Modo solo — clique em + CO-OP acima para compartilhar o chat e microfone com amigos!</div>'
-        : '';
-      coopChatMessages.innerHTML =
-        hintLine +
-        coopState.messages
-          .map(
-            (m) =>
-              `<div class="chat-msg-line"><span class="chat-msg-author">${escapeHtml(m.displayName)}:</span>${escapeHtml(m.text)}</div>`
-          )
-          .join('');
+      coopChatMessages.innerHTML = coopState.messages
+        .map(
+          (m) =>
+            `<div class="chat-msg-line"><span class="chat-msg-author">${escapeHtml(m.displayName)}:</span>${escapeHtml(m.text)}</div>`
+        )
+        .join('');
     }
     if (atBottom) coopChatMessages.scrollTop = coopChatMessages.scrollHeight;
   }
@@ -1339,14 +1531,14 @@ function updateCoopUI(): void {
   if (menuCoopSectionLbl) {
     menuCoopSectionLbl.style.display = inCampaign ? 'block' : 'none';
     menuCoopSectionLbl.textContent = coopState.active
-      ? `CO-OP ONLINE (${coopState.members.length}/${MAX_COOP_PLAYERS})`
+      ? `${isClash ? 'DISPUTA DE REINOS' : 'CO-OP ONLINE'} (${coopState.members.length}/${maxP})`
       : `CO-OP ONLINE (MÁX ${MAX_COOP_PLAYERS})`;
   }
   if (btnCoopHostToggle) {
     btnCoopHostToggle.style.display = inCampaign && !isGuest ? 'flex' : 'none';
     btnCoopHostToggle.classList.toggle('danger', isHost);
     btnCoopHostToggle.classList.toggle('coop-open', !isHost);
-    if (lblCoopHost) lblCoopHost.textContent = isHost ? 'Encerrar Co-op' : 'Abrir Co-op (Gerar Código)';
+    if (lblCoopHost) lblCoopHost.textContent = isHost ? 'Encerrar Sala Online' : 'Abrir Co-op (Gerar Código)';
     if (valCoopHost) valCoopHost.textContent = isHost ? 'FECHAR' : 'HOST';
   }
   if (btnCoopGuestLeave) {
@@ -1803,6 +1995,7 @@ function startNewCampaignFlow(targetSlot?: number): void {
   sound.unlock();
   clearMovementInputs();
   pendingCoopJoinCode = null;
+  pendingOnlineFlow = 'none';
   const slot = typeof targetSlot === 'number' ? targetSlot : findFirstEmptySlot();
   if (slot < 0) {
     // All 8 slots are occupied — let the player pick or delete one in the 8-slot manager!
@@ -1824,6 +2017,7 @@ function startCoopCharCustomization(code: string): void {
   sound.unlock();
   clearMovementInputs();
   pendingCoopJoinCode = code;
+  pendingOnlineFlow = 'coop_guest';
   renderer.charSelectFocusRow = 0;
   renderer.pendingDeleteSlot = null;
   const app = defaultAppearance();
@@ -1836,7 +2030,30 @@ function startCoopCharCustomization(code: string): void {
   canvas.focus();
 }
 
+function startClashCustomization(flow: 'clash_host' | 'clash_guest', code: string | null): void {
+  sound.unlock();
+  clearMovementInputs();
+  pendingOnlineFlow = flow;
+  pendingCoopJoinCode = code;
+  renderer.charSelectFocusRow = 0;
+  renderer.crestSelectFocusRow = 0;
+  renderer.pendingDeleteSlot = null;
+  const app = defaultAppearance();
+  app.name = (authCloudState.user?.displayName ?? '').split(' ')[0].slice(0, 16);
+  world = createInitialWorld('char_select', app, defaultCrest(), 0);
+  world.selectTimer = 90;
+  fitCanvas();
+  sound.playCoinPickup();
+  updateMenuUI();
+  canvas.focus();
+}
+
 async function finishCoopJoinFromCharSelect(): Promise<void> {
+  // In Disputa de Reinos (both Host and Guest), EVERY player customizes Character AND Crest before entering Valhalla!
+  if (pendingOnlineFlow === 'clash_host' || pendingOnlineFlow === 'clash_guest') {
+    confirmCharacterSelection(world);
+    return;
+  }
   const code = pendingCoopJoinCode;
   if (!code) {
     confirmCharacterSelection(world);
@@ -1845,6 +2062,7 @@ async function finishCoopJoinFromCharSelect(): Promise<void> {
   closeFocusInput(false);
   const customAppearance = { ...world.appearance };
   pendingCoopJoinCode = null;
+  pendingOnlineFlow = 'none';
   const res = await joinCoopRoomAsGuest(code, customAppearance);
   if (!res.ok) {
     sound.playHit();
@@ -1869,6 +2087,62 @@ async function finishCoopJoinFromCharSelect(): Promise<void> {
   );
   updateMenuUI();
   canvas.focus();
+}
+
+async function finishCrestSelection(): Promise<void> {
+  closeFocusInput(false);
+  const app = { ...world.appearance };
+  const crest = { ...world.crest, locked: true };
+
+  if (pendingOnlineFlow === 'clash_host') {
+    pendingOnlineFlow = 'none';
+    pendingCoopJoinCode = null;
+    const hostUid = authCloudState.user?.uid ?? 'local_host';
+    const hostName = app.name.trim() || authCloudState.user?.displayName || 'Monarca';
+    world = createValhallaLobbyWorld(app, crest, hostUid, hostName);
+    fitCanvas();
+    const res = await hostOpenClashRoom(world);
+    if (!res.ok) {
+      sound.playHit();
+      showBanner(world, 'VALHALLA LOCAL', res.error ?? 'Sala offline (conecte o Firebase para multiplayer).', '#ff9b70');
+    } else {
+      sound.playHorn(false);
+      showBanner(world, `⚡ VALHALLA · ${res.code}`, 'Compartilhe o código (até 10 jogadores) e toque em Odin para iniciar!', '#ffe58a');
+    }
+    updateMenuUI();
+    updateCoopUI();
+    canvas.focus();
+    return;
+  }
+
+  if (pendingOnlineFlow === 'clash_guest' && pendingCoopJoinCode) {
+    const code = pendingCoopJoinCode;
+    pendingOnlineFlow = 'none';
+    pendingCoopJoinCode = null;
+    const res = await joinCoopRoomAsGuest(code, app, crest);
+    if (!res.ok) {
+      sound.playHit();
+      goToLogin();
+      openClashModeModal();
+      if (clashModeStatus) clashModeStatus.textContent = res.error ?? 'Não foi possível entrar na sala.';
+      return;
+    }
+    if (res.initialWorld) {
+      world = res.initialWorld;
+    } else {
+      world = createValhallaLobbyWorld(app, crest, authCloudState.user?.uid ?? 'guest', app.name || 'Monarca');
+    }
+    world.localPlayerUid = authCloudState.user?.uid;
+    fitCanvas();
+    sound.playHorn(false);
+    showBanner(world, `⚡ SALÃO DE VALHALLA · ${code}`, 'Posicione-se junto a Thor, Freya ou Loki!', '#ffe58a');
+    updateMenuUI();
+    updateCoopUI();
+    canvas.focus();
+    return;
+  }
+
+  confirmCrestAndStartCampaign(world);
 }
 
 function loadSavedCampaignFlow(slotIndex?: number): void {
@@ -2082,6 +2356,11 @@ function handleCanvasHit(hitId: string): boolean {
   if (hitId === 'login_coop') {
     sound.playCoinPickup();
     openJoinCoopModal();
+    return true;
+  }
+  if (hitId === 'login_clash') {
+    sound.playCoinPickup();
+    openClashModeModal();
     return true;
   }
   if (hitId === 'login_slots') {
@@ -2389,8 +2668,47 @@ function handleCanvasHit(hitId: string): boolean {
       return true;
     }
     if (hitId === 'crest_confirm') {
-      closeFocusInput(false);
-      confirmCrestAndStartCampaign(world);
+      void finishCrestSelection();
+      return true;
+    }
+  }
+
+  if (world.mode === 'valhalla_lobby') {
+    if (hitId === 'valhalla_start_odin') {
+      if (!coopState.active || coopState.role === 'host') {
+        clearMovementInputs();
+        const godMap = world.monarchs
+          .filter((mon) => Boolean(mon.playerUid))
+          .map((mon) => ({ uid: mon.playerUid!, godId: mon.clashGod ?? 'freya' }));
+        void seedClashGodAlliances(godMap);
+        launchClashFromValhalla(world);
+        fitCanvas();
+        updateMenuUI();
+        updateCoopUI();
+      }
+      return true;
+    }
+    if (hitId === 'valhalla_copy_code') {
+      const code = coopState.roomCode || world.kingdomClash?.roomCode || '';
+      if (code && navigator.clipboard) {
+        void navigator.clipboard.writeText(code).catch(() => {});
+      }
+      sound.playCoinPickup();
+      showBanner(world, `CÓDIGO COPIADO: ${code || 'LOCAL'}`, 'Envie aos amigos (até 10 jogadores)!', '#ffe58a');
+      return true;
+    }
+    if (hitId === 'valhalla_open_comms') {
+      sound.playCoinDrop();
+      setCoopChatOpen(!coopState.chatOpen);
+      return true;
+    }
+    if (hitId === 'valhalla_leave') {
+      if (coopState.active && coopState.role === 'host') {
+        void hostCloseCoopRoom(world);
+      } else if (coopState.active && coopState.role === 'guest') {
+        void leaveCoopAsGuest();
+      }
+      goToLogin();
       return true;
     }
   }
@@ -2449,7 +2767,8 @@ canvas.addEventListener('pointerdown', (e) => {
   // Trigger mobile/tablet keyboard cleanly WITHOUT calling e.preventDefault() or canvas.focus()!
   if (
     (world.mode === 'char_select' && hitId === 'char_open_name_input') ||
-    (world.mode === 'crest_select' && (hitId === 'crest_hex_bg' || hitId === 'crest_hex_fg'))
+    (world.mode === 'crest_select' && (hitId === 'crest_hex_bg' || hitId === 'crest_hex_fg')) ||
+    (world.mode === 'login' && hitId === 'login_coop' && isMobileOrTabletDevice())
   ) {
     handleCanvasHit(hitId);
     return;
@@ -2544,7 +2863,7 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
-  if (world.mode !== 'playing') return;
+  if (world.mode !== 'playing' && world.mode !== 'valhalla_lobby') return;
 
   if (world.selectedVillagerId) {
     world.selectedVillagerId = null;
@@ -3123,7 +3442,11 @@ async function submitCoopJoinCode(): Promise<void> {
     return;
   }
   closeJoinCoopModal();
-  startCoopCharCustomization(res.code);
+  if (res.roomType === 'clash') {
+    startClashCustomization('clash_guest', res.code);
+  } else {
+    startCoopCharCustomization(res.code);
+  }
 }
 
 btnCoopJoinGo?.addEventListener('click', () => {
@@ -3345,6 +3668,7 @@ function openFocusInput(mode: Exclude<FocusInputMode, null>): void {
   if (!focusInputOverlay || !focusTextInput) return;
   focusInputMode = mode;
   const isHex = mode === 'hex_bg' || mode === 'hex_fg';
+  const isCode = mode === 'coop_code' || mode === 'clash_code';
   const isEn = getLanguage() === 'en';
 
   if (focusColorSwatch) {
@@ -3356,6 +3680,14 @@ function openFocusInput(mode: Exclude<FocusInputMode, null>): void {
     focusTextInput.placeholder = '#9E232E';
     focusTextInput.value = curHex;
     if (focusColorSwatch) focusColorSwatch.style.background = curHex;
+  } else if (isCode) {
+    focusTextInput.maxLength = 6;
+    focusTextInput.placeholder = mode === 'clash_code' ? 'CÓDIGO VALHALLA (6 LETRAS)...' : 'CÓDIGO CO-OP (6 LETRAS)...';
+    focusTextInput.value = '';
+  } else if (mode === 'voice_channel_name') {
+    focusTextInput.maxLength = 20;
+    focusTextInput.placeholder = 'Nome do canal (ex: Facção Thor)...';
+    focusTextInput.value = '';
   } else {
     focusTextInput.maxLength = 16;
     focusTextInput.placeholder = isEn ? 'Enter your name...' : 'Digite seu nome...';
@@ -3373,14 +3705,52 @@ function openFocusInput(mode: Exclude<FocusInputMode, null>): void {
   }
 }
 
-function closeFocusInput(playConfirmSound = true): void {
+async function submitFocusCodeOrChannel(mode: Exclude<FocusInputMode, null>, rawVal: string): Promise<void> {
+  if (mode === 'voice_channel_name') {
+    const res = await hostCreateVoiceChannel(rawVal);
+    if (!res.ok) {
+      sound.playHit();
+      showBanner(world, 'CANAL DE VOZ', res.error ?? 'Não foi possível criar o canal.', '#ff6b78');
+    } else {
+      sound.playCoinPickup();
+    }
+    return;
+  }
+
+  if (mode === 'coop_code' || mode === 'clash_code') {
+    const code = rawVal.trim().toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
+    if (code.length < 4) {
+      sound.playHit();
+      showBanner(world, 'CÓDIGO INVÁLIDO', 'Digite o código de 6 letras fornecido pelo Host.', '#ff6b78');
+      return;
+    }
+    const res = await validateCoopJoinCode(code);
+    if (!res.ok || !res.code) {
+      sound.playHit();
+      showBanner(world, 'SALA NÃO ENCONTRADA', res.error ?? 'Verifique o código e tente novamente.', '#ff6b78');
+      return;
+    }
+    if (res.roomType === 'clash' || mode === 'clash_code') {
+      startClashCustomization('clash_guest', res.code);
+    } else {
+      startCoopCharCustomization(res.code);
+    }
+  }
+}
+
+function closeFocusInput(confirmSubmit = true): void {
   if (!focusInputOverlay) return;
-  const wasOpen = focusInputMode !== null || focusInputOverlay.classList.contains('open');
+  const prevMode = focusInputMode;
+  const currentValue = focusTextInput?.value ?? '';
+  const wasOpen = prevMode !== null || focusInputOverlay.classList.contains('open');
   focusInputMode = null;
   focusInputOverlay.classList.remove('open');
   focusTextInput?.blur();
-  if (wasOpen && playConfirmSound) {
+  if (wasOpen && confirmSubmit) {
     sound.playCoinPickup();
+    if (prevMode === 'coop_code' || prevMode === 'clash_code' || prevMode === 'voice_channel_name') {
+      void submitFocusCodeOrChannel(prevMode, currentValue);
+    }
   }
   if (wasOpen) {
     canvas.focus();
@@ -3390,6 +3760,8 @@ function closeFocusInput(playConfirmSound = true): void {
 focusTextInput?.addEventListener('input', () => {
   if (focusInputMode === 'name') {
     world.appearance.name = focusTextInput.value.slice(0, 16);
+  } else if (focusInputMode === 'coop_code' || focusInputMode === 'clash_code') {
+    focusTextInput.value = focusTextInput.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
   } else if (focusInputMode === 'hex_bg' || focusInputMode === 'hex_fg') {
     const parsed = parseHexColor(focusTextInput.value);
     if (parsed) {
@@ -3422,7 +3794,11 @@ focusConfirmBtn?.addEventListener('click', (e) => {
 focusInputOverlay?.addEventListener('pointerdown', (e) => {
   if (e.target === focusInputOverlay) {
     e.preventDefault();
-    closeFocusInput(true);
+    const isPromptAction =
+      focusInputMode === 'coop_code' ||
+      focusInputMode === 'clash_code' ||
+      focusInputMode === 'voice_channel_name';
+    closeFocusInput(!isPromptAction);
   }
 });
 
@@ -3436,7 +3812,9 @@ function syncFocusInputOverlay(): void {
   if (focusInputMode === null) return;
   const validMode =
     (focusInputMode === 'name' && world.mode === 'char_select') ||
-    ((focusInputMode === 'hex_bg' || focusInputMode === 'hex_fg') && world.mode === 'crest_select');
+    ((focusInputMode === 'hex_bg' || focusInputMode === 'hex_fg') && world.mode === 'crest_select') ||
+    ((focusInputMode === 'coop_code' || focusInputMode === 'clash_code') && world.mode === 'login') ||
+    (focusInputMode === 'voice_channel_name' && (world.mode === 'playing' || world.mode === 'valhalla_lobby'));
   if (!validMode || menuOpen || adminOpen) {
     closeFocusInput(false);
   }
@@ -3518,6 +3896,10 @@ window.addEventListener('keydown', (e) => {
       closeReportModal();
       return;
     }
+    if (clashModalOpen) {
+      closeClashModeModal();
+      return;
+    }
     if (joinModalOpen) {
       closeJoinCoopModal();
       return;
@@ -3577,7 +3959,7 @@ window.addEventListener('keydown', (e) => {
     return;
   }
 
-  if (menuOpen || feedbackUi.open || adminOpen || joinModalOpen || reportModalOpen || referralModalOpen || jukeboxModalOpen || wikiController.isOpen()) return;
+  if (menuOpen || feedbackUi.open || adminOpen || joinModalOpen || clashModalOpen || reportModalOpen || referralModalOpen || jukeboxModalOpen || wikiController.isOpen()) return;
 
   if (world.mode === 'login') {
     if (!isPlayerAuthorizedToPlay()) return;
@@ -3599,7 +3981,7 @@ window.addEventListener('keydown', (e) => {
     else if (code === 'ArrowDown' || code === 'KeyS') renderer.crestSelectFocusRow = cycle(renderer.crestSelectFocusRow, 4, 1);
     else if (code === 'ArrowLeft' || code === 'KeyA') adjustCrestOption(renderer.crestSelectFocusRow, -1);
     else if (code === 'ArrowRight' || code === 'KeyD') adjustCrestOption(renderer.crestSelectFocusRow, 1);
-    else if (code === 'Space' || code === 'Enter') confirmCrestAndStartCampaign(world);
+    else if (code === 'Space' || code === 'Enter') void finishCrestSelection();
     return;
   }
 
@@ -3832,22 +4214,36 @@ function frame(now: number): void {
       // Keep character/crest preview smoothly animated while customizing
       world.elapsed += FIXED_DT;
       if (world.monarchs[0]) world.monarchs[0].animTime += FIXED_DT * 8;
-    } else if (coopState.active && coopState.role === 'guest' && world.mode === 'playing') {
-      // Guest client: sync authoritative Host world & send local inputs
+    } else if (
+      coopState.active &&
+      coopState.role === 'guest' &&
+      (world.mode === 'playing' || world.mode === 'valhalla_lobby')
+    ) {
+      // Guest client: sync authoritative Host world & send local inputs (both Valhalla Hall & Playing!)
       const wasNight = world.isNight;
+      const prevMode = world.mode;
       world = guestSyncCoopFrame(world, input);
-      sound.setNightMood(world.isNight);
-      if (!wasNight && world.isNight) {
-        sound.advanceToNextTrack();
+      if (world.mode !== prevMode) {
+        fitCanvas();
+        updateMenuUI();
+        updateCoopUI();
       }
-      const localM = world.monarchs.find((m) => m.playerUid === authCloudState.user?.uid);
-      if (localM) {
-        world.activePrompt = computeActivePrompt(world, localM);
+      if (world.mode === 'playing') {
+        sound.setNightMood(world.isNight);
+        if (!wasNight && world.isNight) {
+          sound.advanceToNextTrack();
+        }
+        const localM = world.monarchs.find((m) => m.playerUid === authCloudState.user?.uid);
+        if (localM) {
+          world.activePrompt = computeActivePrompt(world, localM);
+        }
+        tickCloudTelemetry(FIXED_DT, world);
       }
-      tickCloudTelemetry(FIXED_DT, world);
     } else {
       const remoteInputs =
-        coopState.active && coopState.role === 'host' && world.mode === 'playing'
+        coopState.active &&
+        coopState.role === 'host' &&
+        (world.mode === 'playing' || world.mode === 'valhalla_lobby')
           ? hostSyncCoopWorld(world)
           : undefined;
       stepWorld(world, input, FIXED_DT, remoteInputs);

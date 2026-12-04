@@ -2,6 +2,12 @@ import { sound } from '../audio/sound';
 import { getLanguage, t } from '../i18n/translations';
 import { markTutorialCompleted, saveCampaign } from '../storage/saveSystem';
 import {
+  applyClashCoinPayment,
+  computeClashSpecialPrompt,
+  stepKingdomClashMechanics,
+  stepValhallaLobby,
+} from './kingdomClash';
+import {
   BELL_COST,
   BOAT_BUILD_COST,
   BOAT_SAIL_COST,
@@ -1606,6 +1612,13 @@ function ringShipBell(w: WorldState): void {
 
 export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt | null {
   if (!m.hasCrown) return null;
+  if (w.kingdomClash?.active) {
+    const clashPrompt = computeClashSpecialPrompt(w, m);
+    if (clashPrompt) {
+      clashPrompt.pending = countPendingFlyingCoins(w, clashPrompt.targetType, clashPrompt.targetId);
+      return clashPrompt;
+    }
+  }
   let best: FloatingPrompt | null = null;
   let bestDist = 36;
   const curMetalId = getIslandMetalId(w.currentIsland);
@@ -1614,7 +1627,7 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
 
   // 1. Hall / Castle (Lv 0 -> 10, capped by Island 1 = Lv 2 and +1 per next island; Lv 4+ requires Ancião das Obras!)
   const hallDist = Math.abs(m.x - w.hall.x);
-  if (w.hall.level < MAX_KINGDOM_LEVEL && !w.hall.underConstruction && hallDist < 34 && hallDist < bestDist) {
+  if (!w.kingdomClash?.active && w.hall.level < MAX_KINGDOM_LEVEL && !w.hall.underConstruction && hallDist < 34 && hallDist < bestDist) {
     const maxAllowed = getIslandMaxKingdomLevel(w);
     const resCost = getHallUpgradeResourceCost(w.hall.level, w.currentIsland);
     const pending = countPendingFlyingCoins(w, 'hall', 0);
@@ -2626,11 +2639,26 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
     return;
   }
 
+  if (
+    fc.targetType === 'clash_campfire' ||
+    fc.targetType === 'clash_statue' ||
+    fc.targetType === 'clash_hall'
+  ) {
+    const payer = (fc.ownerUid ? w.monarchs.find((mon) => mon.playerUid === fc.ownerUid) : null) ?? w.monarchs[0];
+    if (payer) {
+      applyClashCoinPayment(w, payer, fc.targetType, fc.targetId);
+    }
+    return;
+  }
+
   if (fc.targetType === 'wanderer') {
     const v = w.villagers.find((u) => u.id === fc.targetId && u.role === 'wanderer');
     if (v) {
       v.role = 'peasant';
       v.state = 'walking_to_center';
+      if (w.kingdomClash?.active && fc.ownerUid) {
+        v.ownerUid = fc.ownerUid;
+      }
       w.stats.villagersRecruited += 1;
       markActionClassCompleted(w, 'wanderer');
       sound.playCoinPickup(fc.targetX);
@@ -3626,6 +3654,7 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
       currency: 'diamond',
       targetType: prompt.targetType,
       targetId: prompt.targetId,
+      ownerUid: m.playerUid,
     });
     return;
   }
@@ -3659,6 +3688,7 @@ function handleCoinDrop(w: WorldState, m: Monarch, promptOverride?: FloatingProm
       currency: 'coin',
       targetType: prompt.targetType,
       targetId: prompt.targetId,
+      ownerUid: m.playerUid,
     });
     return;
   }
@@ -6114,24 +6144,27 @@ function updateMonarch(
   const lokiSpeedMult = w.activeGod === 'loki' ? 1.25 : 1.0;
   const lokiStaminaMult = w.activeGod === 'loki' ? 0.78 : 1.0;
 
-  // Trigger mount active power via Shift / Mount Buff button
-  if (input.powerJustPressed) {
+  const isClash = Boolean(w.kingdomClash?.active);
+  // Trigger mount active power via Shift / Mount Buff button (disabled in Disputa de Reinos!)
+  if (input.powerJustPressed && !isClash) {
     const idx = w.monarchs.indexOf(m);
     triggerMountPower(w, idx >= 0 ? idx : 0);
   }
-  // Trigger equipped divine weapon / magic via Ctrl / F / Q or HUD Attack button
-  if (input.weaponJustPressed) {
+  // Trigger equipped divine weapon / magic via Ctrl / F / Q or HUD Attack button (disabled in Disputa de Reinos!)
+  if (input.weaponJustPressed && !isClash) {
     const idx = w.monarchs.indexOf(m);
     triggerMonarchWeapon(w, idx >= 0 ? idx : 0);
   }
   // Trigger mounted Elder's active power via G or HUD button
-  if (input.elderJustPressed) {
+  if (input.elderJustPressed && !isClash) {
     const idx = w.monarchs.indexOf(m);
     triggerElderPower(w, idx >= 0 ? idx : 0);
   }
 
-  // Harpy smooth aerial elevation while flyTimer > 0
-  if (m.flyTimer > 0) {
+  // Harpy smooth aerial elevation while flyTimer > 0 (do not interfere with Valhalla sky-drop!)
+  if ((m.skyDropY ?? 0) > 0) {
+    m.flyY = m.skyDropY ?? 0;
+  } else if (m.flyTimer > 0) {
     m.flyTimer = Math.max(0, m.flyTimer - dt);
     m.flyY = Math.min(48, m.flyY + dt * 165);
   } else if (m.flyY > 0) {
@@ -10805,6 +10838,11 @@ export function stepWorld(
     return;
   }
 
+  if (w.mode === 'valhalla_lobby') {
+    stepValhallaLobby(w, input, dt, remoteInputs);
+    return;
+  }
+
   if (w.mode !== 'playing') return;
 
   updateTacticalCommands(w, input, dt);
@@ -10818,7 +10856,7 @@ export function stepWorld(
   const monarch = w.monarchs[0];
   if (monarch) updateMonarch(w, monarch, input, dt, true);
 
-  // Step up to 3 remote Co-op guest monarchs in the Host's campaign
+  // Step remote Co-op / Disputa de Reinos guest monarchs (up to 10 total players!)
   for (let i = 1; i < w.monarchs.length; i++) {
     const gm = w.monarchs[i];
     const gInput = (gm.playerUid ? remoteInputs?.get(gm.playerUid) : undefined) ?? IDLE_REMOTE_INPUT;
@@ -10846,6 +10884,9 @@ export function stepWorld(
   updateVillagers(w, dt);
   updateEnemies(w, dt);
   updateArrows(w, dt);
+  if (w.kingdomClash?.active) {
+    stepKingdomClashMechanics(w, dt);
+  }
   updateCoins(w, dt);
   updateDroppedResources(w, dt);
   updateWildlife(w, dt);

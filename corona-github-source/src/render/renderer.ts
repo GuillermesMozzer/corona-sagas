@@ -10,7 +10,15 @@ import {
   drawShieldEmblem,
 } from '../customization/presets';
 import { isPlayerAuthorizedToPlay } from '../cloud/googleAuthCloud';
+import { coopState, MAX_CLASH_PLAYERS } from '../cloud/coopSystem';
 import { isWhatsappRewardClaimed } from '../cloud/referralSystem';
+import {
+  CLASH_GOD_META,
+  CLASH_WORLD_WIDTH,
+  getKingdomForOwner,
+  VALHALLA_MAX_X,
+  VALHALLA_MIN_X,
+} from '../systems/kingdomClash';
 import { getLanguage, t } from '../i18n/translations';
 import { feedbackUi, isFeedbackAnswered } from '../storage/feedbackSystem';
 import {
@@ -280,6 +288,10 @@ export class PixelRenderer {
       this.drawCrestSelectScreen(ctx, w);
       return;
     }
+    if (w.mode === 'valhalla_lobby') {
+      this.drawValhallaLobbyScreen(ctx, w);
+      return;
+    }
     if (w.mode === 'world_map') {
       this.drawWorldMapScreen(ctx, w);
       return;
@@ -333,17 +345,23 @@ export class PixelRenderer {
     this.drawChests(ctx, w, camX);
     this.drawPortals(ctx, w, camX);
     this.drawBackgroundFences(ctx, w, camX, nightFactor);
-    this.drawHall(ctx, w, camX);
-    this.drawBanker(ctx, w, camX);
-    this.drawForge(ctx, w, camX);
+    if (w.kingdomClash?.active) {
+      this.drawClashWorldObjects(ctx, w, camX);
+    } else {
+      this.drawHall(ctx, w, camX);
+      this.drawBanker(ctx, w, camX);
+      this.drawForge(ctx, w, camX);
+    }
     this.drawWarehouses(ctx, w, camX);
     this.drawShops(ctx, w, camX);
     this.drawFarms(ctx, w, camX);
     this.drawStaffAltars(ctx, w, camX);
-    this.drawBoatAndDock(ctx, w, camX);
-    this.drawShrinesAndPuzzle(ctx, w, camX);
-    this.drawElderCottages(ctx, w, camX);
-    this.drawIslandBuffs(ctx, w, camX);
+    if (!w.kingdomClash?.active) {
+      this.drawBoatAndDock(ctx, w, camX);
+      this.drawShrinesAndPuzzle(ctx, w, camX);
+      this.drawElderCottages(ctx, w, camX);
+      this.drawIslandBuffs(ctx, w, camX);
+    }
     this.drawTowers(ctx, w, camX);
     this.drawWalls(ctx, w, camX);
     this.drawOrderedTaskTargetsAndPriorityArrow(ctx, w, camX);
@@ -357,6 +375,9 @@ export class PixelRenderer {
       }
     }
     if (monarch) this.drawMonarch(ctx, w, monarch, camX, 1, Math.round(monarch.x - camX), GROUND_Y);
+    if (w.kingdomClash?.active) {
+      this.drawClashCrownsAndBeams(ctx, w, camX);
+    }
     this.drawFireTrailsAndLightning(ctx, w, camX);
     this.drawMagicProjectiles(ctx, w, camX);
     this.drawCoins(ctx, w, camX);
@@ -373,7 +394,7 @@ export class PixelRenderer {
 
     // 3. Fjord Water Reflection filling 100% of bottom + Floating Drakkar on water surface
     this.drawWaterReflection(ctx, w, nightFactor);
-    if (w.boat.built) {
+    if (!w.kingdomClash?.active && w.boat.built) {
       ctx.save();
       ctx.translate(0, this.worldOffsetY);
       this.drawFloatingBoat(ctx, w, camX);
@@ -412,6 +433,9 @@ export class PixelRenderer {
         ctx.save();
         ctx.globalAlpha = seasonHudAlpha;
         this.drawHud(ctx, w);
+        if (w.kingdomClash?.active && w.mode === 'playing') {
+          this.drawClashTopHud(ctx, w);
+        }
         ctx.restore();
       }
       if (w.mode === 'playing' && w.selectedVillagerId && seasonHudAlpha > 0.95) {
@@ -516,59 +540,70 @@ export class PixelRenderer {
         }
       };
 
-      const btnW = isPortrait ? Math.min(224, this.viewW - 32) : Math.min(228, this.viewW - 44);
+      const btnW = isPortrait ? Math.min(228, this.viewW - 30) : Math.min(232, this.viewW - 44);
       const bx = Math.round(cx - btnW / 2);
-      const startY = titleY + (isPortrait ? 32 : 26);
-      const availH = Math.max(118, footerTopY - startY - 12);
+      const startY = titleY + (isPortrait ? 26 : 22);
+      const availH = Math.max(122, footerTopY - startY - 10);
 
       const btnH = isPortrait
-        ? Math.max(28, Math.min(36, Math.round(availH * 0.19)))
-        : Math.max(24, Math.min(30, Math.round(availH * 0.21)));
-      const gap = isPortrait ? Math.max(8, Math.min(13, Math.round(availH * 0.06))) : Math.max(6, Math.min(10, Math.round(availH * 0.06)));
-      const diffH = 16;
-      const totalStackH = btnH * 3 + gap * 2 + 10 + diffH;
-      let curY = startY + Math.max(0, Math.round((availH - totalStackH) * 0.36));
+        ? Math.max(24, Math.min(31, Math.round(availH * 0.155)))
+        : Math.max(21, Math.min(26, Math.round(availH * 0.175)));
+      const gap = isPortrait ? Math.max(6, Math.min(10, Math.round(availH * 0.042))) : Math.max(5, Math.min(8, Math.round(availH * 0.045)));
+      const diffH = 15;
+      const totalStackH = btnH * 4 + gap * 3 + 9 + diffH;
+      let curY = startY + Math.max(0, Math.round((availH - totalStackH) * 0.34));
 
-      // 1. CAMPANHA (Continue / Saved Campaigns)
+      // 1. CONTINUAR CAMPANHAS
       const hasSaved = savedCount > 0;
       drawMinimalMenuBtn(bx, curY, btnW, btnH, hasSaved);
       ctx.textAlign = 'center';
       ctx.fillStyle = hasSaved ? '#fff2c6' : '#d6d0c4';
-      ctx.font = `bold ${isPortrait ? 9 : 8.5}px "Silkscreen", monospace`;
-      const campLabel = isEn ? 'CAMPAIGN' : 'CAMPANHA';
+      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      const campLabel = isEn ? 'CONTINUE CAMPAIGNS' : 'CONTINUAR CAMPANHAS';
       if (saved) {
-        ctx.fillText(campLabel, cx, curY + Math.round(btnH * 0.48), btnW - 22);
-        ctx.fillStyle = '#b49f7d';
-        ctx.font = '5.8px "Silkscreen", monospace';
+        ctx.fillText(campLabel, cx, curY + Math.round(btnH * 0.46), btnW - 18);
+        ctx.fillStyle = '#c2aa82';
+        ctx.font = '5.5px "Silkscreen", monospace';
         ctx.fillText(
           `${savedCount}/${MAX_SAVE_SLOTS} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
           cx,
           curY + Math.round(btnH * 0.8),
-          btnW - 20
+          btnW - 18
         );
       } else {
-        ctx.fillText(campLabel, cx, curY + Math.round(btnH * 0.63), btnW - 22);
+        ctx.fillText(campLabel, cx, curY + Math.round(btnH * 0.63), btnW - 18);
       }
       this.addHit('login_slots', bx - 2, curY - 1, btnW + 4, btnH + 2);
       curY += btnH + gap;
 
-      // 2. NOVO JOGO (Opens pure-black Character Select -> Crest Select)
+      // 2. NOVO JOGO (Pure-black Character & Crest flow)
       drawMinimalMenuBtn(bx, curY, btnW, btnH, !hasSaved);
       ctx.textAlign = 'center';
       ctx.fillStyle = !hasSaved ? '#fff2c6' : '#ebe3d3';
-      ctx.font = `bold ${isPortrait ? 9 : 8.5}px "Silkscreen", monospace`;
-      ctx.fillText(isEn ? 'NEW GAME' : 'NOVO JOGO', cx, curY + Math.round(btnH * 0.63), btnW - 22);
+      ctx.font = `bold ${isPortrait ? 8.4 : 8}px "Silkscreen", monospace`;
+      ctx.fillText(isEn ? 'NEW GAME' : 'NOVO JOGO', cx, curY + Math.round(btnH * 0.63), btnW - 18);
       this.addHit('login_new', bx - 2, curY - 1, btnW + 4, btnH + 2);
       curY += btnH + gap;
 
-      // 3. DISPUTA DE REINOS (Co-op / Rivalry Online)
+      // 3. CO-OP ONLINE (Campaign Co-op with Room Code — top placeholder on mobile/tablet)
       drawMinimalMenuBtn(bx, curY, btnW, btnH, false);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ebe3d3';
-      ctx.font = `bold ${isPortrait ? 8.5 : 8}px "Silkscreen", monospace`;
-      ctx.fillText(isEn ? 'KINGDOM CLASH' : 'DISPUTA DE REINOS', cx, curY + Math.round(btnH * 0.63), btnW - 20);
+      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      ctx.fillText(isEn ? 'CO-OP ONLINE' : 'CO-OP ONLINE', cx, curY + Math.round(btnH * 0.63), btnW - 18);
       this.addHit('login_coop', bx - 2, curY - 1, btnW + 4, btnH + 2);
-      curY += btnH + 12;
+      curY += btnH + gap;
+
+      // 4. DISPUTA DE REINOS (New 10-Player Valhalla Kingdom Clash mode!)
+      drawMinimalMenuBtn(bx, curY, btnW, btnH, false);
+      ctx.strokeStyle = 'rgba(239, 196, 98, 0.56)';
+      ctx.strokeRect(Math.round(bx) + 0.5, Math.round(curY) + 0.5, Math.round(btnW) - 1, Math.round(btnH) - 1);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe58a';
+      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      ctx.fillText(isEn ? 'KINGDOM CLASH' : 'DISPUTA DE REINOS', cx, curY + Math.round(btnH * 0.63), btnW - 18);
+      this.addHit('login_clash', bx - 2, curY - 1, btnW + 4, btnH + 2);
+      curY += btnH + 9;
 
       // Subtle inline Difficulty selector (FÁCIL · REGULAR · DIFÍCIL) — zero boxes!
       const lang = getLanguage();
@@ -1119,6 +1154,16 @@ export class PixelRenderer {
     ctx.fillRect(Math.round(titleCenterX - ruleW / 2), 28, ruleW, 1);
 
     const slots = listCampaignSlots();
+    // Identify the most recently played campaign slot so it stands out with a bright yellow border!
+    let latestSlotIdx = -1;
+    let latestSavedAt = -1;
+    for (let s = 0; s < slots.length; s++) {
+      const sl = slots[s];
+      if (sl && (sl.savedAt ?? 0) > latestSavedAt) {
+        latestSavedAt = sl.savedAt ?? 0;
+        latestSlotIdx = s;
+      }
+    }
 
     const cols = isPortrait ? 2 : 4;
     const rows = isPortrait ? 4 : 2;
@@ -1145,31 +1190,40 @@ export class PixelRenderer {
       const y = topY + row * (cardH + gapY);
       const info = slots[i];
       const slotNum = String(i + 1).padStart(2, '0');
+      const isLastPlayed = Boolean(info) && i === latestSlotIdx;
 
       if (info) {
         const islandDef = getIslandDef(info.island);
 
         // Clean card surface with soft border (entire card clickable — no repeated Play buttons!)
-        ctx.fillStyle = 'rgba(13, 23, 38, 0.90)';
+        ctx.fillStyle = isLastPlayed ? 'rgba(26, 28, 36, 0.95)' : 'rgba(13, 23, 38, 0.90)';
         ctx.fillRect(x, y, cardW, cardH);
 
         // Subtle biome accent hairline along top edge
-        ctx.fillStyle = islandDef.skyTint;
-        ctx.globalAlpha = 0.65;
+        ctx.fillStyle = isLastPlayed ? '#ffe14d' : islandDef.skyTint;
+        ctx.globalAlpha = isLastPlayed ? 0.92 : 0.65;
         ctx.fillRect(x + 1, y + 1, cardW - 2, 2);
         ctx.globalAlpha = 1;
 
-        ctx.strokeStyle = 'rgba(239, 196, 98, 0.34)';
-        ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
+        if (isLastPlayed) {
+          // Bright yellow outline clearly differentiating the last played campaign!
+          ctx.strokeStyle = '#ffe14d';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(x + 1, y + 1, cardW - 2, cardH - 2);
+          ctx.lineWidth = 1;
+        } else {
+          ctx.strokeStyle = 'rgba(239, 196, 98, 0.34)';
+          ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
+        }
 
         // Click anywhere on card to resume campaign
         this.addHit(`slot_load_${i}`, x, y, cardW, cardH);
 
-        // Quiet slot number top-left
+        // Quiet slot number top-left (+ subtle yellow ÚLTIMA tag on last played campaign)
         ctx.textAlign = 'left';
-        ctx.fillStyle = 'rgba(154, 182, 208, 0.55)';
+        ctx.fillStyle = isLastPlayed ? '#ffe14d' : 'rgba(154, 182, 208, 0.55)';
         ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        ctx.fillText(slotNum, x + 6, y + 11);
+        ctx.fillText(isLastPlayed ? `${slotNum} · ÚLTIMA` : slotNum, x + 6, y + 11);
 
         // Prominent Heraldic Crest on the left (main visual identifier)
         const crestRadius = isPortrait ? 9.5 : 10.5;
@@ -1956,6 +2010,634 @@ export class PixelRenderer {
     ctx.font = isPortrait ? 'bold 8.5px "Silkscreen", monospace' : 'bold 8px "Silkscreen", monospace';
     ctx.fillText(t('seal_crest'), cx, confirmY + Math.round(cbH * 0.64), cbW - 14);
     this.addHit('crest_confirm', cbX - 2, confirmY - 2, cbW + 4, cbH + 4);
+    ctx.textAlign = 'left';
+  }
+
+  // =========================================================================
+  // SALÃO DE VALHALLA LOBBY (Disputa de Reinos — up to 10 players!)
+  // =========================================================================
+  private drawValhallaLobbyScreen(ctx: CanvasRenderingContext2D, w: WorldState): void {
+    const cx = Math.round(this.viewW / 2);
+    const isPortrait = this.viewW < 380;
+    const isHost = !coopState.active || coopState.role === 'host';
+    const roomCode = coopState.roomCode || w.kingdomClash?.roomCode || 'LOCAL';
+    const floorY = isPortrait ? Math.round(this.viewH * 0.72) : Math.round(this.viewH * 0.78);
+
+    // 1. Grand Asgardian Sky & Vaulted Golden Hall backdrop
+    const sky = ctx.createLinearGradient(0, 0, 0, floorY);
+    sky.addColorStop(0, '#070a18');
+    sky.addColorStop(0.55, '#13162a');
+    sky.addColorStop(1, '#261d19');
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, this.viewW, this.viewH);
+
+    // Radiant celestial light shafts descending behind Odin
+    const beamAlpha = 0.08 + Math.sin(w.elapsed * 1.4) * 0.025;
+    ctx.fillStyle = `rgba(255, 224, 138, ${beamAlpha.toFixed(3)})`;
+    ctx.beginPath();
+    ctx.moveTo(cx - 26, 0);
+    ctx.lineTo(cx + 26, 0);
+    ctx.lineTo(cx + 88, floorY);
+    ctx.lineTo(cx - 88, floorY);
+    ctx.closePath();
+    ctx.fill();
+
+    // Towering golden Valhalla columns
+    const colXs = [
+      Math.round(this.viewW * 0.07),
+      Math.round(this.viewW * 0.31),
+      Math.round(this.viewW * 0.69),
+      Math.round(this.viewW * 0.93),
+    ];
+    for (const px of colXs) {
+      ctx.fillStyle = '#201b24';
+      ctx.fillRect(px - 6, 26, 12, floorY - 26);
+      ctx.fillStyle = '#3b302b';
+      ctx.fillRect(px - 4, 26, 8, floorY - 26);
+      ctx.fillStyle = '#d9ac52';
+      ctx.fillRect(px - 8, 26, 16, 4);
+      ctx.fillRect(px - 8, floorY - 5, 16, 5);
+      // Warm torch brazier on column
+      const flame = Math.sin(w.elapsed * 9 + px) * 1.5;
+      ctx.fillStyle = '#ff9838';
+      ctx.fillRect(px - 2, Math.round(floorY * 0.56 - flame), 4, 5);
+      ctx.fillStyle = '#ffe58a';
+      ctx.fillRect(px - 1, Math.round(floorY * 0.56 + 1 - flame * 0.5), 2, 3);
+    }
+
+    // Carved marble & gold-inlaid Valhalla floor
+    const floorGrad = ctx.createLinearGradient(0, floorY, 0, this.viewH);
+    floorGrad.addColorStop(0, '#2a2220');
+    floorGrad.addColorStop(1, '#100d12');
+    ctx.fillStyle = floorGrad;
+    ctx.fillRect(0, floorY, this.viewW, this.viewH - floorY);
+    ctx.fillStyle = 'rgba(239, 196, 98, 0.32)';
+    ctx.fillRect(0, floorY, this.viewW, 1);
+
+    // Subtle colored territory carpet glow on floor (Thor Blue Left | Freya Pink Center | Loki Green Right)
+    const zoneW = Math.round(this.viewW / 3);
+    ctx.fillStyle = 'rgba(78, 203, 255, 0.12)';
+    ctx.fillRect(0, floorY + 1, zoneW, 4);
+    ctx.fillStyle = 'rgba(255, 116, 198, 0.14)';
+    ctx.fillRect(zoneW, floorY + 1, zoneW, 4);
+    ctx.fillStyle = 'rgba(72, 232, 120, 0.12)';
+    ctx.fillRect(zoneW * 2, floorY + 1, this.viewW - zoneW * 2, 4);
+
+    // Positions of the 4 Gods
+    const odinX = cx;
+    const odinDaisY = floorY - 22; // Elevated throne dais showing Odin's supremacy!
+    const thorX = Math.round(this.viewW * 0.18);
+    const freyaX = Math.round(cx + (isPortrait ? 0 : -46));
+    const lokiX = Math.round(this.viewW * 0.82);
+    const godScale = isPortrait ? 1.55 : 1.75;
+
+    // --- 2. ODIN AT CENTER (Slightly Elevated on Golden Throne) ---
+    ctx.save();
+    ctx.translate(odinX, odinDaisY);
+    ctx.scale(godScale, godScale);
+    // Stepped golden dais
+    ctx.fillStyle = '#4a3520';
+    ctx.fillRect(-28, 0, 56, 14);
+    ctx.fillStyle = '#c89b3c';
+    ctx.fillRect(-26, 0, 52, 2);
+    ctx.fillRect(-20, -4, 40, 4);
+    ctx.fillStyle = '#ffe58a';
+    ctx.fillRect(-20, -4, 40, 1);
+    // High golden throne back
+    ctx.fillStyle = '#362414';
+    ctx.fillRect(-14, -40, 28, 36);
+    ctx.fillStyle = '#d9ac52';
+    ctx.fillRect(-15, -42, 3, 38);
+    ctx.fillRect(12, -42, 3, 38);
+    ctx.fillRect(-14, -44, 28, 4);
+    ctx.fillStyle = '#fff0b3';
+    ctx.fillRect(-11, -43, 22, 1);
+    // Ravens Huginn & Muninn on throne finials
+    ctx.fillStyle = '#151822';
+    ctx.fillRect(-16, -47, 4, 4);
+    ctx.fillRect(12, -47, 4, 4);
+    ctx.fillStyle = '#ffe58a';
+    ctx.fillRect(-14, -46, 1, 1);
+    ctx.fillRect(14, -46, 1, 1);
+    // Odin seated (royal blue/gold cloak, white beard, glowing eye, Gungnir spear)
+    ctx.fillStyle = '#1d3258';
+    ctx.fillRect(-9, -24, 18, 18);
+    ctx.fillStyle = '#efc462';
+    ctx.fillRect(-9, -24, 18, 2);
+    ctx.fillRect(-3, -22, 6, 14);
+    // Head & long white beard
+    ctx.fillStyle = '#e8c4a0';
+    ctx.fillRect(-4, -32, 8, 7);
+    ctx.fillStyle = '#eef4fa';
+    ctx.fillRect(-5, -27, 10, 8);
+    ctx.fillRect(-3, -19, 6, 3);
+    // Golden winged helm + single glowing wisdom eye
+    ctx.fillStyle = '#d9ac52';
+    ctx.fillRect(-5, -36, 10, 4);
+    ctx.fillRect(-8, -38, 3, 3);
+    ctx.fillRect(5, -38, 3, 3);
+    ctx.fillStyle = '#7ef5ff';
+    ctx.fillRect(1, -30, 2, 1);
+    // Gungnir spear planted beside throne
+    ctx.fillStyle = '#f4d17c';
+    ctx.fillRect(10, -44, 2, 40);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(9, -48, 4, 5);
+    ctx.restore();
+
+    // Pulsing interactive halo on Odin for the Host to start the match!
+    const odinPulse = 0.35 + Math.sin(w.elapsed * 4) * 0.2;
+    if (isHost) {
+      ctx.strokeStyle = `rgba(255, 229, 138, ${odinPulse.toFixed(2)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(odinX, odinDaisY - Math.round(22 * godScale), Math.round(28 * godScale), 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+      this.addHit(
+        'valhalla_start_odin',
+        odinX - Math.round(34 * godScale),
+        odinDaisY - Math.round(52 * godScale),
+        Math.round(68 * godScale),
+        Math.round(64 * godScale)
+      );
+    }
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe58a';
+    ctx.font = 'bold 7px "Silkscreen", monospace';
+    ctx.fillText('ODIN', odinX, odinDaisY - Math.round(51 * godScale));
+    ctx.fillStyle = isHost ? '#fff4cf' : '#9eb0c4';
+    ctx.font = '5.5px "Silkscreen", monospace';
+    ctx.fillText(
+      isHost ? '⚡ TOQUE EM ODIN PARA INICIAR' : 'AGUARDANDO O HOST TOCAR EM ODIN...',
+      odinX,
+      odinDaisY - Math.round(51 * godScale) - 9,
+      this.viewW - 24
+    );
+
+    // --- 3. THOR ON THE LEFT (Flexing Muscles + Displaying Mjölnir, Blue Aura) ---
+    const thorAura = ctx.createRadialGradient(thorX, floorY - 26, 4, thorX, floorY - 26, 44);
+    thorAura.addColorStop(0, 'rgba(78, 203, 255, 0.35)');
+    thorAura.addColorStop(1, 'rgba(78, 203, 255, 0)');
+    ctx.fillStyle = thorAura;
+    ctx.fillRect(thorX - 46, floorY - 72, 92, 74);
+
+    ctx.save();
+    ctx.translate(thorX, floorY - 2);
+    ctx.scale(godScale, godScale);
+    const flexBob = Math.sin(w.elapsed * 3.5) * 0.6;
+    // Red Nordic cape
+    ctx.fillStyle = '#9e242c';
+    ctx.fillRect(-10, -26, 20, 22);
+    // Broad muscular torso & armor plates
+    ctx.fillStyle = '#2d3b4e';
+    ctx.fillRect(-7, -26, 14, 15);
+    ctx.fillStyle = '#8aa8c7';
+    ctx.fillRect(-6, -24, 5, 4);
+    ctx.fillRect(1, -24, 5, 4);
+    // Legs
+    ctx.fillStyle = '#252830';
+    ctx.fillRect(-6, -11, 5, 11);
+    ctx.fillRect(1, -11, 5, 11);
+    // Left flexed muscular arm!
+    ctx.fillStyle = '#e5b893';
+    ctx.fillRect(-12, -25 - flexBob, 5, 6);
+    ctx.fillRect(-14, -30 - flexBob, 4, 6);
+    ctx.fillStyle = '#b0c4d8';
+    ctx.fillRect(-14, -31 - flexBob, 4, 2);
+    // Right muscular arm holding Mjölnir proudly!
+    ctx.fillStyle = '#e5b893';
+    ctx.fillRect(7, -26 + flexBob * 0.5, 6, 5);
+    ctx.fillRect(11, -31 + flexBob * 0.5, 4, 6);
+    // Mjölnir Hammer with crackling blue lightning
+    ctx.fillStyle = '#7a5230';
+    ctx.fillRect(12, -37 + flexBob * 0.5, 2, 8);
+    ctx.fillStyle = '#c4d8ec';
+    ctx.fillRect(8, -42 + flexBob * 0.5, 10, 6);
+    ctx.fillStyle = '#4ecbff';
+    ctx.fillRect(10, -40 + flexBob * 0.5, 6, 2);
+    if (Math.floor(w.elapsed * 10) % 2 === 0) {
+      ctx.fillRect(7, -44, 2, 2);
+      ctx.fillRect(18, -39, 2, 2);
+    }
+    // Head + golden-red beard & blonde hair
+    ctx.fillStyle = '#e5b893';
+    ctx.fillRect(-4, -34, 8, 8);
+    ctx.fillStyle = '#e6b84c';
+    ctx.fillRect(-5, -36, 10, 4);
+    ctx.fillStyle = '#c9722c';
+    ctx.fillRect(-4, -29, 8, 5);
+    ctx.restore();
+    ctx.fillStyle = '#4ecbff';
+    ctx.font = 'bold 6.8px "Silkscreen", monospace';
+    ctx.fillText('THOR', thorX, floorY + 11);
+
+    // --- 4. FREYA NEAR CENTER BESIDE ODIN (Pink Aura, Valkyrie Cloak) ---
+    const freyaY = isPortrait ? floorY - 2 : floorY - 2;
+    const freyaAura = ctx.createRadialGradient(freyaX, freyaY - 24, 4, freyaX, freyaY - 24, 40);
+    freyaAura.addColorStop(0, 'rgba(255, 116, 198, 0.34)');
+    freyaAura.addColorStop(1, 'rgba(255, 116, 198, 0)');
+    ctx.fillStyle = freyaAura;
+    ctx.fillRect(freyaX - 42, freyaY - 68, 84, 70);
+
+    ctx.save();
+    ctx.translate(freyaX, freyaY);
+    ctx.scale(godScale * 0.94, godScale * 0.94);
+    const wingLift = Math.sin(w.elapsed * 2.5) * 1.1;
+    // Feathered rose-gold Valkyrie wings
+    ctx.fillStyle = '#ff9cd6';
+    ctx.fillRect(-13, -28 - wingLift, 6, 11);
+    ctx.fillRect(7, -28 - wingLift, 6, 11);
+    ctx.fillStyle = '#fff0f8';
+    ctx.fillRect(-12, -27 - wingLift, 4, 6);
+    ctx.fillRect(8, -27 - wingLift, 4, 6);
+    // Flowing Valkyrie gown
+    ctx.fillStyle = '#8c2a64';
+    ctx.fillRect(-6, -24, 12, 24);
+    ctx.fillStyle = '#f7c948';
+    ctx.fillRect(-5, -24, 10, 3);
+    ctx.fillRect(-2, -21, 4, 18);
+    // Head + flowing golden hair + rose circlet
+    ctx.fillStyle = '#f2cfb0';
+    ctx.fillRect(-3, -32, 6, 7);
+    ctx.fillStyle = '#f5d26b';
+    ctx.fillRect(-5, -33, 10, 3);
+    ctx.fillRect(-5, -30, 2, 10);
+    ctx.fillRect(3, -30, 2, 10);
+    ctx.fillStyle = '#ff74c6';
+    ctx.fillRect(-3, -34, 6, 2);
+    ctx.restore();
+    ctx.fillStyle = '#ff74c6';
+    ctx.font = 'bold 6.8px "Silkscreen", monospace';
+    ctx.fillText('FREYA', freyaX, floorY + 11);
+
+    // --- 5. LOKI ON THE RIGHT (Arrogant Posture + Horned Staff, Green Aura) ---
+    const lokiAura = ctx.createRadialGradient(lokiX, floorY - 26, 4, lokiX, floorY - 26, 44);
+    lokiAura.addColorStop(0, 'rgba(72, 232, 120, 0.34)');
+    lokiAura.addColorStop(1, 'rgba(72, 232, 120, 0)');
+    ctx.fillStyle = lokiAura;
+    ctx.fillRect(lokiX - 46, floorY - 72, 92, 74);
+
+    ctx.save();
+    ctx.translate(lokiX, floorY - 2);
+    ctx.scale(godScale, godScale);
+    // Swept arrogant emerald cloak
+    ctx.fillStyle = '#15472a';
+    ctx.fillRect(-7, -26, 17, 23);
+    // Lean dark-green & gold armor tunic (leaning slightly back arrogantly)
+    ctx.fillStyle = '#1e6639';
+    ctx.fillRect(-5, -26, 10, 15);
+    ctx.fillStyle = '#efc462';
+    ctx.fillRect(-5, -26, 10, 2);
+    ctx.fillRect(-4, -15, 8, 2);
+    // Legs (confident wide stance)
+    ctx.fillStyle = '#122119';
+    ctx.fillRect(-5, -11, 4, 11);
+    ctx.fillRect(2, -11, 4, 11);
+    // Raised haughty head & iconic curved golden horns
+    ctx.fillStyle = '#e6c8ac';
+    ctx.fillRect(-3, -35, 6, 8);
+    ctx.fillStyle = '#1a1c20';
+    ctx.fillRect(-4, -35, 2, 7);
+    ctx.fillRect(2, -35, 2, 7);
+    ctx.fillStyle = '#efc462';
+    ctx.fillRect(-4, -37, 8, 2);
+    ctx.fillRect(-6, -42, 2, 6);
+    ctx.fillRect(4, -42, 2, 6);
+    ctx.fillRect(-8, -44, 3, 2);
+    ctx.fillRect(5, -44, 3, 2);
+    // Arrogant outstretched arm holding Loki's Serpent Staff!
+    ctx.fillStyle = '#1e6639';
+    ctx.fillRect(-10, -24, 6, 3);
+    ctx.fillStyle = '#efc462';
+    ctx.fillRect(-12, -40, 2, 40);
+    ctx.fillRect(-15, -43, 8, 3);
+    // Glowing emerald orb atop Loki's staff
+    ctx.fillStyle = '#48e878';
+    ctx.fillRect(-13, -45, 4, 4);
+    ctx.fillStyle = '#d4ffe0';
+    ctx.fillRect(-12, -44, 2, 2);
+    ctx.restore();
+    ctx.fillStyle = '#48e878';
+    ctx.font = 'bold 6.8px "Silkscreen", monospace';
+    ctx.fillText('LOKI', lokiX, floorY + 11);
+
+    // --- 6. ALL CONNECTED PLAYERS WALKING IN VALHALLA (with Divine Aura + Custom Crest!) ---
+    const spanNorm = Math.max(1, VALHALLA_MAX_X - VALHALLA_MIN_X);
+    const padFloorX = 28;
+    const usableFloorW = Math.max(80, this.viewW - padFloorX * 2);
+
+    const godCounts = { thor: 0, freya: 0, loki: 0 };
+    for (const m of w.monarchs) {
+      const god = m.clashGod ?? 'freya';
+      godCounts[god] += 1;
+      const norm = (m.x - VALHALLA_MIN_X) / spanNorm;
+      const sx = Math.round(padFloorX + norm * usableFloorW);
+      const sy = floorY + 3;
+      const meta = CLASH_GOD_META[god];
+
+      // Radiant golden-edged divine aura representing the chosen god (Blue / Pink / Green)!
+      const pAura = ctx.createRadialGradient(sx, sy - 18, 3, sx, sy - 18, 28);
+      pAura.addColorStop(0, meta.glowRgba);
+      pAura.addColorStop(0.6, `${meta.auraColor}33`);
+      pAura.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = pAura;
+      ctx.fillRect(sx - 30, sy - 46, 60, 50);
+
+      // Subtle golden aura ring at feet
+      ctx.strokeStyle = meta.auraColor;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      ctx.ellipse(sx, sy, 13, 3.5, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 1;
+
+      this.drawMonarch(ctx, w, m, 0, 1.15, sx, sy);
+
+      // Mini custom crest + player name above monarch
+      const pCrest = m.crest ?? w.crest;
+      drawShieldEmblem(ctx, pCrest, sx, sy - 42, 6);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = meta.auraColor;
+      ctx.font = 'bold 5.8px "Silkscreen", monospace';
+      ctx.fillText((m.playerName || 'MONARCA').slice(0, 12), sx, sy - 51, 74);
+    }
+
+    // --- 7. TOP VALHALLA HUD BAR (Leave · Room Code · Player Count · Voice/Chat) ---
+    ctx.textAlign = 'left';
+    ctx.fillStyle = 'rgba(10, 13, 22, 0.82)';
+    ctx.fillRect(6, 6, 54, 18);
+    ctx.strokeStyle = 'rgba(180, 166, 140, 0.35)';
+    ctx.strokeRect(6.5, 6.5, 53, 17);
+    ctx.fillStyle = '#c8d4e3';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
+    ctx.fillText('← SAIR', 12, 18);
+    this.addHit('valhalla_leave', 4, 4, 58, 22);
+
+    // Centered Room Code & Capacity Pill (tap to copy code!)
+    const codeW = isPortrait ? 132 : 178;
+    const codeX = Math.round(cx - codeW / 2);
+    ctx.fillStyle = 'rgba(16, 13, 10, 0.86)';
+    ctx.fillRect(codeX, 6, codeW, 20);
+    ctx.strokeStyle = '#efc462';
+    ctx.strokeRect(codeX + 0.5, 6.5, codeW - 1, 19);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe58a';
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
+    ctx.fillText(
+      `VALHALLA · ${roomCode} (${w.monarchs.length}/${MAX_CLASH_PLAYERS})`,
+      cx,
+      18,
+      codeW - 10
+    );
+    this.addHit('valhalla_copy_code', codeX - 2, 4, codeW + 4, 24);
+
+    // Voice & Chat quick button on top-right (left of menu gear)
+    const commW = isPortrait ? 64 : 84;
+    const commX = this.viewW - commW - 44;
+    ctx.fillStyle = 'rgba(16, 26, 40, 0.88)';
+    ctx.fillRect(commX, 6, commW, 18);
+    ctx.strokeStyle = '#5ce1e6';
+    ctx.strokeRect(commX + 0.5, 6.5, commW - 1, 17);
+    ctx.fillStyle = '#bff6ff';
+    ctx.font = 'bold 5.8px "Silkscreen", monospace';
+    ctx.fillText(isPortrait ? '🎤 VOZ/CHAT' : '🎤 VOZ & CHAT', commX + commW / 2, 17, commW - 6);
+    this.addHit('valhalla_open_comms', commX - 2, 4, commW + 4, 22);
+
+    // Bottom Faction Counter & Walk Instruction
+    ctx.textAlign = 'center';
+    ctx.fillStyle = 'rgba(235, 226, 205, 0.86)';
+    ctx.font = '5.8px "Silkscreen", monospace';
+    ctx.fillText(
+      `THOR ${godCounts.thor}  ·  FREYA ${godCounts.freya}  ·  LOKI ${godCounts.loki}`,
+      cx,
+      this.viewH - 18,
+      this.viewW - 20
+    );
+    ctx.fillStyle = 'rgba(162, 176, 196, 0.72)';
+    ctx.font = '5.2px "Silkscreen", monospace';
+    ctx.fillText(
+      'Caminhe ← → para escolher seu Deus (Azul: Thor · Rosa: Freya · Verde: Loki)',
+      cx,
+      this.viewH - 7,
+      this.viewW - 16
+    );
+    ctx.textAlign = 'left';
+  }
+
+  // =========================================================================
+  // DISPUTA DE REINOS IN-GAME OBJECTS (Campfires, Multi-Halls, God Statues, Crowns)
+  // =========================================================================
+  private drawClashWorldObjects(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    const clash = w.kingdomClash;
+    if (!clash?.active) return;
+
+    // 1. Unlit Campfire Founding Sites (2x players across the 56,000 continent)
+    for (const site of clash.campfireSites) {
+      if (site.lit) continue;
+      const sx = Math.round(site.x - camX);
+      if (sx < -60 || sx > this.viewW + 60) continue;
+      // Ring of hearth stones + unlit crossed logs
+      ctx.fillStyle = '#4a5564';
+      ctx.fillRect(sx - 12, GROUND_Y - 3, 24, 3);
+      ctx.fillStyle = '#6f7e91';
+      ctx.fillRect(sx - 10, GROUND_Y - 5, 5, 3);
+      ctx.fillRect(sx + 5, GROUND_Y - 5, 5, 3);
+      ctx.fillStyle = '#5e3d24';
+      ctx.fillRect(sx - 7, GROUND_Y - 7, 14, 3);
+      ctx.fillStyle = '#855834';
+      ctx.fillRect(sx - 5, GROUND_Y - 9, 10, 2);
+      // Subtle beacon ember sparkle so players spot founding sites
+      const pulse = (Math.sin(w.elapsed * 3.5 + site.id) + 1) * 0.5;
+      ctx.fillStyle = `rgba(255, 200, 96, ${(0.25 + pulse * 0.45).toFixed(2)})`;
+      ctx.fillRect(sx - 1, GROUND_Y - 14 - Math.round(pulse * 3), 2, 3);
+    }
+
+    // 2. Founded Player Kingdoms (Each Player's Main Hall + Custom Crest + God Statue!)
+    for (const k of clash.kingdoms) {
+      const hx = Math.round(k.hallX - camX);
+      if (hx >= -160 && hx <= this.viewW + 160) {
+        const meta = CLASH_GOD_META[k.godId];
+        const hLv = Math.max(1, k.hallLevel);
+        const bw = 44 + hLv * 6;
+        const bh = 26 + hLv * 6;
+
+        // Warm lit central hearth flame
+        const fl = Math.sin(w.elapsed * 11 + k.hallX) * 2;
+        ctx.fillStyle = '#ff8428';
+        ctx.fillRect(hx - 6, GROUND_Y - 12 - fl * 0.4, 12, 12);
+        ctx.fillStyle = '#ffe58a';
+        ctx.fillRect(hx - 3, GROUND_Y - 9, 6, 7);
+
+        // Timber/Stone Nordic Longhouse scaled by Hall Level
+        ctx.fillStyle = hLv >= 3 ? '#3b4554' : '#4a3220';
+        ctx.fillRect(hx - Math.round(bw / 2), GROUND_Y - bh, bw, bh);
+        ctx.fillStyle = k.crest.primaryColor;
+        ctx.fillRect(hx - Math.round(bw / 2) - 3, GROUND_Y - bh - 8, bw + 6, 8);
+        ctx.fillStyle = k.crest.secondaryColor;
+        ctx.fillRect(hx - Math.round(bw / 2), GROUND_Y - bh - 2, bw, 2);
+
+        // Custom Crest Shield mounted proudly on the Hall facade!
+        drawShieldEmblem(ctx, k.crest, hx, GROUND_Y - Math.round(bh * 0.58), 10);
+
+        // Owner Nameplate & Kingdom Level
+        ctx.textAlign = 'center';
+        ctx.fillStyle = meta.auraColor;
+        ctx.font = 'bold 6px "Silkscreen", monospace';
+        ctx.fillText(
+          `${k.ownerName.slice(0, 12).toUpperCase()} · NV.${hLv}`,
+          hx,
+          GROUND_Y - bh - 13
+        );
+        ctx.textAlign = 'left';
+      }
+
+      // God Statue Pedestal / Awakened God Statue right beside Main Hall
+      const stx = Math.round(k.statueX - camX);
+      if (stx >= -80 && stx <= this.viewW + 80) {
+        const meta = CLASH_GOD_META[k.godId];
+        // Stone pedestal
+        ctx.fillStyle = '#535e6e';
+        ctx.fillRect(stx - 10, GROUND_Y - 10, 20, 10);
+        ctx.fillStyle = '#7e8da1';
+        ctx.fillRect(stx - 8, GROUND_Y - 12, 16, 2);
+
+        if (k.statueBuilt) {
+          // Towering Illuminated Statue of Thor / Freya / Loki!
+          const glow = ctx.createRadialGradient(stx, GROUND_Y - 30, 4, stx, GROUND_Y - 30, 32);
+          glow.addColorStop(0, meta.glowRgba);
+          glow.addColorStop(1, 'rgba(0,0,0,0)');
+          ctx.fillStyle = glow;
+          ctx.fillRect(stx - 32, GROUND_Y - 62, 64, 62);
+
+          ctx.fillStyle = '#a8b7c9';
+          ctx.fillRect(stx - 5, GROUND_Y - 34, 10, 22);
+          ctx.fillStyle = '#dce6f2';
+          ctx.fillRect(stx - 3, GROUND_Y - 41, 6, 7);
+          // God's signature aura emblem
+          ctx.fillStyle = meta.auraColor;
+          ctx.fillRect(stx - 7, GROUND_Y - 32, 14, 2);
+          ctx.fillRect(stx - 2, GROUND_Y - 45, 4, 4);
+        } else {
+          // Unbuilt broken stone base waiting for 6 coins
+          ctx.fillStyle = '#38424f';
+          ctx.fillRect(stx - 5, GROUND_Y - 18, 10, 6);
+          ctx.fillStyle = meta.auraColor;
+          ctx.fillRect(stx - 2, GROUND_Y - 21, 4, 2);
+        }
+      }
+    }
+  }
+
+  private drawClashCrownsAndBeams(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    const clash = w.kingdomClash;
+    if (!clash?.active) return;
+
+    for (const m of w.monarchs) {
+      const mx = Math.round(m.x - camX);
+      const meta = CLASH_GOD_META[m.clashGod ?? 'freya'];
+
+      // Sky-drop Bifrost beam descending from Valhalla!
+      if ((m.skyDropY ?? 0) > 2 && mx >= -60 && mx <= this.viewW + 60) {
+        const beamGrad = ctx.createLinearGradient(mx, 0, mx, GROUND_Y);
+        beamGrad.addColorStop(0, `${meta.auraColor}66`);
+        beamGrad.addColorStop(1, `${meta.auraColor}11`);
+        ctx.fillStyle = beamGrad;
+        ctx.fillRect(mx - 10, 0, 20, GROUND_Y);
+      }
+
+      // Subtle divine aura & nameplate over rival Monarchs
+      if (mx >= -40 && mx <= this.viewW + 40 && !m.defeatedByUid) {
+        const my = GROUND_Y - (m.flyY ?? 0);
+        ctx.fillStyle = meta.auraColor;
+        ctx.textAlign = 'center';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
+        ctx.fillText((m.playerName || 'REI').slice(0, 12), mx, my - 35);
+        ctx.textAlign = 'left';
+
+        // If carrying a stolen enemy crown, render the golden captured crown floating right beside/above them!
+        if (m.carryingEnemyCrownOfUid) {
+          const bob = Math.round(Math.sin(w.elapsed * 8) * 2);
+          ctx.fillStyle = '#ff646c';
+          ctx.fillRect(mx - 7, my - 46 + bob, 14, 2);
+          ctx.fillStyle = '#ffe58a';
+          ctx.fillRect(mx - 5, my - 49 + bob, 10, 4);
+          ctx.fillRect(mx - 5, my - 52 + bob, 2, 3);
+          ctx.fillRect(mx - 1, my - 53 + bob, 2, 4);
+          ctx.fillRect(mx + 3, my - 52 + bob, 2, 3);
+        }
+      }
+
+      // Dropped rival crown lying on the ground (ready to be captured!)
+      if (!m.hasCrown && !m.defeatedByUid && m.crownGrounded) {
+        const cxPos = Math.round(m.crownX - camX);
+        if (cxPos >= -30 && cxPos <= this.viewW + 30) {
+          const pulse = Math.sin(w.elapsed * 7) * 1.5;
+          ctx.fillStyle = 'rgba(255, 229, 138, 0.32)';
+          ctx.beginPath();
+          ctx.arc(cxPos, m.crownY - 3, 9 + pulse, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#f7c948';
+          ctx.fillRect(cxPos - 5, m.crownY - 5, 10, 4);
+          ctx.fillRect(cxPos - 5, m.crownY - 8, 2, 3);
+          ctx.fillRect(cxPos - 1, m.crownY - 9, 2, 4);
+          ctx.fillRect(cxPos + 3, m.crownY - 8, 2, 3);
+        }
+      }
+    }
+  }
+
+  private drawClashTopHud(ctx: CanvasRenderingContext2D, w: WorldState): void {
+    const clash = w.kingdomClash;
+    if (!clash?.active) return;
+
+    const cx = Math.round(this.viewW / 2);
+    const barW = Math.min(200, Math.max(120, this.viewW - 140));
+    const barX = Math.round(cx - barW / 2);
+    const barY = 7;
+
+    // Compact Continent Radar Bar (56,000 width)
+    ctx.fillStyle = 'rgba(8, 12, 20, 0.72)';
+    ctx.fillRect(barX, barY, barW, 10);
+    ctx.strokeStyle = 'rgba(239, 196, 98, 0.42)';
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, 9);
+
+    // Draw unlit campfires as dim amber dots
+    for (const cf of clash.campfireSites) {
+      if (cf.lit) continue;
+      const rx = barX + 2 + Math.round((cf.x / CLASH_WORLD_WIDTH) * (barW - 4));
+      ctx.fillStyle = 'rgba(255, 196, 92, 0.45)';
+      ctx.fillRect(rx, barY + 4, 2, 2);
+    }
+
+    // Draw all founded kingdoms in their deity's color
+    for (const k of clash.kingdoms) {
+      const rx = barX + 2 + Math.round((k.hallX / CLASH_WORLD_WIDTH) * (barW - 4));
+      ctx.fillStyle = k.eliminated ? '#555d68' : CLASH_GOD_META[k.godId].auraColor;
+      ctx.fillRect(rx - 1, barY + 2, 3, 6);
+    }
+
+    // Draw local player's position indicator (bright white marker)
+    const lm = this.getLocalMonarch(w);
+    if (lm) {
+      const px = barX + 2 + Math.round((lm.x / CLASH_WORLD_WIDTH) * (barW - 4));
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(px - 1, barY + 1, 2, 8);
+    }
+
+    // Concise War Status Pill directly beneath the radar bar
+    const myK = lm ? getKingdomForOwner(w, lm.playerUid) : null;
+    const statusTxt = !myK
+      ? '🔥 ACENDA UMA FOGUEIRA (3 MOEDAS)'
+      : !myK.statueBuilt
+        ? `🛡 ERGA A ESTÁTUA DE ${CLASH_GOD_META[myK.godId].name.toUpperCase()} PARA ATACAR`
+        : lm?.carryingEnemyCrownOfUid
+          ? '👑 LEVE A COROA AO SEU REINO PRINCIPAL!'
+          : '⚔ GUERRA LIBERADA · CONQUISTE AS COROAS!';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = myK?.statueBuilt ? '#ffe58a' : '#bfe8ff';
+    ctx.font = 'bold 5.4px "Silkscreen", monospace';
+    ctx.fillText(statusTxt, cx, barY + 18, this.viewW - 96);
     ctx.textAlign = 'left';
   }
 
@@ -6943,8 +7625,9 @@ export class PixelRenderer {
     const outfit = OUTFIT_PRESETS[app.outfitIndex] ?? OUTFIT_PRESETS[0];
     const hair = HAIR_PRESETS[app.hairIndex] ?? HAIR_PRESETS[0];
     const horse = HORSE_PRESETS[app.horseIndex] ?? HORSE_PRESETS[0];
-    const primary = w.crest.primaryColor;
-    const secondary = w.crest.secondaryColor;
+    const crestCfg = m.crest ?? w.crest;
+    const primary = crestCfg.primaryColor;
+    const secondary = crestCfg.secondaryColor;
 
     const f = m.facing;
     const moving = Math.abs(m.vx) > 6;

@@ -254,12 +254,14 @@ export type GameMode =
   | 'slot_select'
   | 'char_select'
   | 'crest_select'
+  | 'valhalla_lobby'
   | 'playing'
   | 'world_map'
   | 'paused'
   | 'gameover';
 
 export type GodId = 'thor' | 'freya' | 'odin' | 'loki';
+export type ClashGodId = 'thor' | 'freya' | 'loki';
 export type MountId = 'starter' | 'harpy' | 'wolf' | 'ice_horse' | 'bear' | 'fire_horse' | 'sleipnir';
 
 export type ShieldShape = 'round' | 'kite' | 'hex' | 'heater';
@@ -409,6 +411,12 @@ export interface Monarch {
   playerUid?: string;
   playerName?: string;
   appearance?: CharacterAppearance;
+  crest?: CrestConfig;
+  clashGod?: ClashGodId;
+  skyDropY?: number;
+  skyDropVy?: number;
+  carryingEnemyCrownOfUid?: string | null;
+  defeatedByUid?: string | null;
 }
 
 export type VillagerRole =
@@ -467,6 +475,7 @@ export interface Villager {
   isSummoned?: boolean;
   summonLife?: number;
   ascendY?: number;
+  ownerUid?: string;
 }
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
@@ -497,6 +506,7 @@ export interface Wall {
   spectralNightShield?: boolean;
   extraShieldHp?: number;
   extraShieldMaxHp?: number;
+  ownerUid?: string;
 }
 
 export interface ArcherTower {
@@ -515,6 +525,7 @@ export interface ArcherTower {
   coinsPaid: number;
   hitFlash: number;
   orderedAt?: number;
+  ownerUid?: string;
 }
 
 export type ToolShopKind = 'bow' | 'hammer' | 'sword' | 'spear' | 'seed';
@@ -527,6 +538,7 @@ export interface ToolShop {
   stock: number;
   maxStock: number;
   coinsPaid: number;
+  ownerUid?: string;
 }
 
 export interface FarmPlot {
@@ -541,6 +553,7 @@ export interface FarmPlot {
   storedFood: number;
   storedCoins: number;
   orderedAt?: number;
+  ownerUid?: string;
 }
 
 export interface Hall {
@@ -598,6 +611,7 @@ export interface StorageWarehouse {
   targetLevel: number;
   coinsPaid: number;
   orderedAt?: number;
+  ownerUid?: string;
 }
 
 export interface WarehousePlacementState {
@@ -955,7 +969,10 @@ export type PromptTargetType =
   | 'mount_shrine'
   | 'elder_rescue'
   | 'elder_summon'
-  | 'puzzle';
+  | 'puzzle'
+  | 'clash_campfire'
+  | 'clash_statue'
+  | 'clash_hall';
 
 export interface FlyingCoin {
   id: number;
@@ -968,6 +985,7 @@ export interface FlyingCoin {
   currency: 'coin' | 'diamond';
   targetType: PromptTargetType;
   targetId: number;
+  ownerUid?: string;
 }
 
 export interface Arrow {
@@ -979,6 +997,7 @@ export interface Arrow {
   damage: number;
   alive: boolean;
   stuckTimer: number;
+  ownerUid?: string;
 }
 
 export interface Wildlife {
@@ -1221,10 +1240,51 @@ export function getSeasonTransitionHudAlpha(st: SeasonTransitionState | null | u
   return 0;
 }
 
+export interface ClashCampfireSite {
+  id: number;
+  x: number;
+  lit: boolean;
+  ownerUid: string | null;
+  coinsPaid: number;
+}
+
+export interface ClashKingdom {
+  ownerUid: string;
+  ownerName: string;
+  godId: ClashGodId;
+  crest: CrestConfig;
+  hallX: number;
+  hallLevel: number;
+  hallCoinsPaid: number;
+  statueX: number;
+  statueBuilt: boolean;
+  statueCoinsPaid: number;
+  resources: Resources;
+  eliminated: boolean;
+  conqueredByUid: string | null;
+  attackDir: -1 | 0 | 1;
+}
+
+export interface KingdomClashState {
+  active: boolean;
+  phase: 'valhalla' | 'dropping' | 'playing' | 'victory';
+  roomCode: string;
+  hostUid: string;
+  dropTimer: number;
+  winnerUid: string | null;
+  winnerName: string | null;
+  winnerGod: ClashGodId | null;
+  campfireSites: ClashCampfireSite[];
+  kingdoms: ClashKingdom[];
+  /** Non-aggression pacts keyed by sorted "uidA::uidB" -> true (allies do not auto-attack each other) */
+  allies: Record<string, boolean>;
+}
+
 export interface WorldState {
   mode: GameMode;
   saveSlot: number;
   difficulty?: DifficultyId;
+  kingdomClash?: KingdomClashState | null;
   tutorial: TutorialState | null;
   spiritAdvisor?: SpiritAdvisorState;
   selectedVillagerId?: number | null;

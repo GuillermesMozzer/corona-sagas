@@ -23,6 +23,7 @@ import {
   getWorldWidth,
   GROUND_Y,
   type CharacterAppearance,
+  type CrestConfig,
   type InputState,
   type Monarch,
   type WorldState,
@@ -30,6 +31,19 @@ import {
 import { authCloudState, getCurrentAuthIdToken, getRealtimeDb } from './googleAuthCloud';
 
 export const MAX_COOP_PLAYERS = 4;
+export const MAX_CLASH_PLAYERS = 10;
+export const MAX_CUSTOM_VOICE_CHANNELS = 4;
+export const GENERAL_VOICE_CHANNEL_ID = 'general';
+
+export type CoopRoomType = 'coop' | 'clash';
+
+export interface VoiceChannel {
+  id: string;
+  name: string;
+  isGeneral: boolean;
+  allowedUids: Record<string, boolean>;
+  createdAtMs: number;
+}
 
 export interface CoopMember {
   uid: string;
@@ -38,7 +52,9 @@ export interface CoopMember {
   photoURL: string | null;
   role: 'host' | 'guest';
   appearance: CharacterAppearance;
+  crest?: CrestConfig;
   micOn: boolean;
+  voiceChannelId: string;
   joinedAtMs: number;
 }
 
@@ -81,11 +97,16 @@ export interface RemoteGuestInputSnapshot {
 export interface CoopState {
   active: boolean;
   role: 'none' | 'host' | 'guest';
+  roomType: CoopRoomType;
+  maxPlayers: number;
   roomCode: string | null;
   hostUid: string | null;
   hostName: string;
   members: CoopMember[];
   messages: CoopChatMessage[];
+  voiceChannels: VoiceChannel[];
+  myVoiceChannelId: string;
+  allies: Record<string, boolean>;
   unreadMessages: number;
   chatOpen: boolean;
   micOn: boolean;
@@ -94,14 +115,29 @@ export interface CoopState {
   statusBanner: string | null;
 }
 
+function makeDefaultGeneralChannel(): VoiceChannel {
+  return {
+    id: GENERAL_VOICE_CHANNEL_ID,
+    name: 'Geral (Todos)',
+    isGeneral: true,
+    allowedUids: {},
+    createdAtMs: 0,
+  };
+}
+
 export const coopState: CoopState = {
   active: false,
   role: 'none',
+  roomType: 'coop',
+  maxPlayers: MAX_COOP_PLAYERS,
   roomCode: null,
   hostUid: null,
   hostName: '',
   members: [],
   messages: [],
+  voiceChannels: [makeDefaultGeneralChannel()],
+  myVoiceChannelId: GENERAL_VOICE_CHANNEL_ID,
+  allies: {},
   unreadMessages: 0,
   chatOpen: false,
   micOn: false,
@@ -120,6 +156,8 @@ let membersUnsub: Unsubscribe | null = null;
 let inputsUnsub: Unsubscribe | null = null;
 let messagesUnsub: Unsubscribe | null = null;
 let signalsUnsub: Unsubscribe | null = null;
+let voiceChannelsUnsub: Unsubscribe | null = null;
+let alliesUnsub: Unsubscribe | null = null;
 
 // Host-side tracking of guest inputs
 const remoteRawInputs = new Map<string, RemoteGuestInputSnapshot>();
@@ -291,12 +329,14 @@ export async function validateCoopJoinCode(rawCode: string): Promise<{
   ok: boolean;
   code?: string;
   hostName?: string;
+  roomType?: CoopRoomType;
+  maxPlayers?: number;
   error?: string;
 }> {
   const user = authCloudState.user;
   const rtdb = getRealtimeDb();
   if (!user || !rtdb) {
-    return { ok: false, error: 'Conecte sua conta Google para entrar no Co-op online.' };
+    return { ok: false, error: 'Conecte sua conta Google para entrar no modo online.' };
   }
 
   const ban = await checkMyCommunityBan();
@@ -309,7 +349,7 @@ export async function validateCoopJoinCode(rawCode: string): Promise<{
 
   const code = normalizeRoomCode(rawCode);
   if (code.length < 4) {
-    return { ok: false, error: 'Digite um código Co-op válido (6 caracteres).' };
+    return { ok: false, error: 'Digite um código válido (6 caracteres).' };
   }
 
   try {
@@ -327,25 +367,34 @@ export async function validateCoopJoinCode(rawCode: string): Promise<{
     }
     const meta = metaSnap.val() as Record<string, unknown>;
     if (meta.active !== true) {
-      return { ok: false, error: 'O Host já encerrou esta sessão Co-op.' };
+      return { ok: false, error: 'O Host já encerrou esta sala.' };
     }
     if (kickedSnap.exists() && kickedSnap.val() === true) {
-      return { ok: false, error: 'Você foi removido desta campanha pelo Host.' };
+      return { ok: false, error: 'Você foi removido desta sala pelo Host.' };
     }
+    const roomType: CoopRoomType = meta.roomType === 'clash' ? 'clash' : 'coop';
+    const maxPlayers =
+      typeof meta.maxPlayers === 'number' && meta.maxPlayers > 0
+        ? Math.min(MAX_CLASH_PLAYERS, Math.round(meta.maxPlayers))
+        : roomType === 'clash'
+          ? MAX_CLASH_PLAYERS
+          : MAX_COOP_PLAYERS;
     const membersObj = (membersSnap.val() as Record<string, unknown> | null) ?? {};
     const memberIds = Object.keys(membersObj);
     const alreadyIn = memberIds.includes(user.uid);
-    if (!alreadyIn && memberIds.length >= MAX_COOP_PLAYERS) {
-      return { ok: false, error: `Sala lotada (máximo ${MAX_COOP_PLAYERS} jogadores por campanha).` };
+    if (!alreadyIn && memberIds.length >= maxPlayers) {
+      return { ok: false, error: `Sala lotada (máximo ${maxPlayers} jogadores).` };
     }
     return {
       ok: true,
       code,
+      roomType,
+      maxPlayers,
       hostName: typeof meta.hostName === 'string' ? meta.hostName : 'Host',
     };
   } catch (err) {
     console.warn('[Corona Co-op] Validate room error:', err);
-    return { ok: false, error: 'Erro de conexão com o servidor Co-op. Tente novamente.' };
+    return { ok: false, error: 'Erro de conexão com o servidor. Tente novamente.' };
   }
 }
 
@@ -357,6 +406,8 @@ function cleanupSubscriptionsAndAudio(): void {
   inputsUnsub?.();
   messagesUnsub?.();
   signalsUnsub?.();
+  voiceChannelsUnsub?.();
+  alliesUnsub?.();
   roomUnsub = null;
   kickedUnsub = null;
   snapshotUnsub = null;
@@ -364,6 +415,8 @@ function cleanupSubscriptionsAndAudio(): void {
   inputsUnsub = null;
   messagesUnsub = null;
   signalsUnsub = null;
+  voiceChannelsUnsub = null;
+  alliesUnsub = null;
 
   remoteRawInputs.clear();
   processedDropSeq.clear();
@@ -413,11 +466,16 @@ function resetCoopState(keepLocalMic = false): void {
   }
   coopState.active = false;
   coopState.role = 'none';
+  coopState.roomType = 'coop';
+  coopState.maxPlayers = MAX_COOP_PLAYERS;
   coopState.roomCode = null;
   coopState.hostUid = null;
   coopState.hostName = '';
   coopState.members = [];
   coopState.messages = [];
+  coopState.voiceChannels = [makeDefaultGeneralChannel()];
+  coopState.myVoiceChannelId = GENERAL_VOICE_CHANNEL_ID;
+  coopState.allies = {};
   coopState.unreadMessages = 0;
   coopState.chatOpen = false;
   coopState.micError = null;
@@ -436,16 +494,37 @@ function sanitizeAppearance(app?: Partial<CharacterAppearance> | null): Characte
   };
 }
 
+function sanitizeCrest(crest?: Partial<CrestConfig> | null): CrestConfig | undefined {
+  if (!crest || typeof crest !== 'object') return undefined;
+  return {
+    shape:
+      crest.shape === 'kite' || crest.shape === 'hex' || crest.shape === 'heater'
+        ? crest.shape
+        : 'round',
+    pattern: typeof crest.pattern === 'string' ? (crest.pattern as CrestConfig['pattern']) : 'valknut',
+    primaryColor: typeof crest.primaryColor === 'string' ? crest.primaryColor : '#8e242c',
+    secondaryColor: typeof crest.secondaryColor === 'string' ? crest.secondaryColor : '#efc462',
+    locked: crest.locked === true,
+  };
+}
+
 function makeSlimSnapshot(w: WorldState): string {
   // Keep snapshot compact & fast (< 100 KB) by stripping nested other-island snapshots & snow particles
   const slim: WorldState = {
     ...w,
-    mode: 'playing',
+    mode: w.mode === 'valhalla_lobby' ? 'valhalla_lobby' : 'playing',
     activePrompt: null,
     islands: w.islands.map((isl) => ({ ...isl, snapshot: undefined })),
     particles: w.particles.filter((p) => p.kind !== 'snow').slice(-32),
   };
   return JSON.stringify(slim);
+}
+
+function isPeerInMyVoiceChannel(peerUid: string): boolean {
+  const myCh = coopState.myVoiceChannelId || GENERAL_VOICE_CHANNEL_ID;
+  const peer = coopState.members.find((m) => m.uid === peerUid);
+  const peerCh = peer?.voiceChannelId || GENERAL_VOICE_CHANNEL_ID;
+  return peerCh === myCh;
 }
 
 function subscribeCommonRoomChannels(code: string, myUid: string): void {
@@ -467,7 +546,9 @@ function subscribeCommonRoomChannels(code: string, myUid: string): void {
         photoURL: typeof d.photoURL === 'string' ? d.photoURL : null,
         role: d.role === 'host' ? 'host' : 'guest',
         appearance: sanitizeAppearance(d.appearance as Partial<CharacterAppearance> | undefined),
+        crest: sanitizeCrest(d.crest as Partial<CrestConfig> | undefined),
         micOn: d.micOn === true,
+        voiceChannelId: typeof d.voiceChannelId === 'string' && d.voiceChannelId ? d.voiceChannelId : GENERAL_VOICE_CHANNEL_ID,
         joinedAtMs: typeof d.joinedAtMs === 'number' ? d.joinedAtMs : 0,
       });
     }
@@ -476,6 +557,10 @@ function subscribeCommonRoomChannels(code: string, myUid: string): void {
       return a.joinedAtMs - b.joinedAtMs;
     });
     coopState.members = list;
+    const me = list.find((m) => m.uid === myUid);
+    if (me && me.voiceChannelId) {
+      coopState.myVoiceChannelId = me.voiceChannelId;
+    }
 
     // Clean up disconnected WebRTC peers & offer connections to newly joined peers
     const activeUids = new Set(list.map((m) => m.uid));
@@ -518,6 +603,52 @@ function subscribeCommonRoomChannels(code: string, myUid: string): void {
         startVoiceRelayLoopIfNeeded();
       }
     }
+    applyVoiceOutVolumeToAll();
+    notify();
+  });
+
+  // 1b. Live Voice Channels (1 Fixed General + up to 4 Host-authorized Faction/Custom Channels)
+  voiceChannelsUnsub = onValue(ref(rtdb, `coop_rooms/${code}/voiceChannels`), (snap) => {
+    const rawMap = (snap.val() as Record<string, Record<string, unknown>> | null) ?? {};
+    const customList: VoiceChannel[] = [];
+    for (const [chId, d] of Object.entries(rawMap)) {
+      if (!d || typeof d !== 'object' || chId === GENERAL_VOICE_CHANNEL_ID) continue;
+      const rawAllowed = (d.allowedUids as Record<string, unknown> | undefined) ?? {};
+      const allowedUids: Record<string, boolean> = {};
+      for (const [u, ok] of Object.entries(rawAllowed)) {
+        if (ok === true) allowedUids[u] = true;
+      }
+      customList.push({
+        id: chId,
+        name: String(d.name ?? 'Canal').slice(0, 22),
+        isGeneral: false,
+        allowedUids,
+        createdAtMs: typeof d.createdAtMs === 'number' ? d.createdAtMs : 0,
+      });
+    }
+    customList.sort((a, b) => a.createdAtMs - b.createdAtMs);
+    coopState.voiceChannels = [makeDefaultGeneralChannel(), ...customList.slice(0, MAX_CUSTOM_VOICE_CHANNELS)];
+
+    // If my current channel was deleted or Host revoked my authorization, return me to General!
+    if (coopState.myVoiceChannelId !== GENERAL_VOICE_CHANNEL_ID) {
+      const activeCh = coopState.voiceChannels.find((c) => c.id === coopState.myVoiceChannelId);
+      const allowed = activeCh && (coopState.role === 'host' || activeCh.allowedUids[myUid] === true);
+      if (!allowed) {
+        void selectVoiceChannel(GENERAL_VOICE_CHANNEL_ID);
+      }
+    }
+    applyVoiceOutVolumeToAll();
+    notify();
+  });
+
+  // 1c. Live Faction Diplomacy / Alliances (Disputa de Reinos)
+  alliesUnsub = onValue(ref(rtdb, `coop_rooms/${code}/allies`), (snap) => {
+    const rawMap = (snap.val() as Record<string, unknown> | null) ?? {};
+    const next: Record<string, boolean> = {};
+    for (const [k, v] of Object.entries(rawMap)) {
+      if (v === true) next[k] = true;
+    }
+    coopState.allies = next;
     notify();
   });
 
@@ -582,7 +713,7 @@ function subscribeCommonRoomChannels(code: string, myUid: string): void {
       processedSignalIds.add(sigId);
 
       if (sigType === 'voice_chunk') {
-        if (typeof d.b64 === 'string' && !isPeerWebRtcConnected(fromUid)) {
+        if (typeof d.b64 === 'string' && !isPeerWebRtcConnected(fromUid) && isPeerInMyVoiceChannel(fromUid)) {
           void playIncomingRelayChunk(fromUid, String(d.mime ?? 'audio/webm'), d.b64);
         }
         return;
@@ -603,17 +734,18 @@ function subscribeCommonRoomChannels(code: string, myUid: string): void {
 }
 
 /**
- * HOST ONLY: Opens the player's current campaign to online Co-op (up to 4 players) and generates a room code.
+ * HOST ONLY: Opens an online room (Co-op up to 4 players, OR Disputa de Reinos up to 10 players).
  * Backed by Firebase Realtime Database (zero Firestore write quota usage!).
  */
 export async function hostOpenCoopRoom(
   world: WorldState,
-  onProgress?: (msg: string) => void
+  onProgress?: (msg: string) => void,
+  options?: { roomType?: CoopRoomType }
 ): Promise<{ ok: boolean; code?: string; error?: string }> {
   const user = authCloudState.user;
   const rtdb = getRealtimeDb();
   if (!user) {
-    return { ok: false, error: 'Conecte sua conta Google para abrir o Co-op online.' };
+    return { ok: false, error: 'Conecte sua conta Google para abrir uma sala online.' };
   }
   if (!rtdb) {
     return { ok: false, error: 'Realtime Database não inicializado. Recarregue a página.' };
@@ -626,7 +758,10 @@ export async function hostOpenCoopRoom(
       error: `Sua conta está banida da comunidade (${ban.reason ?? 'Denúncia'}). Somente guillermes.mozzer@gmail.com pode autorizar seu retorno.`,
     };
   }
-  if (coopState.active && coopState.role === 'host' && coopState.roomCode) {
+  const roomType: CoopRoomType = options?.roomType === 'clash' ? 'clash' : 'coop';
+  const maxPlayers = roomType === 'clash' ? MAX_CLASH_PLAYERS : MAX_COOP_PLAYERS;
+
+  if (coopState.active && coopState.role === 'host' && coopState.roomCode && coopState.roomType === roomType) {
     return { ok: true, code: coopState.roomCode };
   }
 
@@ -635,15 +770,21 @@ export async function hostOpenCoopRoom(
   onProgress?.(`Criando sala ${code}...`);
 
   const safeAppearance = sanitizeAppearance(world.appearance);
+  const safeCrest = sanitizeCrest(world.crest);
   const safeName = user.displayName || safeAppearance.name || 'Monarca';
   const safeEmail = user.email || '';
   const safePhoto = user.photoURL ?? null;
 
-  // Tag host monarch with host identity
+  // Tag host monarch with host identity & crest
   if (world.monarchs[0]) {
     world.monarchs[0].playerUid = user.uid;
     world.monarchs[0].playerName = safeAppearance.name.trim() || safeName;
     world.monarchs[0].appearance = safeAppearance;
+    if (safeCrest) world.monarchs[0].crest = safeCrest;
+  }
+  if (world.kingdomClash) {
+    world.kingdomClash.roomCode = code;
+    world.kingdomClash.hostUid = user.uid;
   }
   world.localPlayerUid = user.uid;
 
@@ -662,12 +803,13 @@ export async function hostOpenCoopRoom(
       set(ref(rtdb, `coop_rooms/${code}`), {
         meta: {
           code,
+          roomType,
           hostUid: user.uid,
           hostEmail: safeEmail,
           hostName: safeName,
           hostPhoto: safePhoto,
           active: true,
-          maxPlayers: MAX_COOP_PLAYERS,
+          maxPlayers,
           createdAtMs: nowMs,
           updatedAtMs: nowMs,
         },
@@ -680,7 +822,9 @@ export async function hostOpenCoopRoom(
             photoURL: safePhoto,
             role: 'host',
             appearance: safeAppearance,
+            crest: safeCrest ?? null,
             micOn: Boolean(coopState.micOn),
+            voiceChannelId: GENERAL_VOICE_CHANNEL_ID,
             joinedAtMs: nowMs,
           },
         },
@@ -691,9 +835,12 @@ export async function hostOpenCoopRoom(
 
     coopState.active = true;
     coopState.role = 'host';
+    coopState.roomType = roomType;
+    coopState.maxPlayers = maxPlayers;
     coopState.roomCode = code;
     coopState.hostUid = user.uid;
     coopState.hostName = safeName;
+    coopState.myVoiceChannelId = GENERAL_VOICE_CHANNEL_ID;
 
     subscribeCommonRoomChannels(code, user.uid);
 
@@ -739,6 +886,13 @@ export async function hostOpenCoopRoom(
   }
 }
 
+export async function hostOpenClashRoom(
+  world: WorldState,
+  onProgress?: (msg: string) => void
+): Promise<{ ok: boolean; code?: string; error?: string }> {
+  return hostOpenCoopRoom(world, onProgress, { roomType: 'clash' });
+}
+
 async function diagnoseRealtimeDbTimeout(code: string): Promise<string> {
   try {
     const token = await getCurrentAuthIdToken();
@@ -770,7 +924,7 @@ async function diagnoseRealtimeDbTimeout(code: string): Promise<string> {
 }
 
 /**
- * HOST ONLY: Closes the Co-op room, disconnects guests, and keeps 100% of campaign progress on the Host.
+ * HOST ONLY: Closes the Co-op / Clash room, disconnects guests, and keeps 100% of campaign progress on the Host.
  */
 export async function hostCloseCoopRoom(world?: WorldState): Promise<void> {
   if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode) return;
@@ -794,7 +948,7 @@ export async function hostCloseCoopRoom(world?: WorldState): Promise<void> {
 }
 
 /**
- * HOST ONLY: Kicks/eliminates a specific guest player from the Co-op campaign.
+ * HOST ONLY: Kicks/eliminates a specific guest player from the online room.
  */
 export async function hostKickCoopPlayer(targetUid: string, world?: WorldState): Promise<boolean> {
   if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode) return false;
@@ -819,12 +973,13 @@ export async function hostKickCoopPlayer(targetUid: string, world?: WorldState):
 }
 
 /**
- * GUEST: Joins an active Host room AFTER completing character customization.
+ * GUEST: Joins an active Host room (Co-op or Disputa de Reinos) AFTER completing character (& crest) customization.
  */
 export async function joinCoopRoomAsGuest(
   rawCode: string,
-  appearance: CharacterAppearance
-): Promise<{ ok: boolean; initialWorld?: WorldState; error?: string }> {
+  appearance: CharacterAppearance,
+  crest?: CrestConfig
+): Promise<{ ok: boolean; initialWorld?: WorldState; roomType?: CoopRoomType; error?: string }> {
   const validation = await validateCoopJoinCode(rawCode);
   if (!validation.ok || !validation.code) {
     return { ok: false, error: validation.error ?? 'Código inválido.' };
@@ -849,7 +1004,16 @@ export async function joinCoopRoomAsGuest(
     const meta = metaSnap.val() as Record<string, unknown>;
     if (meta.active !== true) return { ok: false, error: 'Sala encerrada pelo Host.' };
 
+    const roomType: CoopRoomType = meta.roomType === 'clash' ? 'clash' : 'coop';
+    const maxPlayers =
+      typeof meta.maxPlayers === 'number' && meta.maxPlayers > 0
+        ? Math.min(MAX_CLASH_PLAYERS, Math.round(meta.maxPlayers))
+        : roomType === 'clash'
+          ? MAX_CLASH_PLAYERS
+          : MAX_COOP_PLAYERS;
+
     const safeApp = sanitizeAppearance(appearance);
+    const safeCrest = sanitizeCrest(crest);
     const safeName = user.displayName || safeApp.name || 'Monarca';
     const memberAppearance: CharacterAppearance = {
       ...safeApp,
@@ -865,7 +1029,9 @@ export async function joinCoopRoomAsGuest(
       photoURL: user.photoURL ?? null,
       role: 'guest',
       appearance: memberAppearance,
+      crest: safeCrest ?? null,
       micOn: Boolean(coopState.micOn),
+      voiceChannelId: GENERAL_VOICE_CHANNEL_ID,
       joinedAtMs: Date.now(),
     });
     // Auto-cleanup if guest closes browser tab or drops offline
@@ -874,16 +1040,19 @@ export async function joinCoopRoomAsGuest(
 
     coopState.active = true;
     coopState.role = 'guest';
+    coopState.roomType = roomType;
+    coopState.maxPlayers = maxPlayers;
     coopState.roomCode = code;
     coopState.hostUid = String(meta.hostUid ?? '');
     coopState.hostName = String(meta.hostName ?? 'Host');
+    coopState.myVoiceChannelId = GENERAL_VOICE_CHANNEL_ID;
 
     let initialWorld: WorldState | undefined;
     const rawSnapJson = snapSnap.val();
     if (typeof rawSnapJson === 'string') {
       try {
         initialWorld = JSON.parse(rawSnapJson) as WorldState;
-        initialWorld.mode = 'playing';
+        initialWorld.mode = initialWorld.mode === 'valhalla_lobby' ? 'valhalla_lobby' : 'playing';
         initialWorld.localPlayerUid = user.uid;
       } catch {
         // Wait for next snapshot
@@ -896,13 +1065,13 @@ export async function joinCoopRoomAsGuest(
     roomUnsub = onValue(ref(rtdb, `coop_rooms/${code}/meta`), (docSnap) => {
       if (!docSnap.exists()) {
         resetCoopState();
-        onGuestForceExit?.('A sala Co-op foi encerrada.');
+        onGuestForceExit?.('A sala online foi encerrada.');
         return;
       }
       const d = docSnap.val() as Record<string, unknown>;
       if (d.active !== true) {
         resetCoopState();
-        onGuestForceExit?.('O Host encerrou o modo Co-op.');
+        onGuestForceExit?.('O Host encerrou a sala online.');
       }
     });
 
@@ -910,7 +1079,7 @@ export async function joinCoopRoomAsGuest(
     kickedUnsub = onValue(ref(rtdb, `coop_rooms/${code}/kicked/${user.uid}`), (kSnap) => {
       if (kSnap.exists() && kSnap.val() === true) {
         resetCoopState();
-        onGuestForceExit?.('Você foi removido da campanha pelo Host.');
+        onGuestForceExit?.('Você foi removido da sala pelo Host.');
       }
     });
 
@@ -920,7 +1089,7 @@ export async function joinCoopRoomAsGuest(
       if (typeof jsonStr === 'string') {
         try {
           const parsed = JSON.parse(jsonStr) as WorldState;
-          parsed.mode = 'playing';
+          parsed.mode = parsed.mode === 'valhalla_lobby' ? 'valhalla_lobby' : 'playing';
           parsed.localPlayerUid = user.uid;
           latestGuestWorldSnapshot = parsed;
         } catch {
@@ -930,16 +1099,16 @@ export async function joinCoopRoomAsGuest(
     });
 
     notify();
-    return { ok: true, initialWorld };
+    return { ok: true, initialWorld, roomType };
   } catch (err) {
     console.warn('[Corona Co-op] Join error:', err);
     resetCoopState();
-    return { ok: false, error: 'Erro ao conectar à campanha Co-op.' };
+    return { ok: false, error: 'Erro ao conectar à sala online.' };
   }
 }
 
 /**
- * GUEST: Leaves the Host's room cleanly WITHOUT closing the Host's Co-op session.
+ * GUEST: Leaves the Host's room cleanly WITHOUT closing the Host's session.
  */
 export async function leaveCoopAsGuest(): Promise<void> {
   if (!coopState.active || coopState.role !== 'guest' || !coopState.roomCode) return;
@@ -961,30 +1130,47 @@ export async function leaveCoopAsGuest(): Promise<void> {
 
 /**
  * HOST TICK: Syncs guest monarchs in world.monarchs[], extracts fresh remote InputStates,
- * and broadcasts compact live world snapshots to Firestore (~10 Hz).
+ * and broadcasts compact live world snapshots over P2P WebRTC / RTDB.
  */
 export function hostSyncCoopWorld(world: WorldState): Map<string, InputState> {
   const remoteInputs = new Map<string, InputState>();
   if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode) return remoteInputs;
 
   const hostUid = coopState.hostUid;
-  const guests = coopState.members.filter((m) => m.uid !== hostUid).slice(0, MAX_COOP_PLAYERS - 1);
+  const maxGuests = Math.max(1, (coopState.maxPlayers || MAX_COOP_PLAYERS) - 1);
+  const guests = coopState.members.filter((m) => m.uid !== hostUid).slice(0, maxGuests);
   const guestUids = new Set(guests.map((g) => g.uid));
+  const isClash = Boolean(world.kingdomClash?.active) || coopState.roomType === 'clash';
 
-  // Remove monarchs of guests who left
-  if (world.monarchs.length > 1) {
+  // Sync live alliance map from RTDB onto authoritative Host world
+  if (world.kingdomClash) {
+    world.kingdomClash.allies = { ...coopState.allies };
+  }
+
+  // Remove monarchs of guests who left (only in Co-op or Valhalla lobby; in active Clash keep defeated/offline state tidy)
+  if (world.monarchs.length > 1 && (!isClash || world.mode === 'valhalla_lobby')) {
     world.monarchs = world.monarchs.filter((m, idx) => idx === 0 || (m.playerUid && guestUids.has(m.playerUid)));
   }
 
-  // Ensure every connected guest has a live Monarch in the Host's campaign
+  // Ensure every connected guest has a live Monarch in the Host's world
   const hostMonarch = world.monarchs[0];
   guests.forEach((guest, idx) => {
     let m = world.monarchs.find((item) => item.playerUid === guest.uid);
     if (!m && hostMonarch) {
-      const spawnX = Math.max(
-        175,
-        Math.min(getWorldWidth(world) - 185, (hostMonarch.x || getCenterX(world)) + (idx % 2 === 0 ? -24 : 24) * (idx + 1))
-      );
+      let spawnX: number;
+      if (world.mode === 'valhalla_lobby') {
+        // Spread players cleanly across the Valhalla Hall floor around center
+        const offset = ((idx + 1) % 2 === 0 ? 1 : -1) * Math.min(130, 26 + Math.floor(idx / 2) * 28);
+        spawnX = Math.max(54, Math.min(426, 240 + offset));
+      } else if (isClash) {
+        const ww = getWorldWidth(world);
+        spawnX = Math.round(900 + Math.random() * Math.max(1200, ww - 1800));
+      } else {
+        spawnX = Math.max(
+          175,
+          Math.min(getWorldWidth(world) - 185, (hostMonarch.x || getCenterX(world)) + (idx % 2 === 0 ? -24 : 24) * (idx + 1))
+        );
+      }
       const newMonarch: Monarch = {
         id: 100 + idx,
         x: spawnX,
@@ -995,7 +1181,7 @@ export function hostSyncCoopWorld(world: WorldState): Map<string, InputState> {
         maxStamina: 1,
         exhausted: false,
         sprinting: false,
-        coins: 6,
+        coins: isClash ? 10 : 6,
         maxCoins: hostMonarch.maxCoins,
         diamonds: 0,
         mount: 'starter',
@@ -1023,12 +1209,17 @@ export function hostSyncCoopWorld(world: WorldState): Map<string, InputState> {
         playerUid: guest.uid,
         playerName: guest.appearance?.name?.trim() || guest.displayName,
         appearance: { ...guest.appearance },
+        crest: guest.crest ? { ...guest.crest } : undefined,
+        clashGod: isClash ? 'freya' : undefined,
+        skyDropY: isClash && world.mode === 'playing' ? 240 : 0,
+        skyDropVy: 0,
       };
       world.monarchs.push(newMonarch);
       m = newMonarch;
     } else if (m) {
       m.playerName = guest.appearance?.name?.trim() || guest.displayName;
       m.appearance = { ...guest.appearance };
+      if (guest.crest) m.crest = { ...guest.crest };
       m.maxCoins = hostMonarch?.maxCoins ?? 30;
     }
 
@@ -1051,8 +1242,8 @@ export function hostSyncCoopWorld(world: WorldState): Map<string, InputState> {
       leftJustPressed: false,
       rightJustPressed: false,
       sprint: Boolean(raw?.sprint),
-      powerJustPressed: powerTriggered,
-      weaponJustPressed: weaponTriggered,
+      powerJustPressed: isClash ? false : powerTriggered,
+      weaponJustPressed: isClash ? false : weaponTriggered,
       drop: false,
       dropJustPressed: dropTriggered,
       cmdZ: false,
@@ -1062,7 +1253,7 @@ export function hostSyncCoopWorld(world: WorldState): Map<string, InputState> {
     });
   });
 
-  // Zero-write P2P WebRTC DataChannel broadcast (~12 Hz) + quota-safe Firestore fallback (ONLY when guests are present!)
+  // Zero-write P2P WebRTC DataChannel broadcast (~12 Hz) + quota-safe RTDB fallback (ONLY when guests are present!)
   if (guests.length > 0) {
     const now = performance.now();
     let anyGuestNeedsFirestore = false;
@@ -1399,12 +1590,142 @@ function getEffectiveMicInputGain(): number {
   return table[Math.max(0, Math.min(5, Math.round(micInputVolume)))] ?? 1.0;
 }
 
+export function makeAllyKey(uidA: string, uidB: string): string {
+  return uidA < uidB ? `${uidA}__${uidB}` : `${uidB}__${uidA}`;
+}
+
+export function arePlayersAllied(allies: Record<string, boolean> | undefined, uidA?: string, uidB?: string): boolean {
+  if (!allies || !uidA || !uidB || uidA === uidB) return uidA === uidB;
+  return allies[makeAllyKey(uidA, uidB)] === true;
+}
+
+export async function toggleClashAllyInRoom(targetUid: string): Promise<boolean> {
+  const user = authCloudState.user;
+  const rtdb = getRealtimeDb();
+  if (!coopState.active || !coopState.roomCode || !user || !rtdb || !targetUid || targetUid === user.uid) {
+    return false;
+  }
+  const key = makeAllyKey(user.uid, targetUid);
+  const next = coopState.allies[key] !== true;
+  try {
+    if (next) {
+      await set(ref(rtdb, `coop_rooms/${coopState.roomCode}/allies/${key}`), true);
+    } else {
+      await remove(ref(rtdb, `coop_rooms/${coopState.roomCode}/allies/${key}`));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function seedClashGodAlliances(godMap: Array<{ uid: string; godId: string }>): Promise<void> {
+  const rtdb = getRealtimeDb();
+  if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode || !rtdb) return;
+  const alliesObj: Record<string, boolean> = {};
+  for (let i = 0; i < godMap.length; i++) {
+    for (let j = i + 1; j < godMap.length; j++) {
+      if (godMap[i].godId === godMap[j].godId) {
+        alliesObj[makeAllyKey(godMap[i].uid, godMap[j].uid)] = true;
+      }
+    }
+  }
+  try {
+    await set(ref(rtdb, `coop_rooms/${coopState.roomCode}/allies`), alliesObj);
+  } catch {
+    // Ignore transient network errors
+  }
+}
+
+export async function hostCreateVoiceChannel(rawName: string): Promise<{ ok: boolean; error?: string }> {
+  const rtdb = getRealtimeDb();
+  const user = authCloudState.user;
+  if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode || !rtdb || !user) {
+    return { ok: false, error: 'Apenas o criador da sala pode criar canais de microfone.' };
+  }
+  const existingCustom = coopState.voiceChannels.filter((c) => !c.isGeneral);
+  if (existingCustom.length >= MAX_CUSTOM_VOICE_CHANNELS) {
+    return { ok: false, error: `Limite atingido: 1 canal geral + máximo ${MAX_CUSTOM_VOICE_CHANNELS} canais extras.` };
+  }
+  const cleanName = rawName.trim().slice(0, 22) || `Facção ${existingCustom.length + 1}`;
+  const chId = `ch_${Date.now().toString(36).slice(-4)}_${existingCustom.length + 1}`;
+  try {
+    await set(ref(rtdb, `coop_rooms/${coopState.roomCode}/voiceChannels/${chId}`), {
+      name: cleanName,
+      allowedUids: { [user.uid]: true },
+      createdAtMs: Date.now(),
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Não foi possível criar o canal.' };
+  }
+}
+
+export async function hostDeleteVoiceChannel(channelId: string): Promise<boolean> {
+  const rtdb = getRealtimeDb();
+  if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode || !rtdb) return false;
+  if (!channelId || channelId === GENERAL_VOICE_CHANNEL_ID) return false;
+  try {
+    await remove(ref(rtdb, `coop_rooms/${coopState.roomCode}/voiceChannels/${channelId}`));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function hostToggleVoiceChannelMember(channelId: string, targetUid: string): Promise<boolean> {
+  const rtdb = getRealtimeDb();
+  if (!coopState.active || coopState.role !== 'host' || !coopState.roomCode || !rtdb) return false;
+  if (!channelId || channelId === GENERAL_VOICE_CHANNEL_ID || !targetUid) return false;
+  const ch = coopState.voiceChannels.find((c) => c.id === channelId);
+  if (!ch) return false;
+  const currentlyAllowed = ch.allowedUids[targetUid] === true;
+  try {
+    if (currentlyAllowed) {
+      await remove(ref(rtdb, `coop_rooms/${coopState.roomCode}/voiceChannels/${channelId}/allowedUids/${targetUid}`));
+    } else {
+      await set(ref(rtdb, `coop_rooms/${coopState.roomCode}/voiceChannels/${channelId}/allowedUids/${targetUid}`), true);
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function selectVoiceChannel(channelId: string): Promise<{ ok: boolean; error?: string }> {
+  const rtdb = getRealtimeDb();
+  const user = authCloudState.user;
+  if (!coopState.active || !coopState.roomCode || !rtdb || !user) {
+    return { ok: false, error: 'Entre em uma sala para usar os canais de voz.' };
+  }
+  const targetId = channelId || GENERAL_VOICE_CHANNEL_ID;
+  if (targetId !== GENERAL_VOICE_CHANNEL_ID) {
+    const ch = coopState.voiceChannels.find((c) => c.id === targetId);
+    if (!ch) return { ok: false, error: 'Canal de voz não encontrado.' };
+    if (coopState.role !== 'host' && ch.allowedUids[user.uid] !== true) {
+      return { ok: false, error: 'Apenas jogadores autorizados pelo criador da sala podem entrar neste canal.' };
+    }
+  }
+  coopState.myVoiceChannelId = targetId;
+  applyVoiceOutVolumeToAll();
+  notify();
+  try {
+    await update(ref(rtdb, `coop_rooms/${coopState.roomCode}/members/${user.uid}`), {
+      voiceChannelId: targetId,
+    });
+    return { ok: true };
+  } catch {
+    return { ok: false, error: 'Erro ao trocar de canal.' };
+  }
+}
+
 function applyVoiceOutVolumeToAll(): void {
   const gain = getEffectiveVoiceOutGain();
-  for (const el of remoteAudioEls.values()) {
+  for (const [peerUid, el] of remoteAudioEls.entries()) {
+    const audible = gain > 0 && isPeerInMyVoiceChannel(peerUid);
     try {
-      el.volume = gain;
-      el.muted = gain <= 0;
+      el.volume = audible ? gain : 0;
+      el.muted = !audible;
     } catch {
       // Ignore
     }
@@ -1766,7 +2087,8 @@ function startVoiceRelayLoopIfNeeded(): void {
   scheduleNextSegment(1200);
 }
 
-async function playIncomingRelayChunk(_fromUid: string, mime: string, b64: string): Promise<void> {
+async function playIncomingRelayChunk(fromUid: string, mime: string, b64: string): Promise<void> {
+  if (!isPeerInMyVoiceChannel(fromUid)) return;
   const outGain = getEffectiveVoiceOutGain();
   if (outGain <= 0) return;
   try {
@@ -1898,7 +2220,7 @@ function setupPeerDataChannel(peerUid: string, dc: RTCDataChannel): void {
       if (coopState.role !== 'guest') return;
       try {
         const parsed = JSON.parse(ev.data.slice(2)) as WorldState;
-        parsed.mode = 'playing';
+        parsed.mode = parsed.mode === 'valhalla_lobby' ? 'valhalla_lobby' : 'playing';
         parsed.localPlayerUid = authCloudState.user?.uid;
         latestGuestWorldSnapshot = parsed;
       } catch {
@@ -1976,18 +2298,19 @@ function getOrCreatePeerConnection(code: string, myUid: string, peerUid: string)
     const stream = ev.streams[0] ?? new MediaStream([ev.track]);
     let audioEl = remoteAudioEls.get(peerUid);
     const outGain = getEffectiveVoiceOutGain();
+    const audible = outGain > 0 && isPeerInMyVoiceChannel(peerUid);
     if (!audioEl) {
       audioEl = document.createElement('audio');
       audioEl.autoplay = true;
-      audioEl.volume = outGain;
-      audioEl.muted = outGain <= 0;
+      audioEl.volume = audible ? outGain : 0;
+      audioEl.muted = !audible;
       audioEl.setAttribute('playsinline', 'true');
       audioEl.style.display = 'none';
       document.body.appendChild(audioEl);
       remoteAudioEls.set(peerUid, audioEl);
     } else {
-      audioEl.volume = outGain;
-      audioEl.muted = outGain <= 0;
+      audioEl.volume = audible ? outGain : 0;
+      audioEl.muted = !audible;
     }
     audioEl.srcObject = stream;
     void audioEl.play().catch(() => {});
