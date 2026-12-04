@@ -3250,6 +3250,65 @@ export function togglePriorityTask(w: WorldState, kind: BuilderTaskKind, id: num
   return true;
 }
 
+/**
+ * Finds the nearest already-ordered builder task (construction, marked tree/rock/mine/yggdrasil)
+ * near the monarch and marks/toggles it as the prioritized task (equivalent to clicking it).
+ */
+export function prioritizeNearestTask(w: WorldState, monarchIndex = 0): boolean {
+  if (w.mode !== 'playing') return false;
+  const m = w.monarchs[monarchIndex] ?? w.monarchs[0];
+  if (!m) return false;
+
+  const candidates: Array<{ kind: BuilderTaskKind; id: number; x: number }> = [];
+  for (const tr of w.trees) {
+    if (tr.marked && !tr.chopped) candidates.push({ kind: 'tree', id: tr.id, x: tr.x });
+  }
+  for (const r of w.rocks) {
+    if (r.marked && !r.mined) candidates.push({ kind: 'rock', id: r.id, x: r.x });
+  }
+  for (const wall of w.walls) {
+    if (wall.underConstruction) candidates.push({ kind: 'wall', id: wall.id, x: wall.x });
+  }
+  for (const tw of w.towers) {
+    if (tw.underConstruction) candidates.push({ kind: 'tower', id: tw.id, x: tw.x });
+  }
+  for (const farm of w.farms) {
+    if (farm.underConstruction) candidates.push({ kind: 'farm', id: farm.id, x: farm.x });
+  }
+  for (const camp of w.camps) {
+    if (camp.breweryUnderConstruction && !camp.isBrewery) {
+      candidates.push({ kind: 'brewery', id: camp.id, x: camp.x });
+    }
+  }
+  if (w.forge && w.forge.underConstruction && !w.forge.built) {
+    candidates.push({ kind: 'forge', id: 0, x: w.forge.x });
+  }
+  if (w.boat.underConstruction && !w.boat.built) {
+    candidates.push({ kind: 'boat', id: 0, x: w.boat.x });
+  }
+  if (w.dock.underConstruction && !w.dock.built) {
+    candidates.push({ kind: 'dock', id: 0, x: w.dock.x });
+  }
+  if (w.preciousMine && w.preciousMine.marked) {
+    candidates.push({ kind: 'mine', id: w.preciousMine.id, x: w.preciousMine.x });
+  }
+  if (w.yggdrasilTree && w.yggdrasilTree.marked) {
+    candidates.push({ kind: 'yggdrasil', id: w.yggdrasilTree.id, x: w.yggdrasilTree.x });
+  }
+
+  let best: { kind: BuilderTaskKind; id: number; x: number } | null = null;
+  let bestDist = 64;
+  for (const cand of candidates) {
+    const d = Math.abs(cand.x - m.x);
+    if (d <= bestDist) {
+      bestDist = d;
+      best = cand;
+    }
+  }
+  if (!best) return false;
+  return togglePriorityTask(w, best.kind, best.id);
+}
+
 function updateTacticalCommands(w: WorldState, input: InputState, dt: number): void {
   if (w.commandFeedback) {
     w.commandFeedback.timer -= dt;

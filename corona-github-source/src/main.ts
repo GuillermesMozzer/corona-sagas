@@ -102,6 +102,7 @@ import {
   issueUnitCommand,
   orderPortalAttack,
   orderSpecificVillager,
+  prioritizeNearestTask,
   refreshRevealedIslands,
   sailToIsland,
   showBanner,
@@ -3127,7 +3128,12 @@ window.addEventListener('keydown', (e) => {
     }
     kbDrop = true;
   }
-  if ((code === 'KeyW' || code === 'ArrowUp' || code === 'KeyE') && !e.repeat) {
+  if ((code === 'ArrowUp' || code === 'KeyW') && !e.repeat) {
+    if (!prioritizeNearestTask(world)) {
+      withdrawFromBanker(world);
+    }
+  }
+  if (code === 'KeyE' && !e.repeat) {
     withdrawFromBanker(world);
   }
 

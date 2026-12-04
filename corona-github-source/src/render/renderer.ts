@@ -6067,7 +6067,7 @@ export class PixelRenderer {
 
     const prio = w.priorityTask;
     const registerTarget = (
-      kind: 'wall' | 'tower' | 'forge' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree',
+      kind: 'wall' | 'tower' | 'forge' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil',
       id: number,
       worldX: number,
       halfW: number,
@@ -6123,6 +6123,12 @@ export class PixelRenderer {
     }
     if (w.dock.underConstruction && !w.dock.built) {
       registerTarget('dock', 0, w.dock.x, 24, 24);
+    }
+    if (w.preciousMine && w.preciousMine.marked) {
+      registerTarget('mine', w.preciousMine.id, w.preciousMine.x, 22, 36);
+    }
+    if (w.yggdrasilTree && w.yggdrasilTree.marked) {
+      registerTarget('yggdrasil', w.yggdrasilTree.id, w.yggdrasilTree.x, 24, 52);
     }
   }
 
