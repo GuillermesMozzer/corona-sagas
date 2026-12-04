@@ -86,7 +86,7 @@ export const ELEMENTAL_STAFF_RECIPES: Record<ElementalStaffId, ElementalStaffRec
     woodCost: 10,
     stoneCost: 10,
     yggdrasilWoodCost: 3,
-    altarOffset: -232,
+    altarOffset: 608,
   },
   staff_ice: {
     staffId: 'staff_ice',
@@ -97,7 +97,7 @@ export const ELEMENTAL_STAFF_RECIPES: Record<ElementalStaffId, ElementalStaffRec
     woodCost: 10,
     stoneCost: 10,
     yggdrasilWoodCost: 3,
-    altarOffset: 232,
+    altarOffset: 698,
   },
   staff_thunder: {
     staffId: 'staff_thunder',
@@ -108,7 +108,7 @@ export const ELEMENTAL_STAFF_RECIPES: Record<ElementalStaffId, ElementalStaffRec
     woodCost: 12,
     stoneCost: 12,
     yggdrasilWoodCost: 3,
-    altarOffset: 310,
+    altarOffset: 795,
   },
 };
 

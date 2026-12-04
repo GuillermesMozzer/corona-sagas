@@ -170,7 +170,7 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
     storedCoins: f.storedCoins ?? 0,
   }));
   state.banker = state.banker ?? {
-    x: CENTER_X + 68,
+    x: (state.centerX ?? CENTER_X) + ((state.worldWidth ?? 2800) >= 5000 ? 92 : 68),
     balance: 0,
     interestFraction: 0,
     lastDayYield: 0,

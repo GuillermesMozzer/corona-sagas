@@ -14,8 +14,8 @@ export function getGroundScreenY(viewWidth: number, viewHeight: number): number 
   }
   return Math.round(viewHeight * 0.778);
 }
-export const WORLD_WIDTH = 2800;
-export const CENTER_X = 1400;
+export const WORLD_WIDTH = 5600;
+export const CENTER_X = 2800;
 export const MAX_KINGDOM_LEVEL = 10;
 export const TOTAL_ISLANDS = 9;
 export const MAX_FARMERS_PER_FARM = 5; // Base reference; actual cap scales with farm level (2 + level)

@@ -82,7 +82,7 @@ export interface IslandDefinition {
   subtitle: { pt: string; en: string; es: string };
   mapX: number; // Normalized 0..1 position on the World Map sea chart
   mapY: number; // Normalized 0..1
-  worldWidth: number; // Progressively larger islands: 2800 -> 7600
+  worldWidth: number; // Progressively larger islands: 5600 -> 8800
   portalCount: number; // Progressively more enemy portals: 2 -> 8
   godId: GodId | null;
   mountId: MountId | null;
@@ -100,7 +100,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Ilha Básica · Aprenda os comandos, construa o Drakkar e zarpe', en: 'Starter Island · Learn basics, build the Drakkar & sail', es: 'Isla Básica · Aprende comandos, construye el Drakkar y zarpa' },
     mapX: 0.08,
     mapY: 0.64,
-    worldWidth: 2800,
+    worldWidth: 5600,
     portalCount: 2,
     godId: null,
     mountId: null,
@@ -149,7 +149,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Forja de Ferro · Freya & Harpia · Nv.3', en: 'Iron Forge · Freya & Harpy · Lv.3', es: 'Forja de Hierro · Freya y Arpía · Nv.3' },
     mapX: 0.19,
     mapY: 0.38,
-    worldWidth: 3400,
+    worldWidth: 6000,
     portalCount: 3,
     godId: 'freya',
     mountId: 'harpy',
@@ -198,7 +198,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Thor (libera Espadas!) & Lobo · Nv.4', en: 'Thor (unlocks Swords!) & Wolf · Lv.4', es: 'Thor (¡desbloquea Espadas!) y Lobo · Nv.4' },
     mapX: 0.30,
     mapY: 0.66,
-    worldWidth: 4000,
+    worldWidth: 6400,
     portalCount: 4,
     godId: 'thor',
     mountId: 'wolf',
@@ -247,7 +247,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Gelo eterno · Odin & Cavalo de Gelo · Nv.5', en: 'Eternal frost · Odin & Frost Steed · Lv.5', es: 'Hielo eterno · Odín y Corcel de Hielo · Nv.5' },
     mapX: 0.41,
     mapY: 0.34,
-    worldWidth: 4600,
+    worldWidth: 6800,
     portalCount: 4,
     godId: 'odin',
     mountId: 'ice_horse',
@@ -296,7 +296,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Florestas densas · Loki & Urso · Nv.6', en: 'Dense woods · Loki & Armored Bear · Lv.6', es: 'Bosques densos · Loki y Oso · Nv.6' },
     mapX: 0.52,
     mapY: 0.64,
-    worldWidth: 5200,
+    worldWidth: 7200,
     portalCount: 5,
     godId: 'loki',
     mountId: 'bear',
@@ -345,7 +345,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Salões dos anões · Cavalo de Fogo · Nv.7', en: 'Dwarven halls · Fire Steed · Lv.7', es: 'Salas enanas · Corcel de Fuego · Nv.7' },
     mapX: 0.63,
     mapY: 0.36,
-    worldWidth: 5800,
+    worldWidth: 7600,
     portalCount: 6,
     godId: null,
     mountId: 'fire_horse',
@@ -394,7 +394,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Cinzas ardentes · Maestria de Guerra · Nv.8', en: 'Burning ash · War Mastery · Lv.8', es: 'Cenizas ardientes · Maestría Bélica · Nv.8' },
     mapX: 0.74,
     mapY: 0.64,
-    worldWidth: 6400,
+    worldWidth: 8000,
     portalCount: 6,
     godId: null,
     mountId: null,
@@ -443,7 +443,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Terra dos gigantes de gelo · Nv.9', en: 'Land of frost giants · Lv.9', es: 'Tierra de gigantes de hielo · Nv.9' },
     mapX: 0.84,
     mapY: 0.38,
-    worldWidth: 7000,
+    worldWidth: 8400,
     portalCount: 7,
     godId: null,
     mountId: null,
@@ -492,7 +492,7 @@ export const ISLAND_DEFINITIONS: IslandDefinition[] = [
     subtitle: { pt: 'Reino final Nv.10 · Sleipnir (8 Patas)', en: 'Final realm Lv.10 · Sleipnir (8 Legs)', es: 'Reino final Nv.10 · Sleipnir (8 Patas)' },
     mapX: 0.93,
     mapY: 0.56,
-    worldWidth: 7600,
+    worldWidth: 8800,
     portalCount: 8,
     godId: null,
     mountId: 'sleipnir',

@@ -108,10 +108,10 @@ export function heightForTreeSize(size: ResourceSize, randVal = 0.5): number {
 
 export function createDefaultTowers(uid: () => number, cx = CENTER_X): ArcherTower[] {
   const specs: Array<{ x: number; side: -1 | 1; tier: 'inner' | 'outer' }> = [
-    { x: cx - 256, side: -1, tier: 'inner' },
-    { x: cx + 256, side: 1, tier: 'inner' },
-    { x: cx - 558, side: -1, tier: 'outer' },
-    { x: cx + 558, side: 1, tier: 'outer' },
+    { x: cx - 376, side: -1, tier: 'inner' },
+    { x: cx + 376, side: 1, tier: 'inner' },
+    { x: cx - 845, side: -1, tier: 'outer' },
+    { x: cx + 845, side: 1, tier: 'outer' },
   ];
   return specs.map((s) => ({
     id: uid(),
@@ -134,14 +134,14 @@ export function createDefaultTowers(uid: () => number, cx = CENTER_X): ArcherTow
 export function createDefaultIslandBuffs(islandId: number, cx = CENTER_X): IslandBuffAltar[] {
   if (islandId < 2) return [];
   return [
-    { kind: 'construction', x: cx - 495, active: false, coinsPaid: 0 },
-    { kind: 'forge', x: cx + 518, active: false, coinsPaid: 0 },
+    { kind: 'construction', x: cx - 735, active: false, coinsPaid: 0 },
+    { kind: 'forge', x: cx + 745, active: false, coinsPaid: 0 },
   ];
 }
 
 export function createDefaultForge(_islandId: number, cx = CENTER_X): ForgeState | null {
   return {
-    x: cx - 68,
+    x: cx - 92,
     built: false,
     coinsPaid: 0,
     underConstruction: false,
@@ -160,7 +160,7 @@ export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): Stora
     {
       id: uid(),
       kind: 'wood',
-      x: cx - 324,
+      x: cx - 468,
       level: 0,
       underConstruction: false,
       buildProgress: 0,
@@ -170,7 +170,7 @@ export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): Stora
     {
       id: uid(),
       kind: 'stone',
-      x: cx - 460,
+      x: cx - 675,
       level: 0,
       underConstruction: false,
       buildProgress: 0,
@@ -180,7 +180,7 @@ export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): Stora
     {
       id: uid(),
       kind: 'iron',
-      x: cx - 526,
+      x: cx - 792,
       level: 0,
       underConstruction: false,
       buildProgress: 0,
@@ -193,7 +193,7 @@ export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): Stora
 export function createDefaultWeaponShrine(islandId: number, cx = CENTER_X): WeaponShrine {
   return {
     weaponId: getIslandWeaponId(islandId),
-    x: cx - 910,
+    x: cx - 1350,
     coinsPaid: 0,
     claimedByPlayerUid: null,
   };
@@ -207,7 +207,7 @@ export function createDefaultPreciousMine(
   return {
     id: uid(),
     metalId: getIslandMetalId(islandId),
-    x: cx + 910,
+    x: cx + 1350,
     marked: false,
     mineProgress: 0,
     coinsPaid: 0,
@@ -243,7 +243,7 @@ export function createDefaultYggdrasilTree(
   if (islandId !== 6) return null;
   return {
     id: uid(),
-    x: cx + 1340,
+    x: cx + 1840,
     marked: false,
     harvestProgress: 0,
     coinsPaid: 0,
@@ -294,23 +294,28 @@ export function backfillIslandWoodAndStone(
   const rocks = (target.rocks = target.rocks ?? []);
   const trees = (target.trees = target.trees ?? []);
 
+  // Scale courtyard clearance safely for both new spacious islands and legacy 2800px saves
+  const isExpandedLayout = mapW >= 5000 && !(target.walls ?? []).some((w) => Math.abs(Math.abs(w.x - cx) - 284) < 12);
+  const centerClearR = isExpandedLayout ? 350 : 235;
+  const innerZoneOffset = isExpandedLayout ? 390 : 260;
+
   const clearance: Array<{ x: number; r: number }> = [
-    { x: cx, r: 235 },
-    ...(target.boat ? [{ x: target.boat.x, r: 36 }] : []),
-    ...(target.dock ? [{ x: target.dock.x, r: 26 }] : []),
-    ...(target.godShrine ? [{ x: target.godShrine.x, r: 28 }] : []),
-    ...(target.weaponShrine ? [{ x: target.weaponShrine.x, r: 28 }] : []),
-    ...(target.preciousMine ? [{ x: target.preciousMine.x, r: 34 }] : []),
+    { x: cx, r: centerClearR },
+    ...(target.boat ? [{ x: target.boat.x, r: 40 }] : []),
+    ...(target.dock ? [{ x: target.dock.x, r: 28 }] : []),
+    ...(target.godShrine ? [{ x: target.godShrine.x, r: 30 }] : []),
+    ...(target.weaponShrine ? [{ x: target.weaponShrine.x, r: 30 }] : []),
+    ...(target.preciousMine ? [{ x: target.preciousMine.x, r: 36 }] : []),
     ...(target.yggdrasilTree ? [{ x: target.yggdrasilTree.x, r: 64 }] : []),
-    ...(target.elders ?? []).map((el) => ({ x: el.cottageX, r: 26 })),
-    ...(target.mountShrine ? [{ x: target.mountShrine.x, r: 28 }] : []),
-    ...(target.puzzle ? [{ x: target.puzzle.x, r: 28 }] : []),
-    ...(target.islandBuffs ?? []).map((b) => ({ x: b.x, r: 22 })),
-    ...(target.warehouses ?? []).map((wh) => ({ x: wh.x, r: 22 })),
-    ...(target.towers ?? []).map((tw) => ({ x: tw.x, r: 18 })),
-    ...(target.walls ?? []).map((w) => ({ x: w.x, r: 24 })),
-    ...(target.camps ?? []).map((c) => ({ x: c.x, r: 30 })),
-    ...(target.chests ?? []).map((c) => ({ x: c.x, r: 20 })),
+    ...(target.elders ?? []).map((el) => ({ x: el.cottageX, r: 28 })),
+    ...(target.mountShrine ? [{ x: target.mountShrine.x, r: 30 }] : []),
+    ...(target.puzzle ? [{ x: target.puzzle.x, r: 30 }] : []),
+    ...(target.islandBuffs ?? []).map((b) => ({ x: b.x, r: 24 })),
+    ...(target.warehouses ?? []).map((wh) => ({ x: wh.x, r: 26 })),
+    ...(target.towers ?? []).map((tw) => ({ x: tw.x, r: 20 })),
+    ...(target.walls ?? []).map((w) => ({ x: w.x, r: 26 })),
+    ...(target.camps ?? []).map((c) => ({ x: c.x, r: 32 })),
+    ...(target.chests ?? []).map((c) => ({ x: c.x, r: 22 })),
     ...portals.map((p) => ({ x: p.x, r: 58 })),
   ];
 
@@ -343,8 +348,8 @@ export function backfillIslandWoodAndStone(
 
   const minRocksPerSide = difficulty === 'hard' ? 3 : 4;
   for (const side of [-1, 1] as const) {
-    const minX = side < 0 ? leftPortalEdge : cx + 260;
-    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    const minX = side < 0 ? leftPortalEdge : cx + innerZoneOffset;
+    const maxX = side < 0 ? cx - innerZoneOffset : rightPortalEdge;
     let count = rocks.filter((r) => r.x >= minX && r.x <= maxX).length;
     let attempt = 0;
     while (count < minRocksPerSide && attempt < 12) {
@@ -369,8 +374,8 @@ export function backfillIslandWoodAndStone(
 
   const minTreesPerSide = difficulty === 'hard' ? 4 : 6;
   for (const side of [-1, 1] as const) {
-    const minX = side < 0 ? leftPortalEdge : cx + 260;
-    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    const minX = side < 0 ? leftPortalEdge : cx + innerZoneOffset;
+    const maxX = side < 0 ? cx - innerZoneOffset : rightPortalEdge;
     let count = trees.filter((tr) => tr.x >= minX && tr.x <= maxX).length;
     let attempt = 0;
     while (count < minTreesPerSide && attempt < 18) {
@@ -412,18 +417,18 @@ export function generateIslandSnapshot(
 
   // 5 Tool Shops — Hammer, Bow & Spear unlock at Kingdom Lv 1; Seed at Lv 2; Sword at Island 3+ after Thor!
   const shops: ToolShop[] = [
-    { id: uid(), kind: 'spear', x: cx - 182, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
-    { id: uid(), kind: 'sword', x: cx - 146, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
-    { id: uid(), kind: 'bow', x: cx - 108, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
-    { id: uid(), kind: 'hammer', x: cx + 108, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
-    { id: uid(), kind: 'seed', x: cx + 154, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
+    { id: uid(), kind: 'spear', x: cx - 258, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
+    { id: uid(), kind: 'sword', x: cx - 204, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
+    { id: uid(), kind: 'bow', x: cx - 148, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
+    { id: uid(), kind: 'hammer', x: cx + 152, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
+    { id: uid(), kind: 'seed', x: cx + 216, built: false, stock: 0, maxStock: 4, coinsPaid: 0 },
   ];
 
   // 2 Farm plots (unlock at Kingdom Lv 2; scale Lv 1..10 with Hall level!)
   const farms: FarmPlot[] = [
     {
       id: uid(),
-      x: cx - 208,
+      x: cx - 318,
       side: -1,
       level: 0,
       underConstruction: false,
@@ -435,7 +440,7 @@ export function generateIslandSnapshot(
     },
     {
       id: uid(),
-      x: cx + 208,
+      x: cx + 298,
       side: 1,
       level: 0,
       underConstruction: false,
@@ -453,7 +458,7 @@ export function generateIslandSnapshot(
   const walls: Wall[] = [
     {
       id: uid(),
-      x: cx - 284,
+      x: cx - 412,
       side: -1,
       tier: 'inner',
       level: 0,
@@ -469,7 +474,7 @@ export function generateIslandSnapshot(
     },
     {
       id: uid(),
-      x: cx + 284,
+      x: cx + 412,
       side: 1,
       tier: 'inner',
       level: 0,
@@ -485,7 +490,7 @@ export function generateIslandSnapshot(
     },
     {
       id: uid(),
-      x: cx - 588,
+      x: cx - 880,
       side: -1,
       tier: 'outer',
       level: 0,
@@ -501,7 +506,7 @@ export function generateIslandSnapshot(
     },
     {
       id: uid(),
-      x: cx + 588,
+      x: cx + 880,
       side: 1,
       tier: 'outer',
       level: 0,
@@ -522,10 +527,10 @@ export function generateIslandSnapshot(
   const islandBuffs = createDefaultIslandBuffs(islandId, cx);
 
   // Harbor Cove on the East side (Boat on Island 1 needs 30 coins to build; Islands 2..9 arrive with boat ashore and need Dock!)
-  const boatX = cx + 365;
+  const boatX = cx + 515;
   const boat: BoatState = {
     x: boatX,
-    bellX: boatX - 30,
+    bellX: boatX - 37,
     built: islandId > 1,
     coinsPaid: islandId > 1 ? 30 : 0,
     buildProgress: islandId > 1 ? 1 : 0,
@@ -542,7 +547,7 @@ export function generateIslandSnapshot(
   };
 
   const dock: DockState = {
-    x: boatX + 42,
+    x: boatX + 50,
     required: islandId > 1,
     built: islandId === 1,
     coinsPaid: 0,
@@ -553,7 +558,7 @@ export function generateIslandSnapshot(
   const camps: VagrantCamp[] = [
     {
       id: uid(),
-      x: cx - 425,
+      x: cx - 610,
       spawnTimer: 16,
       active: true,
       isBrewerySite: true,
@@ -568,7 +573,7 @@ export function generateIslandSnapshot(
     },
     {
       id: uid(),
-      x: cx + 475,
+      x: cx + 650,
       spawnTimer: 16,
       active: true,
       isBrewerySite: true,
@@ -581,25 +586,25 @@ export function generateIslandSnapshot(
       breweryAttractTimer: 0,
       daysSinceSpawn: 0,
     },
-    { id: uid(), x: cx - 820, spawnTimer: 22, active: true, isBrewerySite: false, daysSinceSpawn: 0 },
-    { id: uid(), x: cx + 820, spawnTimer: 22, active: true, isBrewerySite: false, daysSinceSpawn: 0 },
+    { id: uid(), x: cx - 1220, spawnTimer: 22, active: true, isBrewerySite: false, daysSinceSpawn: 0 },
+    { id: uid(), x: cx + 1220, spawnTimer: 22, active: true, isBrewerySite: false, daysSinceSpawn: 0 },
   ];
 
-  // Larger islands (3..9) feature additional outer vagrant camps across the wider frontier!
-  if (mapW >= 4000) {
-    camps.push({ id: uid(), x: cx - 1220, spawnTimer: 24, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
-    camps.push({ id: uid(), x: cx + 1220, spawnTimer: 24, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
+  // Spacious islands (5600+) feature additional frontier vagrant camps across the wider wilderness!
+  if (mapW >= 5600) {
+    camps.push({ id: uid(), x: cx - 1720, spawnTimer: 24, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
+    camps.push({ id: uid(), x: cx + 1720, spawnTimer: 24, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
   }
-  if (mapW >= 5800) {
-    camps.push({ id: uid(), x: cx - 1820, spawnTimer: 26, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
-    camps.push({ id: uid(), x: cx + 1820, spawnTimer: 26, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
+  if (mapW >= 6400) {
+    camps.push({ id: uid(), x: cx - 2180, spawnTimer: 26, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
+    camps.push({ id: uid(), x: cx + 2180, spawnTimer: 26, active: true, isBrewerySite: false, daysSinceSpawn: 0 });
   }
 
   // God Shrine (strictly 1 per island where present, none on Island 1)
   const godShrine: GodShrine | null = def.godId
     ? {
         godId: def.godId,
-        x: cx - 365,
+        x: cx - 535,
         unlocked: false,
         diamondsPaid: 0,
         blessed: false,
@@ -626,7 +631,7 @@ export function generateIslandSnapshot(
   const mountShrine: MountShrine | null = def.mountId
     ? {
         mountId: def.mountId,
-        x: cx + 640,
+        x: cx + 965,
         unlocked: false,
         diamondsPaid: 0,
         coinsPaid: 0,
@@ -637,7 +642,7 @@ export function generateIslandSnapshot(
   const puzzle: RunePuzzle | null =
     def.maxDiamonds > 0
       ? {
-          x: cx - 640,
+          x: cx - 965,
           solved: false,
           coinsPaid: 0,
           diamondReward: 2,
@@ -650,22 +655,22 @@ export function generateIslandSnapshot(
   const chests: Chest[] = [
     {
       id: uid(),
-      x: cx - 730,
+      x: cx - 1090,
       opened: false,
       coins: chestBaseCoins,
       diamonds: def.maxDiamonds > 0 ? 2 : 0,
     },
     {
       id: uid(),
-      x: cx + 730,
+      x: cx + 1090,
       opened: false,
       coins: chestBaseCoins,
       diamonds: def.maxDiamonds > 0 ? Math.max(1, def.maxDiamonds - 4) : 0,
     },
   ];
-  if (mapW >= 4600) {
-    chests.push({ id: uid(), x: cx - 1460, opened: false, coins: outerChestCoins, diamonds: 0 });
-    chests.push({ id: uid(), x: cx + 1460, opened: false, coins: outerChestCoins, diamonds: 0 });
+  if (mapW >= 5600) {
+    chests.push({ id: uid(), x: cx - 1960, opened: false, coins: outerChestCoins, diamonds: 0 });
+    chests.push({ id: uid(), x: cx + 1960, opened: false, coins: outerChestCoins, diamonds: 0 });
   }
 
   // Progressively more enemy portals as islands grow wider (Island 1: 2 -> Island 9: 8!), 3x tougher!
@@ -676,7 +681,7 @@ export function generateIslandSnapshot(
   const portals: Portal[] = [];
 
   const leftOuter = 265; // Just inland from the Western Beach / Ocean edge
-  const leftInner = Math.max(leftOuter + 140, cx - 1060);
+  const leftInner = Math.max(leftOuter + 180, cx - 1560);
   for (let i = 0; i < leftCount; i++) {
     const frac = leftCount === 1 ? 0 : i / (leftCount - 1);
     const px = Math.round(leftOuter + frac * (leftInner - leftOuter));
@@ -696,9 +701,10 @@ export function generateIslandSnapshot(
   }
 
   const rightOuter = mapW - 265; // Just before the Eastern Mountain Cliff wall
-  const rightInner = Math.min(rightOuter - 140, cx + 1060);
+  const rightInner = Math.min(rightOuter - 180, cx + 1560);
   for (let i = 0; i < rightCount; i++) {
-    const frac = rightCount === 1 ? 0 : i / (rightCount - 1);
+    // When rightCount === 1 (Island 1), place symmetrically at rightOuter matching leftOuter!
+    const frac = rightCount === 1 ? 1 : i / (rightCount - 1);
     const px = Math.round(rightInner + frac * (rightOuter - rightInner));
     portals.push({
       id: uid(),
@@ -733,22 +739,23 @@ export function generateIslandSnapshot(
   };
 
   const structureClearance = [
-    { x: cx, r: 235 },
-    { x: boatX, r: 36 },
-    { x: dock.x, r: 26 },
-    ...(godShrine ? [{ x: godShrine.x, r: 28 }] : []),
-    { x: weaponShrine.x, r: 28 },
-    { x: preciousMine.x, r: 34 },
+    { x: cx, r: 350 },
+    { x: boatX, r: 40 },
+    { x: dock.x, r: 28 },
+    ...(godShrine ? [{ x: godShrine.x, r: 30 }] : []),
+    { x: weaponShrine.x, r: 30 },
+    { x: preciousMine.x, r: 36 },
     ...(yggdrasilTree ? [{ x: yggdrasilTree.x, r: 64 }] : []),
-    ...elders.map((el) => ({ x: el.cottageX, r: 26 })),
-    ...(mountShrine ? [{ x: mountShrine.x, r: 28 }] : []),
-    ...(puzzle ? [{ x: puzzle.x, r: 28 }] : []),
-    ...islandBuffs.map((b) => ({ x: b.x, r: 22 })),
-    ...warehouses.map((wh) => ({ x: wh.x, r: 22 })),
-    ...towers.map((tw) => ({ x: tw.x, r: 18 })),
-    ...walls.map((w) => ({ x: w.x, r: 24 })),
-    ...camps.map((c) => ({ x: c.x, r: 30 })),
-    ...chests.map((c) => ({ x: c.x, r: 20 })),
+    ...elders.map((el) => ({ x: el.cottageX, r: 28 })),
+    ...staffAltars.map((al) => ({ x: al.x, r: 24 })),
+    ...(mountShrine ? [{ x: mountShrine.x, r: 30 }] : []),
+    ...(puzzle ? [{ x: puzzle.x, r: 30 }] : []),
+    ...islandBuffs.map((b) => ({ x: b.x, r: 24 })),
+    ...warehouses.map((wh) => ({ x: wh.x, r: 26 })),
+    ...towers.map((tw) => ({ x: tw.x, r: 20 })),
+    ...walls.map((w) => ({ x: w.x, r: 26 })),
+    ...camps.map((c) => ({ x: c.x, r: 32 })),
+    ...chests.map((c) => ({ x: c.x, r: 22 })),
     ...portals.map((p) => ({ x: p.x, r: 58 })),
   ];
 
@@ -783,27 +790,31 @@ export function generateIslandSnapshot(
 
   // Rocks with 3 sizes: scaled by difficulty (more outcrops on Easy, scarcer on Hard!)
   const rockSpecs: Array<{ x: number; variant: 0 | 1 | 2 }> = [
-    { x: cx - 395, variant: 0 },
-    { x: cx + 435, variant: 1 },
-    { x: cx - 462, variant: 1 },
-    { x: cx + 768, variant: 2 },
-    { x: cx - 768, variant: 2 },
-    { x: cx - 855, variant: 0 },
-    { x: cx + 855, variant: 1 },
-    { x: cx - 945, variant: 2 },
-    { x: cx + 945, variant: 0 },
+    { x: cx - 570, variant: 0 },
+    { x: cx + 605, variant: 1 },
+    { x: cx - 705, variant: 1 },
+    { x: cx + 920, variant: 2 },
+    { x: cx - 920, variant: 2 },
+    { x: cx - 1045, variant: 0 },
+    { x: cx + 1045, variant: 1 },
+    { x: cx - 1150, variant: 2 },
+    { x: cx + 1150, variant: 0 },
+    { x: cx - 1290, variant: 1 },
+    { x: cx + 1290, variant: 2 },
+    { x: cx - 1420, variant: 0 },
+    { x: cx + 1420, variant: 1 },
   ];
   if (difficulty === 'easy') {
     rockSpecs.push(
-      { x: cx - 355, variant: 1 },
-      { x: cx + 355, variant: 1 },
-      { x: cx - 615, variant: 2 },
-      { x: cx + 615, variant: 2 }
+      { x: cx - 500, variant: 1 },
+      { x: cx + 455, variant: 1 },
+      { x: cx - 825, variant: 2 },
+      { x: cx + 820, variant: 2 }
     );
   }
-  // Extra rocky outcrops across wider islands (Islands 2..9)
+  // Extra rocky outcrops across the wide frontier (Islands 1..9)
   const rockStep = difficulty === 'easy' ? 235 : difficulty === 'hard' ? 370 : 290;
-  for (let offset = 1140; cx - offset > 320; offset += rockStep) {
+  for (let offset = 1620; cx - offset > 320; offset += rockStep) {
     const vLeft = ((Math.floor(offset / rockStep) + islandId) % 3) as 0 | 1 | 2;
     const vRight = ((Math.floor(offset / rockStep) + islandId + 1) % 3) as 0 | 1 | 2;
     const lx = cx - offset;
@@ -848,8 +859,8 @@ export function generateIslandSnapshot(
   );
   const minRocksPerSide = difficulty === 'hard' ? 3 : 4;
   for (const side of [-1, 1] as const) {
-    const minX = side < 0 ? leftPortalEdge : cx + 260;
-    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    const minX = side < 0 ? leftPortalEdge : cx + 390;
+    const maxX = side < 0 ? cx - 390 : rightPortalEdge;
     let count = rocks.filter((r) => r.x >= minX && r.x <= maxX).length;
     let attempt = 0;
     while (count < minRocksPerSide && attempt < 12) {
@@ -900,8 +911,8 @@ export function generateIslandSnapshot(
   // Guarantee accessible Trees (Wood) on BOTH sides inside inner portals on EVERY island!
   const minTreesPerSide = difficulty === 'hard' ? 4 : 6;
   for (const side of [-1, 1] as const) {
-    const minX = side < 0 ? leftPortalEdge : cx + 260;
-    const maxX = side < 0 ? cx - 260 : rightPortalEdge;
+    const minX = side < 0 ? leftPortalEdge : cx + 390;
+    const maxX = side < 0 ? cx - 390 : rightPortalEdge;
     let count = trees.filter((tr) => tr.x >= minX && tr.x <= maxX).length;
     let attempt = 0;
     while (count < minTreesPerSide && attempt < 18) {
@@ -986,15 +997,15 @@ export function generateIslandSnapshot(
 
   // Berry bushes bloom in Winter and Spring (dormant in Summer/Autumn)
   const berryBushPositions = [
-    cx - 310,
-    cx - 590,
-    cx - 755,
-    cx + 310,
-    cx + 590,
-    cx + 755,
+    cx - 500,
+    cx - 920,
+    cx - 1290,
+    cx + 448,
+    cx + 920,
+    cx + 1290,
   ];
-  if (mapW >= 4000) {
-    berryBushPositions.push(cx - 1080, cx + 1080);
+  if (mapW >= 5600) {
+    berryBushPositions.push(cx - 1500, cx + 1500);
   }
   const berryBushes: BerryBush[] = berryBushPositions.map((bx) => ({
     id: uid(),
@@ -1053,7 +1064,7 @@ export function createInitialWorld(
   const diffCfg = getDifficultyConfig(difficulty);
 
   const enableTutorial = mode !== 'login' && !isTutorialCompleted();
-  const startX = enableTutorial ? CENTER_X - 150 : CENTER_X;
+  const startX = enableTutorial ? CENTER_X - 180 : CENTER_X;
 
   const tutorial: TutorialState | null = enableTutorial
     ? {
@@ -1130,8 +1141,8 @@ export function createInitialWorld(
   }));
 
   const banker: BankerState = {
-    x: CENTER_X + 68,
-    walkX: CENTER_X + 68,
+    x: CENTER_X + 92,
+    walkX: CENTER_X + 92,
     facing: 1,
     animTime: 0,
     carriedCoins: 0,
@@ -1143,8 +1154,8 @@ export function createInitialWorld(
   };
 
   const wildlife: Wildlife[] = [
-    { id: uid(), kind: 'rabbit', x: CENTER_X - 210, y: GROUND_Y, vx: 0, facing: 1, hp: 8, aiTimer: 1.2, animTime: 0 },
-    { id: uid(), kind: 'rabbit', x: CENTER_X + 215, y: GROUND_Y, vx: 0, facing: -1, hp: 8, aiTimer: 2.1, animTime: 1.5 },
+    { id: uid(), kind: 'rabbit', x: CENTER_X - 265, y: GROUND_Y, vx: 0, facing: 1, hp: 8, aiTimer: 1.2, animTime: 0 },
+    { id: uid(), kind: 'rabbit', x: CENTER_X + 265, y: GROUND_Y, vx: 0, facing: -1, hp: 8, aiTimer: 2.1, animTime: 1.5 },
   ];
 
   const particles: WorldState['particles'] = [];

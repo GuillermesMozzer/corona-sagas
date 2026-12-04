@@ -937,8 +937,11 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     }
   }
 
-  // Position Banker cleanly at the destination island center
-  w.banker.x = getCenterX(w) + 68;
+  // Position Banker cleanly at the destination island center (respects both spaced-out & legacy islands)
+  const destCx = getCenterX(w);
+  const hammerShop = w.shops.find((s) => s.kind === 'hammer');
+  const bankerOffset = hammerShop && Math.abs(hammerShop.x - destCx) > 125 ? 92 : 68;
+  w.banker.x = destCx + bankerOffset;
   w.banker.walkX = w.banker.x;
   w.banker.carriedCoins = 0;
   w.banker.phase = 'idle';
@@ -6085,7 +6088,7 @@ function buildBuilderTaskAssignments(
   const tasks: ActiveBuilderTask[] = [];
 
   for (const wall of w.walls) {
-    if (wall.underConstruction && (!isEveningOrNight || Math.abs(wall.x - getCenterX(w)) < 340)) {
+    if (wall.underConstruction && (!isEveningOrNight || Math.abs(wall.x - getCenterX(w)) < 460)) {
       tasks.push({
         kind: 'wall',
         id: wall.id,
@@ -6096,7 +6099,7 @@ function buildBuilderTaskAssignments(
     }
   }
   for (const tw of w.towers) {
-    if (tw.underConstruction && (!isEveningOrNight || Math.abs(tw.x - getCenterX(w)) < 340)) {
+    if (tw.underConstruction && (!isEveningOrNight || Math.abs(tw.x - getCenterX(w)) < 460)) {
       tasks.push({
         kind: 'tower',
         id: tw.id,
@@ -6116,7 +6119,7 @@ function buildBuilderTaskAssignments(
     });
   }
   for (const wh of w.warehouses ?? []) {
-    if (wh.underConstruction && (!isEveningOrNight || Math.abs(wh.x - getCenterX(w)) < 560)) {
+    if (wh.underConstruction && (!isEveningOrNight || Math.abs(wh.x - getCenterX(w)) < 830)) {
       tasks.push({
         kind: 'warehouse',
         id: wh.id,
@@ -6895,7 +6898,7 @@ function updateVillagers(w: WorldState, dt: number): void {
       const damagedWall = w.walls
         .filter((wall) => wall.level > 0 && !wall.destroyed && wall.hp < wall.maxHp)
         .sort((a, b) => sideScore(a.x) + (a.hp / a.maxHp) * 100 - (sideScore(b.x) + (b.hp / b.maxHp) * 100))[0];
-      if (damagedWall && (!isEveningOrNight || Math.abs(damagedWall.x - getCenterX(w)) < 350)) {
+      if (damagedWall && (!isEveningOrNight || Math.abs(damagedWall.x - getCenterX(w)) < 460)) {
         v.state = 'working';
         const standX = damagedWall.x - damagedWall.side * 12;
         if (moveToward(v, standX, 48, dt)) {
@@ -6913,7 +6916,7 @@ function updateVillagers(w: WorldState, dt: number): void {
       const damagedTower = w.towers
         .filter((tw) => tw.level > 0 && !tw.destroyed && tw.hp < tw.maxHp)
         .sort((a, b) => sideScore(a.x) + (a.hp / a.maxHp) * 100 - (sideScore(b.x) + (b.hp / b.maxHp) * 100))[0];
-      if (damagedTower && (!isEveningOrNight || Math.abs(damagedTower.x - getCenterX(w)) < 350)) {
+      if (damagedTower && (!isEveningOrNight || Math.abs(damagedTower.x - getCenterX(w)) < 460)) {
         v.state = 'working';
         const standX = damagedTower.x - damagedTower.side * 12;
         if (moveToward(v, standX, 48, dt)) {

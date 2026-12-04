@@ -2918,8 +2918,9 @@ export class PixelRenderer {
 
     // Deterministic world-space lore landmarks spaced cleanly outside the immediate town hall
     const spacing = 420;
+    const centerExclude = mapW >= 5000 ? 420 : 260;
     for (let wx = 340; wx <= mapW - 340; wx += spacing) {
-      if (Math.abs(wx - cxWorld) < 260) continue;
+      if (Math.abs(wx - cxWorld) < centerExclude) continue;
       const sx = Math.round(wx - camX);
       if (sx < -60 || sx > this.viewW + 60) continue;
       const variant = Math.abs(Math.floor(wx / spacing) + isl) % 3;
