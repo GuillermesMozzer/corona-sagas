@@ -4063,6 +4063,25 @@ export class PixelRenderer {
         ctx.fillStyle = stoneDef ? stoneDef.color : '#ff5e6c';
         ctx.fillRect(sx - 15, GROUND_Y - 55, Math.round(30 * pct), 2);
       }
+
+      // Subtle pulsing crossed-sword assault icon when troops are marching to attack this portal
+      const assaultingHere = w.villagers.some((v) => v.assaultPortalId === p.id);
+      if (assaultingHere) {
+        const bob = Math.round(Math.sin(w.elapsed * 6.5) * 1.5);
+        const iy = (stoneDef ? GROUND_Y - 86 : GROUND_Y - 64) + bob;
+        ctx.fillStyle = '#ffe066';
+        for (let step = 0; step < 5; step++) {
+          ctx.fillRect(sx - 3 + step, iy - 3 + step, 2, 1);
+          ctx.fillRect(sx + 2 - step, iy - 3 + step, 2, 1);
+        }
+        ctx.fillStyle = '#ff6b78';
+        ctx.fillRect(sx - 1, iy - 1, 2, 2);
+      }
+
+      // Clicking any intact portal orders 2 of each combat class from its side to attack!
+      if (w.mode === 'playing') {
+        this.addHit(`portal_attack_${p.id}`, sx - 24, GROUND_Y - 54 + this.worldOffsetY, 48, 58);
+      }
     }
   }
 

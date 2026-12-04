@@ -100,6 +100,7 @@ import {
   dismissSpiritAdvisor,
   isIslandSelectableOnMap,
   issueUnitCommand,
+  orderPortalAttack,
   orderSpecificVillager,
   refreshRevealedIslands,
   sailToIsland,
@@ -2027,6 +2028,15 @@ function handleCanvasHit(hitId: string): boolean {
           return true;
         }
       }
+    }
+    if (hitId.startsWith('portal_attack_')) {
+      const pid = Number(hitId.slice('portal_attack_'.length));
+      if (Number.isFinite(pid)) {
+        orderPortalAttack(world, pid);
+        ptrMoveSide = 0;
+        ptrSprint = false;
+      }
+      return true;
     }
     if (hitId === 'spirit_summon') {
       ptrMoveSide = 0;

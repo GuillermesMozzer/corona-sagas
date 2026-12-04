@@ -4399,6 +4399,64 @@ function damagePortal(w: WorldState, portal: WorldState['portals'][number], dmg:
   }
 }
 
+/**
+ * Clicking an intact Portal dispatches up to 2 of EACH combat class
+ * (Swordsmen, Spearmen, Archers) from that Portal's respective side to march and attack it!
+ */
+export function orderPortalAttack(w: WorldState, portalId: number): boolean {
+  if (w.mode !== 'playing') return false;
+  const targetPortal = w.portals.find((p) => p.id === portalId && !p.destroyed);
+  if (!targetPortal) return false;
+
+  const portalSide: -1 | 1 = targetPortal.side ?? (targetPortal.x < getCenterX(w) ? -1 : 1);
+  const combatRoles: VillagerRole[] = ['warrior', 'spearman', 'archer'];
+  const company: Villager[] = [];
+
+  for (const role of combatRoles) {
+    const squad = w.villagers
+      .filter(
+        (v) =>
+          v.role === role &&
+          v.side === portalSide &&
+          v.state !== 'embarked' &&
+          v.state !== 'boarding' &&
+          v.state !== 'tribute_march' &&
+          v.state !== 'tribute_ascending' &&
+          v.assaultPortalId !== targetPortal.id
+      )
+      .sort((a, b) => {
+        // Prefer ground troops before pulling tower archers, then closest to the portal
+        const towerDiff = (a.assignedTowerId ? 1 : 0) - (b.assignedTowerId ? 1 : 0);
+        if (towerDiff !== 0) return towerDiff;
+        return Math.abs(a.x - targetPortal.x) - Math.abs(b.x - targetPortal.x);
+      })
+      .slice(0, 2);
+    company.push(...squad);
+  }
+
+  if (company.length === 0) {
+    sound.playInsufficient(targetPortal.x);
+    return false;
+  }
+
+  sound.playHorn(false, targetPortal.x);
+  sound.playOrder(portalSide, targetPortal.x);
+  targetPortal.hitFlash = Math.max(targetPortal.hitFlash, 0.14);
+  spawnBurst(w, targetPortal.x, GROUND_Y - 30, 14, '#ffe066', 'spark', 54);
+
+  for (const soldier of company) {
+    soldier.side = portalSide;
+    soldier.assignedTowerId = null;
+    soldier.assignedFarmId = null;
+    soldier.assaultPortalId = targetPortal.id;
+    soldier.state = 'assaulting';
+    soldier.orderFlashTimer = 2.6;
+    soldier.orderDir = portalSide;
+    spawnBurst(w, soldier.x, GROUND_Y - 16, 6, '#ffe066', 'spark', 32);
+  }
+  return true;
+}
+
 export function triggerElderPower(w: WorldState, monarchIndex = 0): boolean {
   const m = w.monarchs[monarchIndex];
   if (!m || w.mode !== 'playing' || !m.ridingElderId) return false;
