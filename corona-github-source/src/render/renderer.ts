@@ -1434,258 +1434,215 @@ export class PixelRenderer {
   }
 
   // =========================================================================
-  // 8-SLOT CAMPAIGN SAVE MANAGER SCREEN (Responsive Portrait 2x4 / Landscape 4x2)
+  // 8-SLOT CAMPAIGN SAVE MANAGER SCREEN (Ultra-Clean Minimalist Grid)
   // =========================================================================
   private drawSlotSelectScreen(ctx: CanvasRenderingContext2D, _w: WorldState): void {
     const bgGrad = ctx.createLinearGradient(0, 0, 0, this.viewH);
     bgGrad.addColorStop(0, '#060c16');
-    bgGrad.addColorStop(1, '#091424');
+    bgGrad.addColorStop(1, '#0a1526');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, this.viewW, this.viewH);
 
     const isPortrait = this.viewW < 380;
     const cx = Math.round(this.viewW / 2);
-    const titleMaxW = isPortrait ? this.viewW - 48 : this.viewW - 60;
-    const titleCenterX = isPortrait ? Math.round((this.viewW - 26) / 2) : cx;
+    const titleMaxW = isPortrait ? this.viewW - 56 : this.viewW - 80;
+    const titleCenterX = isPortrait ? Math.round((this.viewW - 22) / 2) : cx;
 
+    // Minimalist header: single short title + subtle golden hairline
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = isPortrait ? 'bold 9px "Silkscreen", monospace' : 'bold 11.5px "Silkscreen", monospace';
-    ctx.fillText(t('slots_title'), titleCenterX, 19, titleMaxW);
+    ctx.font = isPortrait ? 'bold 10px "Silkscreen", monospace' : 'bold 12px "Silkscreen", monospace';
+    ctx.fillText(t('slots_title'), titleCenterX, 22, titleMaxW);
 
-    ctx.fillStyle = '#8eb3d1';
-    ctx.font = isPortrait ? '5.6px "Silkscreen", monospace' : '6px "Silkscreen", monospace';
-    const hintMaxW = Math.max(140, this.viewW - 18);
-    const hintLines = this.wrapCanvasLines(ctx, t('slots_hint'), hintMaxW, isPortrait ? 2 : 1);
-    hintLines.forEach((line, idx) => {
-      ctx.fillText(line, cx, 30 + idx * 8.5, hintMaxW);
-    });
+    const ruleW = Math.min(isPortrait ? 120 : 180, this.viewW - 60);
+    ctx.fillStyle = 'rgba(239, 196, 98, 0.22)';
+    ctx.fillRect(Math.round(titleCenterX - ruleW / 2), 28, ruleW, 1);
 
     const slots = listCampaignSlots();
 
     const cols = isPortrait ? 2 : 4;
     const rows = isPortrait ? 4 : 2;
-    const padX = isPortrait ? 8 : 12;
-    const topY = Math.round(30 + hintLines.length * 8.5 + 4);
-    const bottomReserve = 30;
-    const gap = isPortrait ? 6 : 7;
-    const cardW = Math.floor((this.viewW - padX * 2 - gap * (cols - 1)) / cols);
+    const padX = isPortrait ? 10 : 18;
+    const gapX = isPortrait ? 8 : 10;
+    const gapY = isPortrait ? 8 : 10;
+    const backH = 18;
+    const backY = this.viewH - backH - 10; // Always sits comfortably inside viewport, never clipped!
+    const topBound = 36;
+    const availH = Math.max(100, backY - topBound - 10);
+
+    const cardW = Math.floor((this.viewW - padX * 2 - gapX * (cols - 1)) / cols);
     const cardH = Math.min(
-      isPortrait ? 118 : 104,
-      Math.floor((this.viewH - topY - bottomReserve - gap * (rows - 1)) / rows)
+      isPortrait ? 84 : 80,
+      Math.floor((availH - gapY * (rows - 1)) / rows)
     );
+    const gridH = rows * cardH + (rows - 1) * gapY;
+    const topY = Math.round(topBound + (availH - gridH) / 2);
 
     for (let i = 0; i < MAX_SAVE_SLOTS; i++) {
       const col = i % cols;
       const row = Math.floor(i / cols);
-      const x = padX + col * (cardW + gap);
-      const y = topY + row * (cardH + gap);
+      const x = padX + col * (cardW + gapX);
+      const y = topY + row * (cardH + gapY);
       const info = slots[i];
-
-      ctx.fillStyle = info ? 'rgba(15, 26, 41, 0.94)' : 'rgba(10, 16, 25, 0.72)';
-      ctx.fillRect(x, y, cardW, cardH);
-      ctx.strokeStyle = info ? 'rgba(239, 196, 98, 0.65)' : 'rgba(130, 160, 190, 0.28)';
-      ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
-
-      ctx.textAlign = 'left';
-      ctx.fillStyle = info ? '#ffe58a' : '#7b92a8';
-      ctx.font = 'bold 6.5px "Silkscreen", monospace';
-      ctx.fillText(`SLOT ${i + 1}`, x + 5, y + 10, cardW - 34);
+      const slotNum = String(i + 1).padStart(2, '0');
 
       if (info) {
-        // Click main card to load & play this campaign!
+        const islandDef = getIslandDef(info.island);
+
+        // Clean card surface with soft border (entire card clickable — no repeated Play buttons!)
+        ctx.fillStyle = 'rgba(13, 23, 38, 0.90)';
+        ctx.fillRect(x, y, cardW, cardH);
+
+        // Subtle biome accent hairline along top edge
+        ctx.fillStyle = islandDef.skyTint;
+        ctx.globalAlpha = 0.65;
+        ctx.fillRect(x + 1, y + 1, cardW - 2, 2);
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = 'rgba(239, 196, 98, 0.34)';
+        ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
+
+        // Click anywhere on card to resume campaign
         this.addHit(`slot_load_${i}`, x, y, cardW, cardH);
 
-        // Shield emblem + Island (I..IX) + Day + Season icon
-        drawShieldEmblem(ctx, info.crest, x + 13, y + 24, 7);
-
-        ctx.fillStyle = '#eef5fc';
-        ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        const islRoman = this.toRoman(info.island);
-        const dayHeaderTxt = `ILHA ${islRoman} · ${t('day_short')} ${info.day}`;
-        const maxHeaderW = cardW - 40;
-        ctx.fillText(dayHeaderTxt, x + 24, y + 21, maxHeaderW);
-        const headerW = Math.min(maxHeaderW, Math.ceil(ctx.measureText(dayHeaderTxt).width));
-        const slotSeason = getSeasonForDay(info.day);
-        this.drawSeasonPixelIcon(ctx, slotSeason, x + 26 + headerW, y + 13);
-
-        // Currency strip with pixel-art Coin, Bank & Diamond icons
-        let curX = x + 24;
-        const curY = y + 33;
-        ctx.font = 'bold 6px "Silkscreen", monospace';
-
-        this.drawMinimalCoinIcon(ctx, curX, curY - 6);
-        const goldTxt = `${info.gold}`;
-        ctx.fillStyle = '#ffe58a';
-        ctx.fillText(goldTxt, curX + 8, curY, Math.max(16, x + cardW - curX - 12));
-        curX += 8 + Math.ceil(ctx.measureText(goldTxt).width) + 5;
-
-        if (info.bankGold > 0 && curX + 18 < x + cardW - 4) {
-          this.drawMaterialIcon(ctx, 'bank', curX, curY - 5);
-          const bankTxt = `${info.bankGold}`;
-          ctx.fillStyle = '#f7d265';
-          ctx.fillText(bankTxt, curX + 7, curY, Math.max(14, x + cardW - curX - 11));
-          curX += 7 + Math.ceil(ctx.measureText(bankTxt).width) + 5;
-        }
-
-        if (info.diamonds > 0 && curX + 14 < x + cardW - 3) {
-          this.drawMinimalDiamondIcon(ctx, curX, curY - 6);
-          const diamTxt = `${info.diamonds}`;
-          ctx.fillStyle = '#8cf5ff';
-          ctx.fillText(diamTxt, curX + 8, curY, Math.max(12, x + cardW - curX - 11));
-        }
-
-        // Accumulated Items Icon Grid (troops, subjects, elders, resources, ores, weapons, armor, staves, gods)
-        const boxX = x + 4;
-        const boxY = y + 38;
-        const boxW = cardW - 8;
-        const boxH = Math.max(16, cardH - 54);
-
-        ctx.fillStyle = 'rgba(7, 13, 22, 0.72)';
-        ctx.fillRect(boxX, boxY, boxW, boxH);
-        ctx.strokeStyle = 'rgba(140, 175, 210, 0.18)';
-        ctx.strokeRect(boxX + 0.5, boxY + 0.5, boxW - 1, boxH - 1);
-
-        const weaponAccent = info.equippedWeapon ? WEAPON_DEFS[info.equippedWeapon]?.color : '#ffd257';
-        const badges: Array<{
-          icon: Parameters<PixelRenderer['drawSlotBadgeIcon']>[1];
-          text: string;
-          color: string;
-          accent?: string;
-        }> = [];
-
-        // Subjects & Troops
-        badges.push({ icon: 'villager', text: `${info.villagers}`, color: '#b8d0e6' });
-        if (info.archers > 0) badges.push({ icon: 'archer', text: `${info.archers}`, color: '#9fd8ff' });
-        if (info.warriors > 0) badges.push({ icon: 'warrior', text: `${info.warriors}`, color: '#eef4fc' });
-        if (info.spearmen > 0) badges.push({ icon: 'spearman', text: `${info.spearmen}`, color: '#cfe8ff' });
-        if (info.builders > 0) badges.push({ icon: 'builder', text: `${info.builders}`, color: '#e6c89c' });
-        if (info.producers > 0) badges.push({ icon: 'producer', text: `${info.producers}`, color: '#92f0a0' });
-        if (info.elders > 0) badges.push({ icon: 'elder', text: `${info.elders}`, color: '#d9c2ff' });
-
-        // Resources & Rare Materials
-        if (info.wood > 0) badges.push({ icon: 'wood', text: `${info.wood}`, color: '#e8bc82' });
-        if (info.stone > 0) badges.push({ icon: 'stone', text: `${info.stone}`, color: '#d4e0ec' });
-        if (info.iron > 0) badges.push({ icon: 'iron', text: `${info.iron}`, color: '#9ed2ff' });
-        if (info.preciousOres > 0) badges.push({ icon: 'ore', text: `${info.preciousOres}`, color: '#ffcf66' });
-        if (info.yggdrasilWood > 0) {
-          badges.push({ icon: 'yggdrasil', text: `${info.yggdrasilWood}`, color: '#8cf7b0' });
-        }
-        for (const st of info.elementalStones) {
-          const stDef = ELEMENTAL_STONE_DEFS[st];
-          const iconKind =
-            st === 'fire' ? 'stone_fire' : st === 'ice' ? 'stone_ice' : 'stone_thunder';
-          badges.push({ icon: iconKind, text: '', color: stDef.highlight });
-        }
-
-        // Arsenal & Deities
-        if (info.weaponsCount > 0) {
-          badges.push({
-            icon: 'weapon',
-            text: `${info.weaponsCount}`,
-            color: weaponAccent ?? '#ffd966',
-            accent: weaponAccent,
-          });
-        }
-        if (info.armorCount > 0) {
-          badges.push({ icon: 'armor', text: `${info.armorCount}`, color: '#ffe58a' });
-        }
-        if (info.godsCount > 0) {
-          badges.push({ icon: 'god', text: `${info.godsCount}`, color: '#fff0a8' });
-        }
-
-        ctx.save();
-        ctx.beginPath();
-        ctx.rect(boxX + 1, boxY + 1, boxW - 2, boxH - 2);
-        ctx.clip();
-
+        // Quiet slot number top-left
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(154, 182, 208, 0.55)';
         ctx.font = 'bold 5.5px "Silkscreen", monospace';
-        const rowH = 11;
-        const innerPadX = 3;
-        const maxX = boxX + boxW - 3;
-        const maxY = boxY + boxH - 2;
-        let bx = boxX + innerPadX;
-        let by = boxY + 3;
-        let overflowCount = 0;
+        ctx.fillText(slotNum, x + 6, y + 11);
 
-        for (let bi = 0; bi < badges.length; bi++) {
-          const b = badges[bi];
-          const txtW = b.text ? Math.ceil(ctx.measureText(b.text).width) + 1 : 0;
-          const bw = 8 + txtW;
-          if (bx > boxX + innerPadX && bx + bw > maxX) {
-            bx = boxX + innerPadX;
-            by += rowH;
-          }
-          if (by + 7 > maxY) {
-            overflowCount = badges.length - bi;
-            break;
-          }
-          this.drawSlotBadgeIcon(ctx, b.icon, bx, by, b.accent);
-          if (b.text) {
-            ctx.fillStyle = b.color;
-            ctx.fillText(b.text, bx + 8, by + 6.5);
-          }
-          bx += bw + 4;
-        }
+        // Prominent Heraldic Crest on the left (main visual identifier)
+        const crestRadius = isPortrait ? 9.5 : 10.5;
+        const crestX = x + 18;
+        const crestY = y + Math.round(cardH * 0.58);
+        const crestGlow = ctx.createRadialGradient(crestX, crestY, 2, crestX, crestY, crestRadius + 7);
+        crestGlow.addColorStop(0, 'rgba(239, 196, 98, 0.14)');
+        crestGlow.addColorStop(1, 'rgba(239, 196, 98, 0)');
+        ctx.fillStyle = crestGlow;
+        ctx.fillRect(crestX - crestRadius - 7, crestY - crestRadius - 7, (crestRadius + 7) * 2, (crestRadius + 7) * 2);
+        drawShieldEmblem(ctx, info.crest, crestX, crestY, crestRadius);
 
-        if (overflowCount > 0) {
-          ctx.textAlign = 'right';
-          ctx.fillStyle = '#9ec4e0';
-          ctx.fillText(`+${overflowCount}`, maxX, maxY - 1);
-          ctx.textAlign = 'left';
-        }
-        ctx.restore();
+        // Right column: clean typography — strictly Identity (Island + Season), Day, and max 3 key numbers
+        const textX = x + 34;
+        const maxTextW = Math.max(24, x + cardW - textX - 6);
 
-        // Play pill
-        ctx.fillStyle = 'rgba(46, 36, 12, 0.92)';
-        ctx.fillRect(x + 4, y + cardH - 13, cardW - 8, 9.5);
-        ctx.fillStyle = '#ffe58a';
+        // Line 1: ILHA II + Season icon
+        const islRoman = this.toRoman(info.island);
+        const islTxt = `ILHA ${islRoman}`;
+        ctx.fillStyle = '#f2f7fc';
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        ctx.fillText(islTxt, textX, y + Math.round(cardH * 0.42), maxTextW - 12);
+        const islW = Math.min(maxTextW - 12, Math.ceil(ctx.measureText(islTxt).width));
+        const slotSeason = getSeasonForDay(info.day);
+        this.drawSeasonPixelIcon(ctx, slotSeason, textX + islW + 4, y + Math.round(cardH * 0.42) - 7);
+
+        // Line 2: DIA 31
+        ctx.fillStyle = '#92b6d6';
         ctx.font = 'bold 6px "Silkscreen", monospace';
+        ctx.fillText(`${t('day_short')} ${info.day}`, textX, y + Math.round(cardH * 0.59), maxTextW);
+
+        // Line 3: Minimalist stat strip (Total Gold + Diamonds + Villagers — max 3 clean items, no inventory soup!)
+        const statY = y + Math.round(cardH * 0.80);
+        let curX = textX;
+        const maxStatX = x + cardW - 5;
+        ctx.font = 'bold 5.8px "Silkscreen", monospace';
+
+        const totalGold = (info.gold ?? 0) + (info.bankGold ?? 0);
+        const goldTxt = `${totalGold}`;
+        this.drawMinimalCoinIcon(ctx, curX, statY - 6);
+        ctx.fillStyle = '#ffe58a';
+        ctx.fillText(goldTxt, curX + 8, statY, Math.max(12, maxStatX - curX - 8));
+        curX += 8 + Math.ceil(ctx.measureText(goldTxt).width) + 6;
+
+        if (info.diamonds > 0 && curX + 16 < maxStatX) {
+          const diamTxt = `${info.diamonds}`;
+          this.drawMinimalDiamondIcon(ctx, curX, statY - 6);
+          ctx.fillStyle = '#8cf5ff';
+          ctx.fillText(diamTxt, curX + 8, statY, Math.max(10, maxStatX - curX - 8));
+          curX += 8 + Math.ceil(ctx.measureText(diamTxt).width) + 6;
+        }
+
+        if (info.villagers > 0 && curX + 16 < maxStatX) {
+          const vilTxt = `${info.villagers}`;
+          this.drawSlotBadgeIcon(ctx, 'villager', curX, statY - 6);
+          ctx.fillStyle = '#b4cde2';
+          ctx.fillText(vilTxt, curX + 8, statY, Math.max(10, maxStatX - curX - 8));
+        }
+
+        // Discreet delete control top-right (2-step confirm: quiet geometric X -> bright OK?)
+        const confirming = this.pendingDeleteSlot === i;
+        if (confirming) {
+          const delW = 24;
+          const delH = 11;
+          const delX = x + cardW - delW - 4;
+          const delY = y + 5;
+          ctx.fillStyle = '#8a1f2d';
+          ctx.fillRect(delX, delY, delW, delH);
+          ctx.strokeStyle = '#ff6b78';
+          ctx.strokeRect(delX + 0.5, delY + 0.5, delW - 1, delH - 1);
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#fff0f2';
+          ctx.font = 'bold 6px "Silkscreen", monospace';
+          ctx.fillText('OK?', delX + delW / 2, delY + 8, delW - 2);
+          ctx.textAlign = 'left';
+          this.addHit(`slot_del_${i}`, delX - 3, delY - 3, delW + 6, delH + 6);
+        } else {
+          const delSize = 10;
+          const delX = x + cardW - delSize - 4;
+          const delY = y + 5;
+          ctx.save();
+          ctx.strokeStyle = 'rgba(210, 148, 158, 0.45)';
+          ctx.lineWidth = 1.3;
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(delX + 2.5, delY + 2.5);
+          ctx.lineTo(delX + delSize - 2.5, delY + delSize - 2.5);
+          ctx.moveTo(delX + delSize - 2.5, delY + 2.5);
+          ctx.lineTo(delX + 2.5, delY + delSize - 2.5);
+          ctx.stroke();
+          ctx.restore();
+          this.addHit(`slot_del_${i}`, delX - 4, delY - 4, delSize + 8, delSize + 8);
+        }
+      } else {
+        // Serene empty slot card
+        ctx.fillStyle = 'rgba(9, 15, 24, 0.54)';
+        ctx.fillRect(x, y, cardW, cardH);
+        ctx.strokeStyle = 'rgba(128, 158, 188, 0.18)';
+        ctx.strokeRect(x + 0.5, y + 0.5, cardW - 1, cardH - 1);
+
+        ctx.textAlign = 'left';
+        ctx.fillStyle = 'rgba(110, 134, 158, 0.42)';
+        ctx.font = 'bold 5.5px "Silkscreen", monospace';
+        ctx.fillText(slotNum, x + 6, y + 11);
+
+        // Centered subtle '+' plus icon & label
+        const plusX = Math.round(x + cardW / 2);
+        const plusY = Math.round(y + cardH * 0.44);
+        ctx.fillStyle = 'rgba(148, 186, 218, 0.52)';
+        ctx.fillRect(plusX - 4, plusY - 1, 9, 2);
+        ctx.fillRect(plusX - 1, plusY - 4, 2, 9);
+
         ctx.textAlign = 'center';
-        ctx.fillText(`▶ ${t('slot_play')}`, x + cardW / 2, y + cardH - 6.5, cardW - 12);
+        ctx.fillStyle = 'rgba(148, 186, 218, 0.65)';
+        ctx.font = 'bold 5.8px "Silkscreen", monospace';
+        ctx.fillText(t('slot_new'), plusX, y + Math.round(cardH * 0.72), cardW - 12);
         ctx.textAlign = 'left';
 
-        // Delete button (2-step confirm to avoid accidental deletion!)
-        const confirming = this.pendingDeleteSlot === i;
-        const delW = confirming ? 24 : 13;
-        const delX = x + cardW - delW - 4;
-        const delY = y + 3;
-        ctx.fillStyle = confirming ? '#8a1f2d' : 'rgba(60, 24, 32, 0.85)';
-        ctx.fillRect(delX, delY, delW, 11);
-        ctx.strokeStyle = confirming ? '#ff6b78' : 'rgba(255, 107, 120, 0.5)';
-        ctx.strokeRect(delX + 0.5, delY + 0.5, delW - 1, 10);
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#ffd6db';
-        ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText(confirming ? 'OK?' : '×', delX + delW / 2, delY + 8, delW - 2);
-        ctx.textAlign = 'left';
-        this.addHit(`slot_del_${i}`, delX - 3, delY - 3, delW + 6, 17);
-      } else {
-        ctx.textAlign = 'center';
-        ctx.fillStyle = '#6f859b';
-        ctx.font = '7px "Silkscreen", monospace';
-        ctx.fillText(t('slot_empty'), x + cardW / 2, y + Math.round(cardH * 0.48), cardW - 10);
-        ctx.fillStyle = '#9cc5e6';
-        ctx.font = 'bold 6.5px "Silkscreen", monospace';
-        ctx.fillText(t('slot_new'), x + cardW / 2, y + Math.round(cardH * 0.72), cardW - 10);
-        ctx.textAlign = 'left';
         this.addHit(`slot_new_${i}`, x, y, cardW, cardH);
       }
     }
 
-    // Back button
-    const backW = Math.min(110, this.viewW - 24);
-    const backH = 20;
+    // Back button comfortably anchored inside the bottom margin (never clipped!)
+    const backW = Math.min(106, this.viewW - 28);
     const backX = Math.round(cx - backW / 2);
-    const backY = this.viewH - 25;
-    ctx.fillStyle = '#162030';
+    ctx.fillStyle = 'rgba(18, 28, 44, 0.92)';
     ctx.fillRect(backX, backY, backW, backH);
-    ctx.strokeStyle = 'rgba(239, 196, 98, 0.55)';
+    ctx.strokeStyle = 'rgba(239, 196, 98, 0.45)';
     ctx.strokeRect(backX + 0.5, backY + 0.5, backW - 1, backH - 1);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffe58a';
-    ctx.font = 'bold 7.5px "Silkscreen", monospace';
-    ctx.fillText(t('slot_back'), cx, backY + 13, backW - 10);
+    ctx.font = 'bold 7px "Silkscreen", monospace';
+    ctx.fillText(t('slot_back'), cx, backY + 12, backW - 10);
     this.addHit('slot_back', backX - 4, backY - 4, backW + 8, backH + 8);
     ctx.textAlign = 'left';
   }
