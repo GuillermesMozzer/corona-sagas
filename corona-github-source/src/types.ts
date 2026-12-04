@@ -263,7 +263,19 @@ export type GodId = 'thor' | 'freya' | 'odin' | 'loki';
 export type MountId = 'starter' | 'harpy' | 'wolf' | 'ice_horse' | 'bear' | 'fire_horse' | 'sleipnir';
 
 export type ShieldShape = 'round' | 'kite' | 'hex' | 'heater';
-export type ShieldPattern = 'valknut' | 'mjolnir' | 'axes' | 'vegvisir' | 'raven' | 'cross';
+export type ShieldPattern =
+  | 'valknut'
+  | 'mjolnir'
+  | 'axes'
+  | 'vegvisir'
+  | 'raven'
+  | 'cross'
+  | 'wolf'
+  | 'dragon'
+  | 'crown'
+  | 'tree'
+  | 'lion'
+  | 'stag';
 
 export type CharacterGender = 'king' | 'queen';
 

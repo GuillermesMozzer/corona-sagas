@@ -10797,15 +10797,11 @@ export function stepWorld(
   }
 
   if (w.mode === 'char_select') {
-    w.selectTimer = Math.max(0, w.selectTimer - dt);
     if (w.monarchs[0]) w.monarchs[0].animTime += dt * 4;
-    if (w.selectTimer <= 0) confirmCharacterSelection(w);
     return;
   }
 
   if (w.mode === 'crest_select') {
-    w.selectTimer = Math.max(0, w.selectTimer - dt);
-    if (w.selectTimer <= 0) confirmCrestAndStartCampaign(w);
     return;
   }
 

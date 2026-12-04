@@ -395,7 +395,12 @@ const btnExport = document.getElementById('menu-export') as HTMLButtonElement | 
 const btnImport = document.getElementById('menu-import') as HTMLButtonElement | null;
 const btnSignout = document.getElementById('menu-signout') as HTMLButtonElement | null;
 const importFileInput = document.getElementById('import-file-input') as HTMLInputElement | null;
-const charNameInput = document.getElementById('char-name-input') as HTMLInputElement | null;
+const focusInputOverlay = document.getElementById('focus-input-overlay') as HTMLDivElement | null;
+const focusColorSwatch = document.getElementById('focus-color-swatch') as HTMLDivElement | null;
+const focusTextInput = document.getElementById('focus-text-input') as HTMLInputElement | null;
+const focusConfirmBtn = document.getElementById('focus-confirm-btn') as HTMLButtonElement | null;
+type FocusInputMode = 'name' | 'hex_bg' | 'hex_fg' | null;
+let focusInputMode: FocusInputMode = null;
 
 // WhatsApp Community (+3 Diamonds) + Invite Friends (+3/+5 Diamonds) + Co-op Menu DOM elements
 function openWhatsappCommunity(): void {
@@ -1837,7 +1842,7 @@ async function finishCoopJoinFromCharSelect(): Promise<void> {
     confirmCharacterSelection(world);
     return;
   }
-  charNameInput?.blur();
+  closeFocusInput(false);
   const customAppearance = { ...world.appearance };
   pendingCoopJoinCode = null;
   const res = await joinCoopRoomAsGuest(code, customAppearance);
@@ -2278,6 +2283,26 @@ function handleCanvasHit(hitId: string): boolean {
   }
 
   if (world.mode === 'char_select') {
+    if (hitId === 'char_back') {
+      closeFocusInput(false);
+      pendingCoopJoinCode = null;
+      goToLogin();
+      return true;
+    }
+    if (hitId === 'char_gender_king') {
+      world.appearance.gender = 'king';
+      sound.playCoinDrop();
+      return true;
+    }
+    if (hitId === 'char_gender_queen') {
+      world.appearance.gender = 'queen';
+      sound.playCoinDrop();
+      return true;
+    }
+    if (hitId === 'char_open_name_input') {
+      openFocusInput('name');
+      return true;
+    }
     const keyToRow: Record<string, number> = { gender: 0, outfit: 1, hair: 2, horse: 3, crown: 4 };
     if (hitId.startsWith('char_prev_')) {
       const r = keyToRow[hitId.replace('char_prev_', '')];
@@ -2301,13 +2326,30 @@ function handleCanvasHit(hitId: string): boolean {
       return true;
     }
     if (hitId === 'char_confirm') {
-      charNameInput?.blur();
+      closeFocusInput(false);
       void finishCoopJoinFromCharSelect();
       return true;
     }
   }
 
   if (world.mode === 'crest_select') {
+    if (hitId === 'crest_back') {
+      closeFocusInput(false);
+      world.mode = 'char_select';
+      sound.playCoinDrop();
+      updateMenuUI();
+      return true;
+    }
+    if (hitId === 'crest_hex_bg') {
+      renderer.crestSelectFocusRow = 2;
+      openFocusInput('hex_bg');
+      return true;
+    }
+    if (hitId === 'crest_hex_fg') {
+      renderer.crestSelectFocusRow = 3;
+      openFocusInput('hex_fg');
+      return true;
+    }
     if (hitId === 'crest_prev_shape') {
       renderer.crestSelectFocusRow = 0;
       adjustCrestOption(0, -1);
@@ -2347,6 +2389,7 @@ function handleCanvasHit(hitId: string): boolean {
       return true;
     }
     if (hitId === 'crest_confirm') {
+      closeFocusInput(false);
       confirmCrestAndStartCampaign(world);
       return true;
     }
@@ -2391,17 +2434,29 @@ function getLogicalCoords(e: PointerEvent): { lx: number; ly: number } {
 // UNIFIED TOUCHSCREEN & PC MOUSE CONTROLS ON CANVAS
 // =========================================================================
 canvas.addEventListener('pointerdown', (e) => {
-  e.preventDefault();
   sound.unlock();
-  canvas.focus();
 
   if (menuOpen) {
+    e.preventDefault();
+    canvas.focus();
     setMenuOpen(false);
     return;
   }
 
   const { lx, ly } = getLogicalCoords(e);
   const hitId = renderer.hitTest(lx, ly);
+
+  // Trigger mobile/tablet keyboard cleanly WITHOUT calling e.preventDefault() or canvas.focus()!
+  if (
+    (world.mode === 'char_select' && hitId === 'char_open_name_input') ||
+    (world.mode === 'crest_select' && (hitId === 'crest_hex_bg' || hitId === 'crest_hex_fg'))
+  ) {
+    handleCanvasHit(hitId);
+    return;
+  }
+
+  e.preventDefault();
+  canvas.focus();
 
   if (renderer.horizonAdjustActive) {
     if (hitId === 'horizon_done') {
@@ -3276,38 +3331,114 @@ document.addEventListener('webkitfullscreenchange', () => {
   setTimeout(fitCanvas, 50);
 });
 
-// Character Name Input listeners (works seamlessly on mobile & desktop keyboards)
-charNameInput?.addEventListener('input', () => {
-  world.appearance.name = charNameInput.value.slice(0, 16);
-});
-charNameInput?.addEventListener('keydown', (e) => {
-  if (e.code === 'Enter' || e.code === 'Escape') {
-    e.preventDefault();
-    charNameInput.blur();
+// Fullscreen-masked Top Focus Input Bar (Monarch Name & Crest Hexadecimal Colors)
+function parseHexColor(raw: string): string | null {
+  const clean = raw.trim().replace(/^#+/, '').toUpperCase();
+  if (/^[0-9A-F]{6}$/.test(clean)) return `#${clean}`;
+  if (/^[0-9A-F]{3}$/.test(clean)) {
+    return `#${clean[0]}${clean[0]}${clean[1]}${clean[1]}${clean[2]}${clean[2]}`;
+  }
+  return null;
+}
+
+function openFocusInput(mode: Exclude<FocusInputMode, null>): void {
+  if (!focusInputOverlay || !focusTextInput) return;
+  focusInputMode = mode;
+  const isHex = mode === 'hex_bg' || mode === 'hex_fg';
+  const isEn = getLanguage() === 'en';
+
+  if (focusColorSwatch) {
+    focusColorSwatch.classList.toggle('visible', isHex);
+  }
+  if (isHex) {
+    const curHex = (mode === 'hex_bg' ? world.crest.primaryColor : world.crest.secondaryColor).toUpperCase();
+    focusTextInput.maxLength = 7;
+    focusTextInput.placeholder = '#9E232E';
+    focusTextInput.value = curHex;
+    if (focusColorSwatch) focusColorSwatch.style.background = curHex;
+  } else {
+    focusTextInput.maxLength = 16;
+    focusTextInput.placeholder = isEn ? 'Enter your name...' : 'Digite seu nome...';
+    focusTextInput.value = world.appearance.name;
+  }
+
+  focusInputOverlay.classList.add('open');
+  sound.playCoinDrop();
+  focusTextInput.focus();
+  try {
+    const len = focusTextInput.value.length;
+    focusTextInput.setSelectionRange(len, len);
+  } catch {
+    // Ignore selection errors on mobile browsers
+  }
+}
+
+function closeFocusInput(playConfirmSound = true): void {
+  if (!focusInputOverlay) return;
+  const wasOpen = focusInputMode !== null || focusInputOverlay.classList.contains('open');
+  focusInputMode = null;
+  focusInputOverlay.classList.remove('open');
+  focusTextInput?.blur();
+  if (wasOpen && playConfirmSound) {
+    sound.playCoinPickup();
+  }
+  if (wasOpen) {
     canvas.focus();
+  }
+}
+
+focusTextInput?.addEventListener('input', () => {
+  if (focusInputMode === 'name') {
+    world.appearance.name = focusTextInput.value.slice(0, 16);
+  } else if (focusInputMode === 'hex_bg' || focusInputMode === 'hex_fg') {
+    const parsed = parseHexColor(focusTextInput.value);
+    if (parsed) {
+      if (focusColorSwatch) focusColorSwatch.style.background = parsed;
+      if (focusInputMode === 'hex_bg') {
+        world.crest.primaryColor = parsed;
+      } else {
+        world.crest.secondaryColor = parsed;
+      }
+    }
   }
 });
 
-function syncCharNameInput(): void {
-  if (!charNameInput) return;
-  const rectBox = renderer.charNameBoxRect;
-  const visible = world.mode === 'char_select' && rectBox !== null && !menuOpen && !adminOpen;
-  charNameInput.classList.toggle('visible', visible);
-  if (!visible || !rectBox) {
-    if (document.activeElement === charNameInput) charNameInput.blur();
-    return;
+focusTextInput?.addEventListener('keydown', (e) => {
+  if (e.code === 'Enter') {
+    e.preventDefault();
+    closeFocusInput(true);
+  } else if (e.code === 'Escape') {
+    e.preventDefault();
+    closeFocusInput(false);
   }
-  const cRect = canvas.getBoundingClientRect();
-  const scaleX = cRect.width / Math.max(1, world.viewWidth);
-  const scaleY = cRect.height / Math.max(1, world.viewHeight);
-  charNameInput.style.left = `${Math.round(cRect.left + rectBox.x * scaleX)}px`;
-  charNameInput.style.top = `${Math.round(cRect.top + rectBox.y * scaleY)}px`;
-  charNameInput.style.width = `${Math.round(rectBox.w * scaleX)}px`;
-  charNameInput.style.height = `${Math.round(rectBox.h * scaleY)}px`;
-  charNameInput.style.fontSize = `${Math.max(11, Math.min(20, Math.round(rectBox.h * scaleY * 0.72)))}px`;
-  charNameInput.placeholder = t('monarch_name_ph');
-  if (document.activeElement !== charNameInput && charNameInput.value !== world.appearance.name) {
-    charNameInput.value = world.appearance.name;
+});
+
+focusConfirmBtn?.addEventListener('click', (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  closeFocusInput(true);
+});
+
+focusInputOverlay?.addEventListener('pointerdown', (e) => {
+  if (e.target === focusInputOverlay) {
+    e.preventDefault();
+    closeFocusInput(true);
+  }
+});
+
+canvas.addEventListener('click', () => {
+  if (focusInputMode !== null && focusTextInput && document.activeElement !== focusTextInput) {
+    focusTextInput.focus();
+  }
+});
+
+function syncFocusInputOverlay(): void {
+  if (focusInputMode === null) return;
+  const validMode =
+    (focusInputMode === 'name' && world.mode === 'char_select') ||
+    ((focusInputMode === 'hex_bg' || focusInputMode === 'hex_fg') && world.mode === 'crest_select');
+  if (!validMode || menuOpen || adminOpen) {
+    closeFocusInput(false);
   }
 }
 
@@ -3630,7 +3761,7 @@ function frame(now: number): void {
     (kbDoubleSprintDir === 1 && kbRight) ||
     (ptrSprint && ptrMoveSide !== 0);
 
-  const typingCharName = Boolean(charNameInput && document.activeElement === charNameInput);
+  const typingFocusInput = focusInputMode !== null;
 
   while (accumulator >= FIXED_DT) {
     // Evaluate continuous hold-to-pay (touch/mouse hold on coin placeholder OR keyboard hold)
@@ -3697,8 +3828,8 @@ function frame(now: number): void {
       }
     } else if ((feedbackUi.open || adminOpen) && world.mode === 'playing' && !coopState.active) {
       world.elapsed += FIXED_DT;
-    } else if ((typingCharName || pendingCoopJoinCode) && world.mode === 'char_select') {
-      // Keep character preview animated without auto-skipping while customizing name or Co-op hero
+    } else if ((typingFocusInput || pendingCoopJoinCode) && (world.mode === 'char_select' || world.mode === 'crest_select')) {
+      // Keep character/crest preview smoothly animated while customizing
       world.elapsed += FIXED_DT;
       if (world.monarchs[0]) world.monarchs[0].animTime += FIXED_DT * 8;
     } else if (coopState.active && coopState.role === 'guest' && world.mode === 'playing') {
@@ -3739,7 +3870,7 @@ function frame(now: number): void {
   }
 
   renderer.render(ctx!, world);
-  syncCharNameInput();
+  syncFocusInputOverlay();
   if (btnMenu) {
     const hudAlpha = world.mode === 'playing' ? getSeasonTransitionHudAlpha(world.seasonTransition) : 1;
     btnMenu.style.opacity = hudAlpha < 0.995 ? hudAlpha.toFixed(2) : '';

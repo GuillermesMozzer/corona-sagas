@@ -1125,29 +1125,85 @@
     .status-offline { background: #182230; border-color: #51667d; color: #9db0c2; }
     .status-banned { background: #471620; border-color: #e06774; color: #ffadb6; }
 
-    /* Character Name Text Input overlaid cleanly during char_select */
-    #char-name-input {
+    /* Fullscreen-masked Top Focus Input Bar (Name & Hexadecimal Color on Mobile/Tablet/PC) */
+    #focus-input-overlay {
       position: fixed;
-      z-index: 24;
+      inset: 0;
+      z-index: 60;
       display: none;
+      align-items: flex-start;
+      justify-content: center;
+      padding: calc(max(14px, env(safe-area-inset-top)) + 6px) 16px 16px;
+      background: rgba(0, 0, 0, 0.78);
+      backdrop-filter: blur(2px);
+      -webkit-backdrop-filter: blur(2px);
+    }
+    #focus-input-overlay.open {
+      display: flex;
+    }
+    .focus-input-bar {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10px 12px;
+      background: #0b0e14;
+      border: 2px solid #efc462;
+      box-shadow: 0 12px 36px rgba(0, 0, 0, 0.75);
+    }
+    .focus-color-swatch {
+      display: none;
+      width: 38px;
+      height: 38px;
+      flex-shrink: 0;
+      border: 2px solid rgba(255, 255, 255, 0.85);
+      background: #9e232e;
+      box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.45);
+    }
+    .focus-color-swatch.visible {
+      display: block;
+    }
+    #focus-text-input {
+      flex: 1;
+      min-width: 0;
       background: transparent;
       border: none;
       outline: none;
       color: #fff6d6;
       font-family: 'Silkscreen', 'Chakra Petch', ui-monospace, monospace;
+      font-size: 18px;
       font-weight: 700;
-      letter-spacing: 0.03em;
-      padding: 0 4px;
+      letter-spacing: 0.05em;
+      padding: 6px 4px;
       user-select: text;
       -webkit-user-select: text;
       touch-action: manipulation;
     }
-    #char-name-input::placeholder {
-      color: rgba(162, 188, 212, 0.55);
+    #focus-text-input::placeholder {
+      color: rgba(176, 194, 214, 0.45);
       font-weight: 400;
     }
-    #char-name-input.visible {
-      display: block;
+    .focus-confirm-btn {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #173f26;
+      border: 2px solid #6fe87b;
+      color: #c8ffd2;
+      font-family: 'Silkscreen', 'Chakra Petch', ui-monospace, monospace;
+      font-size: 20px;
+      font-weight: 700;
+      line-height: 1;
+      cursor: pointer;
+      box-shadow: 2px 2px 0 #000000;
+    }
+    .focus-confirm-btn:active {
+      transform: translate(1px, 1px);
+      box-shadow: 1px 1px 0 #000000;
     }
 
     /* Pre-Login Friend Invite Code Box directly below Google Sign-In button */
@@ -1925,7 +1981,13 @@
 <body>
   <div id="game-shell">
     <canvas id="game-canvas" width="480" height="270" tabindex="0"></canvas>
-    <input id="char-name-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Digite o nome..." aria-label="Nome do personagem" />
+    <div id="focus-input-overlay" role="dialog" aria-modal="true" aria-label="Entrada de texto">
+      <div class="focus-input-bar">
+        <div id="focus-color-swatch" class="focus-color-swatch" aria-hidden="true"></div>
+        <input id="focus-text-input" type="text" maxlength="16" autocomplete="off" spellcheck="false" placeholder="Digite seu nome..." aria-label="Digite aqui" />
+        <button id="focus-confirm-btn" class="focus-confirm-btn" type="button" aria-label="Confirmar">✓</button>
+      </div>
+    </div>
 
     <!-- First-Login White Oblong Google Sign-In Gate -->
     <div id="google-login-gate" aria-live="polite">
@@ -2266,7 +2328,7 @@
       </button>
       <input id="import-file-input" type="file" accept=".json,application/json" style="display:none;" />
       <div id="lbl-esc-hint" class="menu-hint">ESC ou toque aqui para sair da Tela Cheia</div>
-      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.77 · Recursos no Chão + Transporte aos Armazéns</div>
+      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.78 · Menu Minimalista + Personagem & Brasão HD</div>
     </div>
 
     <!-- Complete In-Game Wiki Modal (Searchable 9-Category Encyclopedia) -->

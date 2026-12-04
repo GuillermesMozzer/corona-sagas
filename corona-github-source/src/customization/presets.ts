@@ -66,31 +66,258 @@ export const SHIELD_PATTERNS: Array<{ id: ShieldPattern; name: string }> = [
   { id: 'mjolnir', name: 'Mjölnir' },
   { id: 'axes', name: 'Machados' },
   { id: 'vegvisir', name: 'Vegvísir' },
-  { id: 'raven', name: 'Corvo' },
+  { id: 'raven', name: 'Corvo de Odin' },
   { id: 'cross', name: 'Cruz Nórdica' },
+  { id: 'wolf', name: 'Lobo Fenrir' },
+  { id: 'dragon', name: 'Dragão Fafnir' },
+  { id: 'crown', name: 'Coroa Real' },
+  { id: 'tree', name: 'Yggdrasil' },
+  { id: 'lion', name: 'Leão Nórdico' },
+  { id: 'stag', name: 'Cervo Real' },
 ];
 
 export const CREST_BG_COLORS: Array<{ name: string; hex: string }> = [
   { name: 'Carmesim', hex: '#9e232e' },
+  { name: 'Bordô Imperial', hex: '#631626' },
   { name: 'Azul Fiorde', hex: '#234c7d' },
-  { name: 'Verde Pinho', hex: '#285e46' },
-  { name: 'Obsidiana', hex: '#212630' },
+  { name: 'Índigo Noturno', hex: '#1c2859' },
+  { name: 'Petróleo Glacial', hex: '#18505e' },
+  { name: 'Verde Pinho', hex: '#255c42' },
+  { name: 'Esmeralda Profunda', hex: '#184730' },
   { name: 'Roxo Helheim', hex: '#542c6b' },
+  { name: 'Ametista Real', hex: '#782b68' },
   { name: 'Ocre Real', hex: '#8f5f1e' },
-  { name: 'Cinza Aço', hex: '#4d5b69' },
+  { name: 'Terracota', hex: '#943c20' },
   { name: 'Carvalho', hex: '#5c3824' },
+  { name: 'Cinza Aço', hex: '#495868' },
+  { name: 'Obsidiana', hex: '#171b24' },
 ];
 
 export const CREST_FG_COLORS: Array<{ name: string; hex: string }> = [
   { name: 'Ouro', hex: '#efc462' },
-  { name: 'Prata', hex: '#dce7f2' },
-  { name: 'Ciano Rúnico', hex: '#64e8ff' },
-  { name: 'Carmesim Vivo', hex: '#e64754' },
+  { name: 'Ouro Pálido', hex: '#ffe89c' },
+  { name: 'Cobre Rúnico', hex: '#e0894a' },
   { name: 'Âmbar Fogo', hex: '#ff9638' },
+  { name: 'Carmesim Vivo', hex: '#ef4c5b' },
+  { name: 'Coral Real', hex: '#ff7b78' },
+  { name: 'Rosa Dourado', hex: '#f2a2c4' },
+  { name: 'Violeta Rúnico', hex: '#b680ff' },
+  { name: 'Ciano Rúnico', hex: '#64e8ff' },
+  { name: 'Gelo Celeste', hex: '#8ec5ff' },
   { name: 'Aurora', hex: '#5be0a8' },
+  { name: 'Lima Nórdica', hex: '#a6eb60' },
+  { name: 'Prata', hex: '#dce7f2' },
   { name: 'Branco Neve', hex: '#ffffff' },
-  { name: 'Carvão', hex: '#181c24' },
 ];
+
+// High-definition 15x15 pixel-art heraldic emblem bitmaps:
+// '#' = emblem secondaryColor, '*' = bright specular highlight, 's' = carved dark detail, '.' = transparent
+const PIXEL_EMBLEM_GRIDS: Record<ShieldPattern, string[]> = {
+  valknut: [
+    '.......*.......',
+    '......*#*......',
+    '.....*#.#*.....',
+    '....*#...#*....',
+    '...*#..*..#*...',
+    '..*#..*#*..#*..',
+    '.*#..*#.#*..#*.',
+    '*###*#...#*###*',
+    '...*#.#.#.#*...',
+    '..*#..###..#*..',
+    '.*#..*#.#*..#*.',
+    '*#####*.*#####*',
+    '..s.........s..',
+    '...............',
+    '...............',
+  ],
+  mjolnir: [
+    '.....*****.....',
+    '......*#*......',
+    '......###......',
+    '......###......',
+    '......###......',
+    '......#s#......',
+    '..***********..',
+    '.*###########*.',
+    '.*####*#*####*.',
+    '.*###*###*###*.',
+    '..*###*#*###*..',
+    '...*#######*...',
+    '....*#####*....',
+    '.....*****.....',
+    '...............',
+  ],
+  axes: [
+    '.***.......***.',
+    '*###*.....*###*',
+    '*####*...*####*',
+    '*###s#*.*#s###*',
+    '.*##.*#*#*.##*.',
+    '..*...*#*...*..',
+    '.....*###*.....',
+    '......*#*......',
+    '.....*###*.....',
+    '....*#...#*....',
+    '...*#.....#*...',
+    '..*#.......#*..',
+    '.*#.........#*.',
+    '.*...........*.',
+    '...............',
+  ],
+  vegvisir: [
+    '.....*****.....',
+    '.......*.......',
+    '..*...###...*..',
+    '.*#*..#s#..*#*.',
+    '..*#*.*#*.*#*..',
+    '*...*#####*...*',
+    '#*...*###*...*#',
+    '###*#*#s#*#*###',
+    '#*...*###*...*#',
+    '*...*#####*...*',
+    '..*#*.*#*.*#*..',
+    '.*#*..#s#..*#*.',
+    '..*...###...*..',
+    '.......*.......',
+    '.....*****.....',
+  ],
+  raven: [
+    '......***......',
+    '.....*##**.....',
+    '......###*.....',
+    '.***..###..***.',
+    '*###**###**###*',
+    '*#############*',
+    '.*####*#*####*.',
+    '..*###***###*..',
+    '...*##*#*##*...',
+    '.....*###*.....',
+    '.....*###*.....',
+    '....*#####*....',
+    '...*##*#*##*...',
+    '....*.....*....',
+    '...............',
+  ],
+  cross: [
+    '......***......',
+    '.....*###*.....',
+    '.....*###*.....',
+    '.....*###*.....',
+    '..****###****..',
+    '.*####*#*####*.',
+    '.*###*###*###*.',
+    '.*####*#*####*.',
+    '..****###****..',
+    '.....*###*.....',
+    '.....*###*.....',
+    '.....*###*.....',
+    '.....*###*.....',
+    '......***......',
+    '...............',
+  ],
+  wolf: [
+    '..*.........*..',
+    '.*#*.......*#*.',
+    '.*##*.....*##*.',
+    '.*###*****###*.',
+    '..*#########*..',
+    '..*##s###s##*..',
+    '..*###***###*..',
+    '...*#######*...',
+    '...*##*#*##*...',
+    '....*#####*....',
+    '....*##s##*....',
+    '.....*###*.....',
+    '......*#*......',
+    '.......*.......',
+    '...............',
+  ],
+  dragon: [
+    '....******.....',
+    '..**######**...',
+    '.*###*..*###*..',
+    '*##*......*##*.',
+    '*#*...***..*#*s',
+    '*#*..*###*.....',
+    '.*#*.*#s##*....',
+    '..*##*..*##*...',
+    '...*##*..*##*..',
+    '....*##*..*##*.',
+    '..*..*##*.*##*.',
+    '.*#*..*#####*..',
+    '..*##**####*...',
+    '....*******....',
+    '...............',
+  ],
+  crown: [
+    '.......*.......',
+    '..*...*#*...*..',
+    '.*#*..*#*..*#*.',
+    '.*#*.*###*.*#*.',
+    '.*##*#####*##*.',
+    '.*###########*.',
+    '.*##*##*##*##*.',
+    '.*###########*.',
+    '..*#########*..',
+    '..*##s###s##*..',
+    '..*#########*..',
+    '..***********..',
+    '...............',
+    '...............',
+    '...............',
+  ],
+  tree: [
+    '....*******....',
+    '..**#######**..',
+    '.*###*###*###*.',
+    '*###*#####*###*',
+    '*####*###*####*',
+    '.*###*###*###*.',
+    '..**##*#*##**..',
+    '.....*###*.....',
+    '......###......',
+    '......#s#......',
+    '.....*###*.....',
+    '...**##*##**...',
+    '..*#*.*#*.*#*..',
+    '.*.....*.....*.',
+    '...............',
+  ],
+  lion: [
+    '...*..***..*...',
+    '.*##**###**##*.',
+    '*#############*',
+    '.*##*#####*##*.',
+    '*###*s###s*###*',
+    '.*###########*.',
+    '*###*##*##*###*',
+    '.*###*###*###*.',
+    '..*###*s*###*..',
+    '...*#######*...',
+    '....*#####*....',
+    '.....*###*.....',
+    '......***......',
+    '...............',
+    '...............',
+  ],
+  stag: [
+    '*.*.........*.*',
+    '.*.*.......*.*.',
+    '..*.*.....*.*..',
+    '...**.....**...',
+    '....*.....*....',
+    '....*#####*....',
+    '...*#######*...',
+    '...*#s###s#*...',
+    '....*#####*....',
+    '....*##*##*....',
+    '.....*###*.....',
+    '.....*#s#*.....',
+    '......*#*......',
+    '.......*.......',
+    '...............',
+  ],
+};
 
 export function defaultAppearance(): CharacterAppearance {
   return { gender: 'king', name: '', outfitIndex: 0, hairIndex: 0, horseIndex: 0, crownIndex: 0 };
@@ -107,7 +334,7 @@ export function defaultCrest(): CrestConfig {
 }
 
 /**
- * Draws the player's customized Nordic shield emblem in pixel-art style at (cx, cy) with given half-size `r`.
+ * Draws the player's customized Nordic shield emblem in high-definition pixel-art style at (cx, cy) with half-size `r`.
  */
 export function drawShieldEmblem(
   ctx: CanvasRenderingContext2D,
@@ -152,14 +379,14 @@ export function drawShieldEmblem(
     }
   };
 
-  // Metallic Nordic iron rim
+  // Metallic Nordic iron rim with top bevel
   traceShape(r + Math.max(1.5, r * 0.1));
-  ctx.fillStyle = '#8b99a8';
+  ctx.fillStyle = '#9aa8b8';
   ctx.fill();
 
   // Inner dark shadow edge
   traceShape(r + Math.max(0.5, r * 0.03));
-  ctx.fillStyle = '#252d38';
+  ctx.fillStyle = '#1b222c';
   ctx.fill();
 
   // Shield primary background fill
@@ -167,108 +394,88 @@ export function drawShieldEmblem(
   ctx.fillStyle = crest.primaryColor;
   ctx.fill();
 
-  // Clip interior for Nordic pattern
+  // Clip interior for wood/steel shading + crisp 15x15 pixel-art emblem
   ctx.save();
   traceShape(r * 0.94);
   ctx.clip();
 
-  // Subtle vertical wood plank shading
-  ctx.fillStyle = 'rgba(0,0,0,0.12)';
-  ctx.fillRect(-r, -r, r * 0.45, r * 2.2);
+  // Subtle heraldic vertical shading
+  ctx.fillStyle = 'rgba(0,0,0,0.14)';
+  ctx.fillRect(-r, -r, r * 0.48, r * 2.2);
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
-  ctx.fillRect(r * 0.35, -r, r * 0.22, r * 2.2);
+  ctx.fillRect(r * 0.34, -r, r * 0.24, r * 2.2);
 
-  // Draw chosen Nordic pattern in secondaryColor
-  ctx.fillStyle = crest.secondaryColor;
-  ctx.strokeStyle = crest.secondaryColor;
-  const lw = Math.max(1.5, r * 0.13);
-  ctx.lineWidth = lw;
+  // Draw crisp 15x15 pixel-art emblem sprite centered cleanly inside the shield
+  const grid = PIXEL_EMBLEM_GRIDS[crest.pattern] ?? PIXEL_EMBLEM_GRIDS.valknut;
+  const gridN = grid.length;
+  const span = r * 1.38;
+  const cell = span / gridN;
+  const startX = -span / 2;
+  const startY = -span / 2 + (crest.shape === 'kite' ? r * 0.04 : 0);
 
-  if (crest.pattern === 'valknut') {
-    const tri = (ox: number, oy: number, s: number) => {
-      ctx.beginPath();
-      ctx.moveTo(ox, oy - s);
-      ctx.lineTo(ox + s * 0.9, oy + s * 0.65);
-      ctx.lineTo(ox - s * 0.9, oy + s * 0.65);
-      ctx.closePath();
-      ctx.stroke();
-    };
-    tri(0, -r * 0.16, r * 0.34);
-    tri(-r * 0.24, r * 0.22, r * 0.32);
-    tri(r * 0.24, r * 0.22, r * 0.32);
-  } else if (crest.pattern === 'mjolnir') {
-    // Handle
-    ctx.fillRect(-r * 0.1, -r * 0.62, r * 0.2, r * 0.72);
-    // Hammer head
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.56, r * 0.05);
-    ctx.lineTo(r * 0.56, r * 0.05);
-    ctx.lineTo(r * 0.42, r * 0.58);
-    ctx.lineTo(-r * 0.42, r * 0.58);
-    ctx.closePath();
-    ctx.fill();
-    // Pommel ring
-    ctx.fillRect(-r * 0.16, -r * 0.72, r * 0.32, r * 0.12);
-  } else if (crest.pattern === 'axes') {
-    // Two crossed Viking battle axes
-    ctx.beginPath();
-    ctx.moveTo(-r * 0.52, r * 0.56);
-    ctx.lineTo(r * 0.52, -r * 0.56);
-    ctx.moveTo(r * 0.52, r * 0.56);
-    ctx.lineTo(-r * 0.52, -r * 0.56);
-    ctx.stroke();
-    // Axe blades
-    ctx.fillRect(-r * 0.62, -r * 0.52, r * 0.32, r * 0.34);
-    ctx.fillRect(r * 0.3, -r * 0.52, r * 0.32, r * 0.34);
-  } else if (crest.pattern === 'vegvisir') {
-    // 8-spoke Nordic compass staves
-    for (let i = 0; i < 8; i++) {
-      const a = (i * Math.PI) / 4;
-      const ex = Math.cos(a) * r * 0.64;
-      const ey = Math.sin(a) * r * 0.64;
-      ctx.beginPath();
-      ctx.moveTo(0, 0);
-      ctx.lineTo(ex, ey);
-      ctx.stroke();
-      // Crossbar tip
-      const px = -Math.sin(a) * r * 0.16;
-      const py = Math.cos(a) * r * 0.16;
-      ctx.beginPath();
-      ctx.moveTo(ex * 0.78 - px, ey * 0.78 - py);
-      ctx.lineTo(ex * 0.78 + px, ey * 0.78 + py);
-      ctx.stroke();
+  // Pass 1: crisp dark engraved drop-shadow underneath emblem for high definition
+  ctx.fillStyle = 'rgba(6, 10, 16, 0.42)';
+  for (let gy = 0; gy < gridN; gy++) {
+    const row = grid[gy];
+    for (let gx = 0; gx < gridN; gx++) {
+      const ch = row[gx];
+      if (ch === '#' || ch === '*') {
+        ctx.fillRect(
+          Math.floor(startX + gx * cell + Math.max(0.6, cell * 0.32)),
+          Math.floor(startY + gy * cell + Math.max(0.6, cell * 0.38)),
+          Math.ceil(cell),
+          Math.ceil(cell)
+        );
+      }
     }
-  } else if (crest.pattern === 'raven') {
-    // Stylized Viking Raven silhouette with spread wings
-    ctx.beginPath();
-    ctx.moveTo(0, -r * 0.58);
-    ctx.lineTo(r * 0.18, -r * 0.35);
-    ctx.lineTo(r * 0.72, -r * 0.22);
-    ctx.lineTo(r * 0.48, r * 0.16);
-    ctx.lineTo(r * 0.15, r * 0.08);
-    ctx.lineTo(r * 0.22, r * 0.58);
-    ctx.lineTo(0, r * 0.42);
-    ctx.lineTo(-r * 0.22, r * 0.58);
-    ctx.lineTo(-r * 0.15, r * 0.08);
-    ctx.lineTo(-r * 0.48, r * 0.16);
-    ctx.lineTo(-r * 0.72, -r * 0.22);
-    ctx.lineTo(-r * 0.18, -r * 0.35);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    // Nordic Cross + rune diamonds
-    ctx.fillRect(-r * 0.16, -r, r * 0.32, r * 2.1);
-    ctx.fillRect(-r, -r * 0.22, r * 2.1, r * 0.32);
+  }
+
+  // Pass 2: main emblem color + bright specular highlights + carved details
+  for (let gy = 0; gy < gridN; gy++) {
+    const row = grid[gy];
+    for (let gx = 0; gx < gridN; gx++) {
+      const ch = row[gx];
+      if (ch === '.') continue;
+      const px = Math.floor(startX + gx * cell);
+      const py = Math.floor(startY + gy * cell);
+      const pw = Math.ceil(cell);
+      const ph = Math.ceil(cell);
+      if (ch === '#') {
+        ctx.fillStyle = crest.secondaryColor;
+        ctx.fillRect(px, py, pw, ph);
+      } else if (ch === '*') {
+        ctx.fillStyle = crest.secondaryColor;
+        ctx.fillRect(px, py, pw, ph);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.36)';
+        ctx.fillRect(px, py, pw, ph);
+      } else if (ch === 's') {
+        ctx.fillStyle = 'rgba(10, 14, 22, 0.55)';
+        ctx.fillRect(px, py, pw, ph);
+      }
+    }
   }
 
   ctx.restore();
 
-  // Center iron boss for round Viking shield
-  if (crest.shape === 'round' && r >= 10) {
-    ctx.fillStyle = '#aebbc9';
-    ctx.beginPath();
-    ctx.arc(0, 0, Math.max(2, r * 0.14), 0, Math.PI * 2);
-    ctx.fill();
+  // Subtle rim rivets on large shields (r >= 18) for extra Nordic craftsmanship
+  if (r >= 18) {
+    ctx.fillStyle = '#dde7f2';
+    const rivets =
+      crest.shape === 'round'
+        ? [
+            [0, -r * 1.03],
+            [r * 1.03, 0],
+            [0, r * 1.03],
+            [-r * 1.03, 0],
+          ]
+        : [
+            [-r * 0.72, -r * 0.74],
+            [r * 0.72, -r * 0.74],
+            [0, r * 0.96],
+          ];
+    for (const [rx, ry] of rivets) {
+      ctx.fillRect(Math.round(rx) - 1, Math.round(ry) - 1, 2, 2);
+    }
   }
 
   ctx.restore();
