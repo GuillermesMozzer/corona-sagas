@@ -1971,6 +1971,24 @@ function handleCanvasHit(hitId: string): boolean {
       withdrawFromBanker(world);
       return true;
     }
+    if (hitId === 'hud_toggle_resources') {
+      renderer.squareHudDrawer = renderer.squareHudDrawer === 'resources' ? 'none' : 'resources';
+      sound.playCoinDrop();
+      return true;
+    }
+    if (hitId === 'hud_toggle_citizens') {
+      renderer.squareHudDrawer = renderer.squareHudDrawer === 'citizens' ? 'none' : 'citizens';
+      sound.playCoinDrop();
+      return true;
+    }
+    if (hitId === 'hud_drop_coin') {
+      if (coopState.active && coopState.role === 'guest') {
+        input.dropJustPressed = true;
+      } else {
+        triggerCoinDrop(world);
+      }
+      return true;
+    }
     if (hitId === 'hud_mount_power') {
       if (coopState.active && coopState.role === 'guest') {
         input.powerJustPressed = true;

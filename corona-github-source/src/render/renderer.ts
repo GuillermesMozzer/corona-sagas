@@ -26,6 +26,7 @@ import {
   getSeasonTransitionHudAlpha,
   getWorldWidth,
   GROUND_Y,
+  isSquareViewport,
   LOGICAL_HEIGHT,
   LOGICAL_WIDTH,
   type CommandMode,
@@ -109,6 +110,7 @@ export class PixelRenderer {
   public crestSelectFocusRow = 0;
   public selectedMapIsland = 1;
   public pendingDeleteSlot: number | null = null;
+  public squareHudDrawer: 'none' | 'resources' | 'citizens' = 'none';
   public charNameBoxRect: { x: number; y: number; w: number; h: number } | null = null;
 
   // Live responsive logical viewport dimensions (adapts to 100% of any device!)
@@ -8391,7 +8393,9 @@ export class PixelRenderer {
     ctx.fillText(dayRoman, romanRightX, 16);
     ctx.textAlign = 'left';
 
+    const isSquareHud = isSquareViewport(this.viewW, this.viewH);
     const isMobileHud =
+      isSquareHud ||
       this.viewW < 420 ||
       (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
     const rightLimit = seasonIconX - 8;
@@ -8407,17 +8411,50 @@ export class PixelRenderer {
       }
     };
 
-    // Mobile vertical stack cursor: starts at top-left (Diamonds above Coins, then materials, then workers)
+    // Mobile/square vertical stack cursor: starts at top-left (Diamonds above Coins, then materials, then workers)
     let stackX = 8;
     const stackStartY = row1Y;
     let stackY = stackStartY;
-    const stackStep = 16;
+    const stackStep = isSquareHud ? 14 : 16;
     const advanceStack = (extraGap = 0) => {
       stackY += stackStep + extraGap;
       if (stackY > this.viewH - 42) {
         stackX += 46;
         stackY = stackStartY;
       }
+    };
+
+    // Crisp pixel chevron (▾ collapsed / ▴ expanded) for square-screen HUD drawers
+    const drawHudChevron = (x: number, y: number, open: boolean, color: string) => {
+      ctx.fillStyle = color;
+      if (open) {
+        ctx.fillRect(x + 2, y, 1, 1);
+        ctx.fillRect(x + 1, y + 1, 3, 1);
+        ctx.fillRect(x, y + 2, 5, 1);
+      } else {
+        ctx.fillRect(x, y, 5, 1);
+        ctx.fillRect(x + 1, y + 1, 3, 1);
+        ctx.fillRect(x + 2, y + 2, 1, 1);
+      }
+    };
+
+    // Miniature themed citizen icon wearing the Kingdom's crest colors (primary tunic + secondary trim)
+    const drawThemedCitizenIcon = (x: number, y: number) => {
+      // Hair / hood
+      ctx.fillStyle = w.crest.secondaryColor;
+      ctx.fillRect(x + 2, y, 4, 2);
+      // Face
+      ctx.fillStyle = '#e5be9e';
+      ctx.fillRect(x + 2, y + 2, 4, 2);
+      // Kingdom-themed tunic & belt
+      ctx.fillStyle = w.crest.primaryColor;
+      ctx.fillRect(x + 1, y + 4, 6, 4);
+      ctx.fillStyle = w.crest.secondaryColor;
+      ctx.fillRect(x + 1, y + 6, 6, 1);
+      // Tiny boots
+      ctx.fillStyle = '#2a221d';
+      ctx.fillRect(x + 2, y + 8, 1, 2);
+      ctx.fillRect(x + 5, y + 8, 1, 2);
     };
 
     // 2. TOP-LEFT GROUP 1: Diamond & Coin at the top (NO dark backgrounds!)
@@ -8429,7 +8466,7 @@ export class PixelRenderer {
     const showDiam = disc.diamond || diamShake.active;
 
     if (isMobileHud) {
-      // Mobile: Diamond stacked cleanly ABOVE Coin in the left vertical HUD column!
+      // Mobile / Square: Diamond stacked cleanly ABOVE Coin in the left vertical HUD column!
       if (showDiam) {
         const txt = `${monarch.diamonds}`;
         this.drawMinimalDiamondIcon(ctx, stackX + diamShake.dx, stackY - 6 + diamShake.dy);
@@ -8482,41 +8519,6 @@ export class PixelRenderer {
       resItems.push({ kind: 'iron', count: w.resources.iron, cap: getResourceStorageCap(w, 'iron'), color: '#9ed2ff' });
     }
 
-    if (resItems.length > 0) {
-      ctx.font = 'bold 7px "Silkscreen", monospace';
-      if (isMobileHud) {
-        for (const item of resItems) {
-          const sh = this.getResourceShake(w, item.kind);
-          const isFull = item.count >= item.cap;
-          this.drawMaterialIcon(ctx, item.kind, stackX + sh.dx, stackY - 5 + sh.dy);
-          ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
-          ctx.fillText(`${item.count}/${item.cap}`, stackX + 9 + sh.dx, stackY + sh.dy);
-          advanceStack();
-        }
-      } else {
-        if (drewGroup1 && cx > 8) cx += isNarrow ? 10 : 16; // Respiro maior
-        const group2EstW = resItems.reduce(
-          (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}/${it.cap}`).width) + 7,
-          0
-        );
-        if (cx > 8 && cx + group2EstW > rightLimit) {
-          cx = 8;
-          cy = row2Y;
-        }
-        for (const item of resItems) {
-          const txt = `${item.count}/${item.cap}`;
-          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-          ensureRoom(wItem);
-          const sh = this.getResourceShake(w, item.kind);
-          const isFull = item.count >= item.cap;
-          this.drawMaterialIcon(ctx, item.kind, cx + sh.dx, cy - 5 + sh.dy);
-          ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
-          ctx.fillText(txt, cx + 8 + sh.dx, cy + sh.dy);
-          cx += wItem + 7;
-        }
-      }
-    }
-
     // Island Precious Ore & Forged Armor compact indicators (progressive: shown once obtained or shaking)
     const curMetalId = getIslandMetalId(w.currentIsland);
     const curMetal = PRECIOUS_METALS[curMetalId];
@@ -8524,59 +8526,6 @@ export class PixelRenderer {
     const oreShake = this.getResourceShake(w, 'ore');
     const showOre = curOreQty > 0 || oreShake.active;
     const armorCount = Object.keys(monarch.armor ?? {}).length;
-    if (showOre || armorCount > 0) {
-      ctx.font = 'bold 7px "Silkscreen", monospace';
-      if (isMobileHud) {
-        if (showOre) {
-          const ox = stackX + oreShake.dx;
-          const oy = stackY + oreShake.dy;
-          ctx.fillStyle = curMetal.color;
-          ctx.fillRect(ox + 1, oy - 5, 5, 4);
-          ctx.fillStyle = curMetal.highlight;
-          ctx.fillRect(ox + 2, oy - 4, 2, 2);
-          ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
-          ctx.fillText(`${curOreQty}`, ox + 9, oy);
-          advanceStack();
-        }
-        if (armorCount > 0) {
-          ctx.fillStyle = '#c4d4e6';
-          ctx.fillRect(stackX + 1, stackY - 6, 5, 5);
-          ctx.fillStyle = '#ffe58a';
-          ctx.fillRect(stackX + 2, stackY - 5, 3, 2);
-          ctx.fillStyle = '#ffe58a';
-          ctx.fillText(`${armorCount}/9`, stackX + 9, stackY);
-          advanceStack();
-        }
-      } else {
-        if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += 6;
-        if (showOre) {
-          const txt = `${curOreQty}`;
-          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-          ensureRoom(wItem);
-          const ox = cx + oreShake.dx;
-          const oy = cy + oreShake.dy;
-          ctx.fillStyle = curMetal.color;
-          ctx.fillRect(ox + 1, oy - 5, 5, 4);
-          ctx.fillStyle = curMetal.highlight;
-          ctx.fillRect(ox + 2, oy - 4, 2, 2);
-          ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
-          ctx.fillText(txt, ox + 8, oy);
-          cx += wItem + 6;
-        }
-        if (armorCount > 0) {
-          const txt = `${armorCount}/9`;
-          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-          ensureRoom(wItem);
-          ctx.fillStyle = '#c4d4e6';
-          ctx.fillRect(cx + 1, cy - 6, 5, 5);
-          ctx.fillStyle = '#ffe58a';
-          ctx.fillRect(cx + 2, cy - 5, 3, 2);
-          ctx.fillStyle = '#ffe58a';
-          ctx.fillText(txt, cx + 8, cy);
-          cx += wItem + 6;
-        }
-      }
-    }
 
     // Sacred Yggdrasil Wood & Elemental Stones compact indicators (progressive: shown once obtained or shaking)
     const yggQty = w.resources.yggdrasilWood ?? 0;
@@ -8586,69 +8535,199 @@ export class PixelRenderer {
     const ownedStones = (['fire', 'ice', 'thunder'] as const).filter(
       (k) => (w.resources.elementalStones?.[k] ?? 0) > 0
     );
-    if (showYgg || ownedStones.length > 0) {
-      ctx.font = 'bold 7px "Silkscreen", monospace';
-      if (isMobileHud) {
-        if (showYgg) {
-          const yx = stackX + yggShake.dx;
-          const yy = stackY + yggShake.dy;
-          ctx.fillStyle = '#805226';
-          ctx.fillRect(yx + 2, yy - 4, 3, 4);
-          ctx.fillStyle = '#62e088';
-          ctx.fillRect(yx + 1, yy - 6, 5, 3);
-          ctx.fillStyle = '#ffe27a';
-          ctx.fillRect(yx + 2, yy - 6, 2, 1);
-          ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
-          ctx.fillText(`${yggQty}`, yx + 9, yy);
-          advanceStack();
-        }
-        if (ownedStones.length > 0) {
-          let gx = stackX + elemShake.dx;
-          const gy = stackY + elemShake.dy;
-          for (const st of ownedStones) {
-            const stDef = ELEMENTAL_STONE_DEFS[st];
-            ctx.fillStyle = stDef.color;
-            ctx.fillRect(gx + 1, gy - 6, 4, 5);
-            ctx.fillRect(gx + 2, gy - 7, 2, 7);
-            ctx.fillStyle = stDef.highlight;
-            ctx.fillRect(gx + 2, gy - 5, 1, 2);
-            gx += 7;
+
+    const hasAnyResourceItem = resItems.length > 0 || showOre || armorCount > 0 || showYgg || ownedStones.length > 0;
+    const anyResourceShaking =
+      (w.resourceShakeTimers?.wood ?? 0) > 0 ||
+      (w.resourceShakeTimers?.stone ?? 0) > 0 ||
+      (w.resourceShakeTimers?.iron ?? 0) > 0 ||
+      oreShake.active ||
+      yggShake.active ||
+      elemShake.active;
+
+    // On square viewports, resources are folded behind a clean icon+chevron toggle (mutually exclusive with citizens!)
+    const showResourcesRows = !isSquareHud || this.squareHudDrawer === 'resources';
+    if (isSquareHud && hasAnyResourceItem) {
+      const openRes = this.squareHudDrawer === 'resources';
+      const btnX = stackX - 2;
+      const btnY = stackY - 9;
+      const btnW = 24;
+      const btnH = 14;
+      this.addHit('hud_toggle_resources', btnX - 3, btnY - 2, btnW + 8, btnH + 4);
+
+      ctx.save();
+      ctx.fillStyle = openRes ? 'rgba(20, 34, 52, 0.88)' : 'rgba(10, 18, 30, 0.72)';
+      ctx.fillRect(btnX, btnY, btnW, btnH);
+      ctx.strokeStyle = anyResourceShaking
+        ? '#ff7b7b'
+        : openRes
+          ? 'rgba(239, 196, 98, 0.78)'
+          : 'rgba(154, 182, 208, 0.42)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(btnX + 0.5, btnY + 0.5, btnW - 1, btnH - 1);
+
+      // Miniature stacked wood + stone bundle icon
+      this.drawMaterialIcon(ctx, 'wood', btnX + 3, btnY + 2);
+      this.drawMaterialIcon(ctx, 'stone', btnX + 7, btnY + 6);
+      drawHudChevron(btnX + 16, btnY + 6, openRes, anyResourceShaking ? '#ff7b7b' : openRes ? '#ffe58a' : '#cde2f5');
+      ctx.restore();
+      advanceStack(2);
+    }
+
+    if (showResourcesRows) {
+      if (resItems.length > 0) {
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        if (isMobileHud) {
+          for (const item of resItems) {
+            const sh = this.getResourceShake(w, item.kind);
+            const isFull = item.count >= item.cap;
+            this.drawMaterialIcon(ctx, item.kind, stackX + sh.dx, stackY - 5 + sh.dy);
+            ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
+            ctx.fillText(`${item.count}/${item.cap}`, stackX + 9 + sh.dx, stackY + sh.dy);
+            advanceStack();
           }
-          advanceStack();
-        }
-      } else {
-        if (cx > 8) cx += 5;
-        if (showYgg) {
-          const txt = `${yggQty}`;
-          const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
-          ensureRoom(wItem);
-          const yx = cx + yggShake.dx;
-          const yy = cy + yggShake.dy;
-          ctx.fillStyle = '#805226';
-          ctx.fillRect(yx + 2, yy - 4, 3, 4);
-          ctx.fillStyle = '#62e088';
-          ctx.fillRect(yx + 1, yy - 6, 5, 3);
-          ctx.fillStyle = '#ffe27a';
-          ctx.fillRect(yx + 2, yy - 6, 2, 1);
-          ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
-          ctx.fillText(txt, yx + 8, yy);
-          cx += wItem + 5;
-        }
-        if (ownedStones.length > 0) {
-          const wGems = ownedStones.length * 7 + 2;
-          ensureRoom(wGems);
-          for (const st of ownedStones) {
-            const stDef = ELEMENTAL_STONE_DEFS[st];
-            const gx = cx + elemShake.dx;
-            const gy = cy + elemShake.dy;
-            ctx.fillStyle = stDef.color;
-            ctx.fillRect(gx + 1, gy - 6, 4, 5);
-            ctx.fillRect(gx + 2, gy - 7, 2, 7);
-            ctx.fillStyle = stDef.highlight;
-            ctx.fillRect(gx + 2, gy - 5, 1, 2);
-            cx += 7;
+        } else {
+          if (drewGroup1 && cx > 8) cx += isNarrow ? 10 : 16; // Respiro maior
+          const group2EstW = resItems.reduce(
+            (acc, it) => acc + 8 + Math.ceil(ctx.measureText(`${it.count}/${it.cap}`).width) + 7,
+            0
+          );
+          if (cx > 8 && cx + group2EstW > rightLimit) {
+            cx = 8;
+            cy = row2Y;
           }
-          cx += 3;
+          for (const item of resItems) {
+            const txt = `${item.count}/${item.cap}`;
+            const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+            ensureRoom(wItem);
+            const sh = this.getResourceShake(w, item.kind);
+            const isFull = item.count >= item.cap;
+            this.drawMaterialIcon(ctx, item.kind, cx + sh.dx, cy - 5 + sh.dy);
+            ctx.fillStyle = sh.active ? '#ff7b7b' : isFull ? '#ffba52' : item.color;
+            ctx.fillText(txt, cx + 8 + sh.dx, cy + sh.dy);
+            cx += wItem + 7;
+          }
+        }
+      }
+
+      if (showOre || armorCount > 0) {
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        if (isMobileHud) {
+          if (showOre) {
+            const ox = stackX + oreShake.dx;
+            const oy = stackY + oreShake.dy;
+            ctx.fillStyle = curMetal.color;
+            ctx.fillRect(ox + 1, oy - 5, 5, 4);
+            ctx.fillStyle = curMetal.highlight;
+            ctx.fillRect(ox + 2, oy - 4, 2, 2);
+            ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
+            ctx.fillText(`${curOreQty}`, ox + 9, oy);
+            advanceStack();
+          }
+          if (armorCount > 0) {
+            ctx.fillStyle = '#c4d4e6';
+            ctx.fillRect(stackX + 1, stackY - 6, 5, 5);
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillRect(stackX + 2, stackY - 5, 3, 2);
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillText(`${armorCount}/9`, stackX + 9, stackY);
+            advanceStack();
+          }
+        } else {
+          if ((drewGroup1 || resItems.length > 0) && cx > 8) cx += 6;
+          if (showOre) {
+            const txt = `${curOreQty}`;
+            const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+            ensureRoom(wItem);
+            const ox = cx + oreShake.dx;
+            const oy = cy + oreShake.dy;
+            ctx.fillStyle = curMetal.color;
+            ctx.fillRect(ox + 1, oy - 5, 5, 4);
+            ctx.fillStyle = curMetal.highlight;
+            ctx.fillRect(ox + 2, oy - 4, 2, 2);
+            ctx.fillStyle = oreShake.active ? '#ff7b7b' : curMetal.highlight;
+            ctx.fillText(txt, ox + 8, oy);
+            cx += wItem + 6;
+          }
+          if (armorCount > 0) {
+            const txt = `${armorCount}/9`;
+            const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+            ensureRoom(wItem);
+            ctx.fillStyle = '#c4d4e6';
+            ctx.fillRect(cx + 1, cy - 6, 5, 5);
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillRect(cx + 2, cy - 5, 3, 2);
+            ctx.fillStyle = '#ffe58a';
+            ctx.fillText(txt, cx + 8, cy);
+            cx += wItem + 6;
+          }
+        }
+      }
+
+      if (showYgg || ownedStones.length > 0) {
+        ctx.font = 'bold 7px "Silkscreen", monospace';
+        if (isMobileHud) {
+          if (showYgg) {
+            const yx = stackX + yggShake.dx;
+            const yy = stackY + yggShake.dy;
+            ctx.fillStyle = '#805226';
+            ctx.fillRect(yx + 2, yy - 4, 3, 4);
+            ctx.fillStyle = '#62e088';
+            ctx.fillRect(yx + 1, yy - 6, 5, 3);
+            ctx.fillStyle = '#ffe27a';
+            ctx.fillRect(yx + 2, yy - 6, 2, 1);
+            ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
+            ctx.fillText(`${yggQty}`, yx + 9, yy);
+            advanceStack();
+          }
+          if (ownedStones.length > 0) {
+            let gx = stackX + elemShake.dx;
+            const gy = stackY + elemShake.dy;
+            for (const st of ownedStones) {
+              const stDef = ELEMENTAL_STONE_DEFS[st];
+              ctx.fillStyle = stDef.color;
+              ctx.fillRect(gx + 1, gy - 6, 4, 5);
+              ctx.fillRect(gx + 2, gy - 7, 2, 7);
+              ctx.fillStyle = stDef.highlight;
+              ctx.fillRect(gx + 2, gy - 5, 1, 2);
+              gx += 7;
+            }
+            advanceStack();
+          }
+        } else {
+          if (cx > 8) cx += 5;
+          if (showYgg) {
+            const txt = `${yggQty}`;
+            const wItem = 8 + Math.ceil(ctx.measureText(txt).width);
+            ensureRoom(wItem);
+            const yx = cx + yggShake.dx;
+            const yy = cy + yggShake.dy;
+            ctx.fillStyle = '#805226';
+            ctx.fillRect(yx + 2, yy - 4, 3, 4);
+            ctx.fillStyle = '#62e088';
+            ctx.fillRect(yx + 1, yy - 6, 5, 3);
+            ctx.fillStyle = '#ffe27a';
+            ctx.fillRect(yx + 2, yy - 6, 2, 1);
+            ctx.fillStyle = yggShake.active ? '#ff7b7b' : '#9cf5b8';
+            ctx.fillText(txt, yx + 8, yy);
+            cx += wItem + 5;
+          }
+          if (ownedStones.length > 0) {
+            const wGems = ownedStones.length * 7 + 2;
+            ensureRoom(wGems);
+            for (const st of ownedStones) {
+              const stDef = ELEMENTAL_STONE_DEFS[st];
+              const gx = cx + elemShake.dx;
+              const gy = cy + elemShake.dy;
+              ctx.fillStyle = stDef.color;
+              ctx.fillRect(gx + 1, gy - 6, 4, 5);
+              ctx.fillRect(gx + 2, gy - 7, 2, 7);
+              ctx.fillStyle = stDef.highlight;
+              ctx.fillRect(gx + 2, gy - 5, 1, 2);
+              cx += 7;
+            }
+            cx += 3;
+          }
         }
       }
     }
@@ -8674,7 +8753,56 @@ export class PixelRenderer {
         return { lw, rw, totalW: lw + 1 + 9 + 1 + rw };
       };
 
-      if (isMobileHud) {
+      if (isSquareHud) {
+        // Square screen: Kingdom-themed Citizen icon + chevron (strictly 1 drawer open at a time!)
+        const openCit = this.squareHudDrawer === 'citizens';
+        const btnX = stackX - 2;
+        const btnY = stackY - 8;
+        const btnW = 24;
+        const btnH = 14;
+        this.addHit('hud_toggle_citizens', btnX - 3, btnY - 2, btnW + 8, btnH + 4);
+
+        ctx.save();
+        ctx.fillStyle = openCit ? 'rgba(20, 34, 52, 0.88)' : 'rgba(10, 18, 30, 0.72)';
+        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.strokeStyle = openCit ? 'rgba(132, 232, 255, 0.82)' : 'rgba(154, 182, 208, 0.42)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(btnX + 0.5, btnY + 0.5, btnW - 1, btnH - 1);
+        drawThemedCitizenIcon(btnX + 4, btnY + 2);
+        drawHudChevron(btnX + 16, btnY + 6, openCit, openCit ? '#aef4ff' : '#cde2f5');
+        ctx.restore();
+        advanceStack(3);
+
+        if (openCit) {
+          for (const u of unitItems) {
+            const { lw, totalW } = measureUnit(u);
+            const active = w.activeCommand === u.cmd;
+            const isDetached = w.touchCommandMode === u.cmd;
+
+            const iconX = stackX + lw + 1;
+            if (u.cmd !== 'none') {
+              this.hudCmdIconPos[u.cmd] = { x: iconX + 4.5, y: stackY - 2.5 };
+            }
+
+            this.addHit(u.id, stackX - 4, stackY - 9, Math.max(totalW + 12, 38), 16);
+
+            ctx.save();
+            if (isDetached) ctx.globalAlpha = 0.24;
+            ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+            ctx.fillText(`${u.counts.left}`, stackX, stackY);
+            this.drawPixelIcon(ctx, u.icon, iconX, stackY - 7);
+            ctx.fillStyle = active ? '#ffe58a' : '#dcebf7';
+            ctx.fillText(`${u.counts.right}`, iconX + 10, stackY);
+            if (active && !isDetached) {
+              ctx.fillStyle = '#ffe066';
+              ctx.fillRect(stackX, stackY + 2, totalW, 1);
+            }
+            ctx.restore();
+
+            advanceStack(1);
+          }
+        }
+      } else if (isMobileHud) {
         if (stackY > stackStartY) {
           // Clean spacing between Resources group and Workers group (no divider line)
           stackY += 14;
@@ -8983,7 +9111,7 @@ export class PixelRenderer {
       const eReady = eCd <= 0;
       const eBtnW = 38;
       const eBtnH = 22;
-      const rightAnchor = this.viewW - 10;
+      const rightAnchor = isSquareHud ? this.viewW - 74 : this.viewW - 10;
       const bx = Math.round(rightAnchor - eBtnW);
       const by = Math.round(this.viewH - 34);
 
@@ -9018,10 +9146,10 @@ export class PixelRenderer {
       const cd = monarch.weaponCooldown ?? 0;
       const ready = cd <= 0;
       const isPortrait = this.viewH > this.viewW;
-      const size = isPortrait ? 42 : 34;
+      const size = isSquareHud ? 34 : isPortrait ? 42 : 34;
       const half = Math.floor(size / 2);
-      const jx = Math.round(this.viewW - (isPortrait ? 31 : 27));
-      const jy = Math.round(this.viewH - (isPortrait ? 66 : 54));
+      const jx = Math.round(this.viewW - (isSquareHud ? 24 : isPortrait ? 31 : 27));
+      const jy = Math.round(this.viewH - (isSquareHud ? 54 : isPortrait ? 66 : 54));
       const bx = jx - half;
       const by = jy - half;
 
@@ -9289,11 +9417,11 @@ export class PixelRenderer {
     if (w.mode === 'playing') {
       const mDef = MOUNT_DEFS[monarch.mount] ?? MOUNT_DEFS.starter;
       const isPortrait = this.viewH > this.viewW;
-      const size = isPortrait ? 42 : 34;
+      const size = isSquareHud ? 34 : isPortrait ? 42 : 34;
       const half = Math.floor(size / 2);
-      const weaponJx = Math.round(this.viewW - (isPortrait ? 31 : 27));
-      const mx = weaponJx - (isPortrait ? 42 : 36);
-      const my = Math.round(this.viewH - (isPortrait ? 66 : 54));
+      const weaponJx = Math.round(this.viewW - (isSquareHud ? 24 : isPortrait ? 31 : 27));
+      const mx = weaponJx - (isSquareHud ? 36 : isPortrait ? 42 : 36);
+      const my = Math.round(this.viewH - (isSquareHud ? 54 : isPortrait ? 66 : 54));
       const mbx = mx - half;
       const mby = my - half;
 
@@ -9495,6 +9623,92 @@ export class PixelRenderer {
         ctx.fillText(`${Math.ceil(mCd)}s`, mx, my + 3);
         ctx.textAlign = 'left';
       }
+      ctx.restore();
+    }
+
+    // Yellow Drop Coin Button (Square Screen): sits below Mount Buff (red) & Weapon (green),
+    // and activates ONLY when an in-game coin/diamond-receiving asset prompt is active!
+    if (w.mode === 'playing' && isSquareHud) {
+      const pr = w.activePrompt;
+      const isCoinAssetActive = Boolean(
+        pr && !pr.blockedReason && (pr.cost > 0 || pr.targetType === 'banker')
+      );
+      const isDiamondPay = pr?.currency === 'diamond';
+      const canAffordOne = isDiamondPay ? monarch.diamonds > 0 : monarch.coins > 0;
+      const coinBtnX = Math.round(this.viewW - 40);
+      const coinBtnY = Math.round(this.viewH - 22);
+      const btnR = 13;
+
+      if (isCoinAssetActive) {
+        this.addHit('hud_drop_coin', coinBtnX - btnR - 5, coinBtnY - btnR - 5, (btnR + 5) * 2, (btnR + 5) * 2);
+      }
+
+      ctx.save();
+      if (!isCoinAssetActive) {
+        ctx.globalAlpha = 0.2;
+      } else if (!canAffordOne) {
+        ctx.globalAlpha = 0.55;
+      }
+
+      // Soft pulsing radial aura when an asset is actively ready to receive coins!
+      if (isCoinAssetActive && canAffordOne) {
+        const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 6.5);
+        const aura = ctx.createRadialGradient(coinBtnX, coinBtnY, 2, coinBtnX, coinBtnY, btnR + 6);
+        aura.addColorStop(
+          0,
+          isDiamondPay
+            ? `rgba(116, 232, 255, ${(0.38 + pulse * 0.2).toFixed(2)})`
+            : `rgba(255, 224, 102, ${(0.42 + pulse * 0.22).toFixed(2)})`
+        );
+        aura.addColorStop(1, 'rgba(255, 224, 102, 0)');
+        ctx.fillStyle = aura;
+        ctx.fillRect(coinBtnX - btnR - 6, coinBtnY - btnR - 6, (btnR + 6) * 2, (btnR + 6) * 2);
+      }
+
+      // Crisp pixel-art Coin (or Diamond) + downward drop arrow
+      if (isDiamondPay) {
+        ctx.fillStyle = '#0e364a';
+        ctx.fillRect(coinBtnX - 7, coinBtnY - 7, 14, 10);
+        ctx.fillStyle = '#5ee8ff';
+        ctx.fillRect(coinBtnX - 6, coinBtnY - 6, 12, 6);
+        ctx.fillRect(coinBtnX - 4, coinBtnY - 8, 8, 2);
+        ctx.fillRect(coinBtnX - 4, coinBtnY, 8, 2);
+        ctx.fillRect(coinBtnX - 2, coinBtnY + 2, 4, 2);
+        ctx.fillStyle = '#d9fcff';
+        ctx.fillRect(coinBtnX - 3, coinBtnY - 5, 4, 3);
+      } else {
+        // Large crisp pixel Gold Coin
+        ctx.fillStyle = '#5c3c08';
+        ctx.fillRect(coinBtnX - 6, coinBtnY - 8, 12, 14);
+        ctx.fillRect(coinBtnX - 8, coinBtnY - 6, 16, 10);
+        ctx.fillStyle = '#e6ad2e';
+        ctx.fillRect(coinBtnX - 5, coinBtnY - 7, 10, 12);
+        ctx.fillRect(coinBtnX - 7, coinBtnY - 5, 14, 8);
+        ctx.fillStyle = '#ffe570';
+        ctx.fillRect(coinBtnX - 4, coinBtnY - 6, 8, 9);
+        ctx.fillRect(coinBtnX - 6, coinBtnY - 4, 12, 6);
+        // Inner stamped coin sheen
+        ctx.fillStyle = '#fff9c4';
+        ctx.fillRect(coinBtnX - 3, coinBtnY - 5, 3, 4);
+        ctx.fillStyle = '#c48314';
+        ctx.fillRect(coinBtnX, coinBtnY - 4, 2, 6);
+      }
+
+      // Crisp downward drop chevron right below the coin when active
+      if (isCoinAssetActive) {
+        const dropBob = Math.round(Math.sin(w.elapsed * 7) * 1.2);
+        const ay = coinBtnY + 8 + dropBob;
+        ctx.fillStyle = '#1a1104';
+        ctx.fillRect(coinBtnX - 4, ay, 9, 2);
+        ctx.fillRect(coinBtnX - 2, ay + 2, 5, 2);
+        ctx.fillRect(coinBtnX - 1, ay + 4, 3, 1);
+        ctx.fillStyle = isDiamondPay ? '#9cf6ff' : '#fff08a';
+        ctx.fillRect(coinBtnX - 3, ay, 7, 1);
+        ctx.fillRect(coinBtnX - 2, ay + 1, 5, 1);
+        ctx.fillRect(coinBtnX - 1, ay + 2, 3, 1);
+        ctx.fillRect(coinBtnX, ay + 3, 1, 1);
+      }
+
       ctx.restore();
     }
 

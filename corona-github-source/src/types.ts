@@ -6,7 +6,16 @@ export const WATER_Y = 216;
 // Exact rendered logical height of the mounted Monarch (horse hooves at y=0 to crown top at y=-30)
 export const MONARCH_MOUNTED_HEIGHT = 30;
 
+export function isSquareViewport(viewWidth: number, viewHeight: number): boolean {
+  const aspect = viewWidth / Math.max(1, viewHeight);
+  return aspect >= 0.78 && aspect <= 1.38;
+}
+
 export function getGroundScreenY(viewWidth: number, viewHeight: number): number {
+  // On square / near-square screens, keep the ground line cleanly above the bottom-right action buttons!
+  if (isSquareViewport(viewWidth, viewHeight)) {
+    return Math.min(Math.round(viewHeight * 0.7), viewHeight - 76);
+  }
   // On vertical/portrait mobile screens, shift the ground line down by 1 King+Horse height (30px)
   // below the vertical center (50%) while capping safely before the landscape ratio.
   if (viewHeight > viewWidth) {
