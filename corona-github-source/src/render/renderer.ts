@@ -9158,6 +9158,12 @@ export class PixelRenderer {
 
       ctx.save();
 
+      // Subtle borderless translucent gray circular backdrop behind the weapon button
+      ctx.fillStyle = 'rgba(142, 148, 156, 0.26)';
+      ctx.beginPath();
+      ctx.arc(jx, jy, Math.round(size * 0.48), 0, Math.PI * 2);
+      ctx.fill();
+
       // Clean horizontal cooldown progress bar beneath the weapon icon when recharging
       if (!ready && wDef.cooldown > 0) {
         const progress = Math.max(0, Math.min(1, 1 - cd / wDef.cooldown));
@@ -9168,7 +9174,7 @@ export class PixelRenderer {
         ctx.fillRect(Math.round(jx - barW / 2), by + size - 4, Math.round(barW * progress), 2.5);
       }
 
-      // Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon (no background box!)
+      // Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon
       const pxS = isPortrait ? 1.8 : 1.5;
       const iconSpan = Math.round(14 * pxS);
       const sx = Math.round(jx - iconSpan / 2);
@@ -9436,6 +9442,12 @@ export class PixelRenderer {
 
       ctx.save();
 
+      // Subtle borderless translucent gray circular backdrop behind the mount buff button
+      ctx.fillStyle = 'rgba(142, 148, 156, 0.26)';
+      ctx.beginPath();
+      ctx.arc(mx, my, Math.round(size * 0.48), 0, Math.PI * 2);
+      ctx.fill();
+
       // Cooldown or stamina bar beneath the mount buff icon
       if (isStarter && (monarch.stamina < 0.98 || monarch.exhausted)) {
         const barW = size - 12;
@@ -9452,7 +9464,7 @@ export class PixelRenderer {
         ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, Math.round(barW * progress), 2.5);
       }
 
-      // Dynamic crisp 14x14 Pixel-Art Icon representing the equipped mount's buff (no background box!)
+      // Dynamic crisp 14x14 Pixel-Art Icon representing the equipped mount's buff
       const pxS = isPortrait ? 1.8 : 1.5;
       const iconSpan = Math.round(14 * pxS);
       const sx = Math.round(mx - iconSpan / 2);
@@ -9644,6 +9656,13 @@ export class PixelRenderer {
       }
 
       ctx.save();
+
+      // Subtle borderless translucent gray circular backdrop behind the drop coin button
+      ctx.fillStyle = isCoinAssetActive ? 'rgba(142, 148, 156, 0.26)' : 'rgba(142, 148, 156, 0.15)';
+      ctx.beginPath();
+      ctx.arc(coinBtnX, coinBtnY, btnR + 2, 0, Math.PI * 2);
+      ctx.fill();
+
       if (!isCoinAssetActive) {
         ctx.globalAlpha = 0.2;
       } else if (!canAffordOne) {
