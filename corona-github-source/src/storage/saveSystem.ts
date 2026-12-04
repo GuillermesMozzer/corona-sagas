@@ -182,6 +182,14 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
   state.banker.phase = state.banker.phase ?? 'idle';
   state.banker.targetFarmId = state.banker.targetFarmId ?? null;
 
+  if (state.hall) {
+    state.hall.underConstruction = state.hall.underConstruction ?? false;
+    state.hall.buildProgress = state.hall.buildProgress ?? 0;
+    state.hall.targetLevel = state.hall.targetLevel ?? state.hall.level;
+    state.hall.materialMetalId = state.hall.materialMetalId ?? null;
+    state.hall.targetMaterialMetalId = state.hall.targetMaterialMetalId ?? null;
+  }
+
   if (state.boat) {
     state.boat.waterDropProgress = state.boat.waterDropProgress ?? (state.boat.built ? 1 : 0);
     state.boat.attackCooldown = state.boat.attackCooldown ?? 0;

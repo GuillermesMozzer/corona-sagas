@@ -553,3 +553,128 @@ export function computeArmorBonuses(
     hasCrownShield,
   };
 }
+
+export interface TierMaterialPalette {
+  name: string;
+  body: string;
+  dark: string;
+  light: string;
+  roof: string;
+  trim: string;
+  glow: string;
+  chipColor: string;
+  chipKind: 'wood' | 'stone' | 'spark';
+  isWood: boolean;
+  hasMetalTrim: boolean;
+  hasOreGlow: boolean;
+}
+
+const METAL_MASONRY_PALETTES: Record<
+  PreciousMetalId,
+  { body: string; dark: string; light: string; roof: string }
+> = {
+  copper: { body: '#6b4c39', dark: '#452e21', light: '#996d52', roof: '#4d3224' },
+  bronze: { body: '#5f5546', dark: '#3d352a', light: '#877861', roof: '#3e3529' },
+  silver: { body: '#546170', dark: '#35404d', light: '#7b8b9e', roof: '#2c3847' },
+  frost_steel: { body: '#3f5366', dark: '#263645', light: '#64819c', roof: '#1f3347' },
+  mithril: { body: '#364d49', dark: '#203330', light: '#567871', roof: '#1c3631' },
+  dwarf_gold: { body: '#52493d', dark: '#362f26', light: '#786b59', roof: '#382f22' },
+  obsidian: { body: '#3a3038', dark: '#221a21', light: '#5c4b58', roof: '#291c22' },
+  jotun_iron: { body: '#3f4761', dark: '#262c40', light: '#636e91', roof: '#212740' },
+  asgard_uru: { body: '#4f5a70', dark: '#31394a', light: '#7c8ba8', roof: '#27344d' },
+};
+
+/**
+ * Default island precious ore corresponding to Kingdom/Wall tiers 4..10:
+ * Lv4 = Prata (Ilha 3), Lv5 = Aço Glacial (Ilha 4), Lv6 = Mithril (Ilha 5),
+ * Lv7 = Ouro Anão (Ilha 6), Lv8 = Obsidiana (Ilha 7), Lv9 = Titânio de Jotun (Ilha 8),
+ * Lv10 = Uru de Asgard (Ilha 9).
+ */
+export function getDefaultMetalForTier(level: number): PreciousMetalId | null {
+  if (level <= 3) return null;
+  if (level === 4) return 'silver';
+  if (level === 5) return 'frost_steel';
+  if (level === 6) return 'mithril';
+  if (level === 7) return 'dwarf_gold';
+  if (level === 8) return 'obsidian';
+  if (level === 9) return 'jotun_iron';
+  return 'asgard_uru';
+}
+
+/**
+ * Returns the visual architectural palette for a structure's tier (1..10) and optional infused ore.
+ * Kingdom Hall & background fences follow `hall.level` + `hall.materialMetalId`;
+ * Walls & Towers strictly follow their own upgraded `wall.level` / `tower.level`.
+ */
+export function getTierMaterialPalette(
+  level: number,
+  explicitMetalId?: PreciousMetalId | null
+): TierMaterialPalette {
+  const lvl = Math.max(0, Math.min(10, Math.floor(level)));
+  if (lvl <= 1) {
+    return {
+      name: 'Madeira Bruta',
+      body: '#6b492c',
+      dark: '#472e1b',
+      light: '#8f643e',
+      roof: '#423228',
+      trim: '#a6794b',
+      glow: '#ffae42',
+      chipColor: '#c7935b',
+      chipKind: 'wood',
+      isWood: true,
+      hasMetalTrim: false,
+      hasOreGlow: false,
+    };
+  }
+  if (lvl === 2) {
+    return {
+      name: 'Madeira Nobre',
+      body: '#5c3c26',
+      dark: '#3b2416',
+      light: '#855939',
+      roof: '#3b434a',
+      trim: '#c99755',
+      glow: '#ffba52',
+      chipColor: '#d4a259',
+      chipKind: 'wood',
+      isWood: true,
+      hasMetalTrim: false,
+      hasOreGlow: false,
+    };
+  }
+  if (lvl === 3) {
+    return {
+      name: 'Pedra & Ferro',
+      body: '#65717e',
+      dark: '#414b57',
+      light: '#8c99a8',
+      roof: '#2d3b4c',
+      trim: '#9fb1c4',
+      glow: '#ffae42',
+      chipColor: '#bcc9d6',
+      chipKind: 'stone',
+      isWood: false,
+      hasMetalTrim: true,
+      hasOreGlow: false,
+    };
+  }
+
+  const metalId = explicitMetalId ?? getDefaultMetalForTier(lvl) ?? 'silver';
+  const metalDef = PRECIOUS_METALS[metalId];
+  const masonry = METAL_MASONRY_PALETTES[metalId];
+  return {
+    name: metalDef.name,
+    body: masonry.body,
+    dark: masonry.dark,
+    light: masonry.light,
+    roof: masonry.roof,
+    trim: metalDef.color,
+    glow: metalDef.highlight,
+    chipColor: metalDef.color,
+    chipKind: lvl >= 7 ? 'spark' : 'stone',
+    isWood: false,
+    hasMetalTrim: true,
+    hasOreGlow: true,
+  };
+}

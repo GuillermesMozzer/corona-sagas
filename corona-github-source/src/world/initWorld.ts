@@ -993,6 +993,11 @@ export function generateIslandSnapshot(
     coinsPaid: 0,
     taxTimer: 0,
     storedTaxCoins: 0,
+    underConstruction: false,
+    buildProgress: 0,
+    targetLevel: 0,
+    materialMetalId: null,
+    targetMaterialMetalId: null,
   };
 
   // Berry bushes bloom in Winter and Spring (dormant in Summer/Autumn)

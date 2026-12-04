@@ -51,6 +51,7 @@ import {
   ELEMENTAL_STONE_DEFS,
   getIslandArmorSlot,
   getIslandMetalId,
+  getTierMaterialPalette,
   PRECIOUS_METALS,
   WEAPON_DEFS,
 } from '../world/arsenal';
@@ -1129,7 +1130,7 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
 
   // 1. Hall / Castle (Lv 0 -> 10, capped by Island 1 = Lv 2 and +1 per next island; Lv 4+ requires Ancião das Obras!)
   const hallDist = Math.abs(m.x - w.hall.x);
-  if (w.hall.level < MAX_KINGDOM_LEVEL && hallDist < 34 && hallDist < bestDist) {
+  if (w.hall.level < MAX_KINGDOM_LEVEL && !w.hall.underConstruction && hallDist < 34 && hallDist < bestDist) {
     const maxAllowed = getIslandMaxKingdomLevel(w);
     const resCost = getHallUpgradeResourceCost(w.hall.level, w.currentIsland);
     const pending = countPendingFlyingCoins(w, 'hall', 0);
@@ -2164,6 +2165,7 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
   }
 
   if (fc.targetType === 'hall') {
+    if (w.hall.underConstruction) return;
     const resCost = getHallUpgradeResourceCost(w.hall.level, w.currentIsland);
     const maxAllowed = getIslandMaxKingdomLevel(w);
     if (w.hall.level >= maxAllowed || resCost.coins <= 0) return;
@@ -2182,18 +2184,23 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
       const prevLevel = w.hall.level;
       const nextLv = prevLevel + 1;
       const oreNeeded = nextLv >= 7 ? 2 : nextLv >= 4 ? 1 : 0;
-      if (oreNeeded > 0) {
-        const metalId = getIslandMetalId(w.currentIsland);
+      const infusedMetalId = oreNeeded > 0 ? getIslandMetalId(w.currentIsland) : null;
+      if (oreNeeded > 0 && infusedMetalId) {
         w.resources.preciousOres = w.resources.preciousOres ?? {};
-        w.resources.preciousOres[metalId] = Math.max(0, (w.resources.preciousOres[metalId] ?? 0) - oreNeeded);
+        w.resources.preciousOres[infusedMetalId] = Math.max(0, (w.resources.preciousOres[infusedMetalId] ?? 0) - oreNeeded);
       }
       consumeMaterials(w, resCost);
       w.hall.coinsPaid = 0;
-      w.hall.level += 1;
-      markActionClassCompleted(w, prevLevel === 0 ? 'hall_fire' : 'hall_upgrade');
-      sound.playBuildComplete(fc.targetX);
-      spawnBurst(w, w.hall.x, GROUND_Y - 26, 20, '#ffba52', 'ember', 60);
-      if (w.hall.level === 1) {
+
+      // Lv 0 -> 1 lights the campfire immediately (builders cannot be recruited yet)
+      if (prevLevel === 0) {
+        w.hall.level = 1;
+        w.hall.underConstruction = false;
+        w.hall.buildProgress = 0;
+        w.hall.targetLevel = 1;
+        markActionClassCompleted(w, 'hall_fire');
+        sound.playBuildComplete(fc.targetX);
+        spawnBurst(w, w.hall.x, GROUND_Y - 26, 20, '#ffba52', 'ember', 60);
         for (const shop of w.shops) {
           if (shop.kind === 'hammer' || shop.kind === 'bow' || shop.kind === 'spear') shop.built = true;
         }
@@ -2203,27 +2210,27 @@ function applyFlyingCoinArrival(w: WorldState, fc: FlyingCoin): void {
           'Tendas de Martelo, Arco e Lança liberadas!',
           w.crest.secondaryColor
         );
-      } else if (w.hall.level === 2) {
-        for (const shop of w.shops) {
-          if (shop.kind === 'seed' || shop.kind === 'sword') shop.built = true;
-        }
-        showBanner(
-          w,
-          'REINO NV.2 — SALÃO DE MADEIRA',
-          'Fazendas, Sementes, Espadas e Banqueiro (2%/dia) liberados!',
-          w.crest.secondaryColor
-        );
+        syncCurrentIslandProgress(w);
+        saveCampaign(w);
       } else {
-        const rate = getBankerDailyRatePct(w.hall.level);
+        // Lv 1->2 .. Lv 9->10 enter an animated intermediate stage until builders finish the upgrade!
+        w.hall.underConstruction = true;
+        w.hall.buildProgress = 0;
+        w.hall.targetLevel = nextLv;
+        w.hall.orderedAt = stampOrderSeq(w);
+        w.hall.targetMaterialMetalId = infusedMetalId;
+        markActionClassCompleted(w, 'hall_upgrade');
+        const nextPal = getTierMaterialPalette(nextLv, infusedMetalId);
+        sound.playHammer(fc.targetX);
+        spawnBurst(w, w.hall.x, GROUND_Y - 28, 14, nextPal.chipColor, nextPal.chipKind, 46);
         showBanner(
           w,
-          `REINO EVOLUÍDO PARA NV.${w.hall.level}!`,
-          `Muros, Torres e Fazendas até Nv.${w.hall.level} · Banqueiro rende ${rate}%/dia!`,
-          '#ffe066'
+          `OBRA DO REINO NV.${nextLv} CONTRATADA!`,
+          `Pedreiros acionados · Material: ${nextPal.name}`,
+          nextPal.trim
         );
+        saveCampaign(w);
       }
-      syncCurrentIslandProgress(w);
-      saveCampaign(w);
     }
     return;
   }
@@ -3313,6 +3320,9 @@ function stampOrderSeq(w: WorldState): number {
 }
 
 function findOrderedTaskX(w: WorldState, kind: BuilderTaskKind, id: number): number | null {
+  if (kind === 'hall') {
+    return w.hall.underConstruction ? w.hall.x : null;
+  }
   if (kind === 'wall') {
     const item = w.walls.find((x) => x.id === id && x.underConstruction);
     return item ? item.x : null;
@@ -3395,6 +3405,9 @@ export function prioritizeNearestTask(w: WorldState, monarchIndex = 0): boolean 
   if (!m) return false;
 
   const candidates: Array<{ kind: BuilderTaskKind; id: number; x: number }> = [];
+  if (w.hall.underConstruction) {
+    candidates.push({ kind: 'hall', id: 0, x: w.hall.x });
+  }
   for (const tr of w.trees) {
     if (tr.marked && !tr.chopped) candidates.push({ kind: 'tree', id: tr.id, x: tr.x });
   }
@@ -6086,6 +6099,16 @@ function buildBuilderTaskAssignments(
   isEveningOrNight: boolean
 ): Map<number, ActiveBuilderTask> {
   const tasks: ActiveBuilderTask[] = [];
+  const hallTask: ActiveBuilderTask | null = w.hall.underConstruction
+    ? {
+        kind: 'hall',
+        id: 0,
+        x: w.hall.x,
+        side: 1,
+        orderedAt: w.hall.orderedAt ?? 0,
+      }
+    : null;
+  if (hallTask) tasks.push(hallTask);
 
   for (const wall of w.walls) {
     if (wall.underConstruction && (!isEveningOrNight || Math.abs(wall.x - getCenterX(w)) < 460)) {
@@ -6222,8 +6245,8 @@ function buildBuilderTaskAssignments(
     : null;
 
   const byOrder = (a: ActiveBuilderTask, b: ActiveBuilderTask) => a.orderedAt - b.orderedAt || a.id - b.id;
-  const leftTasks = tasks.filter((tk) => tk.side === -1).sort(byOrder);
-  const rightTasks = tasks.filter((tk) => tk.side === 1).sort(byOrder);
+  const leftTasks = tasks.filter((tk) => tk.side === -1 || tk.kind === 'hall').sort(byOrder);
+  const rightTasks = tasks.filter((tk) => tk.side === 1 || tk.kind === 'hall').sort(byOrder);
 
   const activeBuilders = w.villagers
     .filter(
@@ -6249,8 +6272,8 @@ function buildBuilderTaskAssignments(
   ) => {
     if (builders.length === 0) return;
 
-    // 1. If the manually prioritized task is on this side, all builders on this side execute it first!
-    if (prioTask && prioTask.side === side) {
+    // 1. If the manually prioritized task is on this side (or the central Hall), all builders execute it first!
+    if (prioTask && (prioTask.side === side || prioTask.kind === 'hall')) {
       for (const b of builders) assignments.set(b.id, prioTask);
       return;
     }
@@ -6505,6 +6528,60 @@ function updateVillagers(w: WorldState, dt: number): void {
 
       const assigned = builderAssignments.get(v.id);
 
+      if (assigned?.kind === 'hall' && w.hall.underConstruction) {
+        v.state = 'working';
+        v.targetId = 0;
+        const targetLv = Math.max(w.hall.level + 1, w.hall.targetLevel ?? w.hall.level + 1);
+        const sideSign = v.side < 0 ? -1 : 1;
+        const standX = w.hall.x + sideSign * (16 + (v.id % 3) * 6);
+        if (moveToward(v, standX, 52, dt)) {
+          v.facing = w.hall.x >= v.x ? 1 : -1;
+          w.hall.buildProgress = (w.hall.buildProgress ?? 0) + dt * 0.12 * workMult;
+          if (v.actionTimer <= 0) {
+            v.actionTimer = 0.42;
+            const pal = getTierMaterialPalette(targetLv, w.hall.targetMaterialMetalId);
+            sound.playHammer(w.hall.x);
+            spawnBurst(w, w.hall.x + sideSign * 10, GROUND_Y - 22, 4, pal.chipColor, pal.chipKind, 30);
+          }
+          if ((w.hall.buildProgress ?? 0) >= 1) {
+            w.hall.underConstruction = false;
+            w.hall.buildProgress = 0;
+            w.hall.level = Math.min(MAX_KINGDOM_LEVEL, targetLv);
+            if (w.hall.targetMaterialMetalId) {
+              w.hall.materialMetalId = w.hall.targetMaterialMetalId;
+            }
+            w.hall.targetMaterialMetalId = null;
+            w.hall.targetLevel = w.hall.level;
+            clearPriorityIfMatches(w, 'hall', 0);
+            const builtPal = getTierMaterialPalette(w.hall.level, w.hall.materialMetalId);
+            sound.playBuildComplete(w.hall.x);
+            spawnBurst(w, w.hall.x, GROUND_Y - 30, 24, builtPal.glow, 'spark', 64);
+            if (w.hall.level === 2) {
+              for (const shop of w.shops) {
+                if (shop.kind === 'seed' || shop.kind === 'sword') shop.built = true;
+              }
+              showBanner(
+                w,
+                'REINO NV.2 — SALÃO DE MADEIRA',
+                'Fazendas, Sementes, Espadas e Banqueiro (2%/dia) liberados!',
+                w.crest.secondaryColor
+              );
+            } else {
+              const rate = getBankerDailyRatePct(w.hall.level);
+              showBanner(
+                w,
+                `REINO EVOLUÍDO PARA NV.${w.hall.level} (${builtPal.name.toUpperCase()})!`,
+                `Reino & cercas em ${builtPal.name} · Muros até Nv.${w.hall.level} · Banco ${rate}%/dia!`,
+                builtPal.trim
+              );
+            }
+            syncCurrentIslandProgress(w);
+            saveCampaign(w);
+          }
+        }
+        continue;
+      }
+
       if (assigned?.kind === 'wall') {
         const buildWall = w.walls.find((wall) => wall.id === assigned.id && wall.underConstruction);
         if (buildWall) {
@@ -6513,11 +6590,12 @@ function updateVillagers(w: WorldState, dt: number): void {
           const standX = buildWall.x - buildWall.side * (12 + (v.id % 3) * 3);
           if (moveToward(v, standX, 52, dt)) {
             v.facing = buildWall.side;
-            buildWall.buildProgress += dt * 0.34 * workMult;
+            buildWall.buildProgress += dt * 0.17 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
+              const wPal = getTierMaterialPalette(Math.max(1, buildWall.targetLevel || buildWall.level));
               sound.playHammer(buildWall.x);
-              spawnBurst(w, buildWall.x, GROUND_Y - 16, 4, '#c7935b', 'wood', 28);
+              spawnBurst(w, buildWall.x, GROUND_Y - 16, 4, wPal.chipColor, wPal.chipKind, 28);
             }
             if (buildWall.buildProgress >= 1) {
               buildWall.underConstruction = false;
@@ -6545,11 +6623,12 @@ function updateVillagers(w: WorldState, dt: number): void {
           const standX = buildTower.x - buildTower.side * (12 + (v.id % 3) * 3);
           if (moveToward(v, standX, 52, dt)) {
             v.facing = buildTower.side;
-            buildTower.buildProgress += dt * 0.3 * workMult;
+            buildTower.buildProgress += dt * 0.15 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
+              const tPal = getTierMaterialPalette(Math.max(1, buildTower.targetLevel || buildTower.level));
               sound.playHammer(buildTower.x);
-              spawnBurst(w, buildTower.x, GROUND_Y - 18, 4, '#c7935b', 'wood', 28);
+              spawnBurst(w, buildTower.x, GROUND_Y - 18, 4, tPal.chipColor, tPal.chipKind, 28);
             }
             if (buildTower.buildProgress >= 1) {
               buildTower.underConstruction = false;
@@ -6574,7 +6653,7 @@ function updateVillagers(w: WorldState, dt: number): void {
         const standX = w.forge.x - 12 + (v.id % 3) * 4;
         if (moveToward(v, standX, 52, dt)) {
           v.facing = w.forge.x >= v.x ? 1 : -1;
-          w.forge.buildProgress += dt * 0.28 * workMult;
+          w.forge.buildProgress += dt * 0.14 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.42;
             sound.playHammer(w.forge.x);
@@ -6607,7 +6686,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           const standX = wh.x - 12 + (v.id % 3) * 4;
           if (moveToward(v, standX, 52, dt)) {
             v.facing = wh.x >= v.x ? 1 : -1;
-            wh.buildProgress += dt * 0.28 * workMult;
+            wh.buildProgress += dt * 0.14 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
               sound.playHammer(wh.x);
@@ -6637,7 +6716,7 @@ function updateVillagers(w: WorldState, dt: number): void {
         v.targetId = 0;
         if (moveToward(v, w.boat.x - 16 + (v.id % 3) * 3, 52, dt)) {
           v.facing = 1;
-          w.boat.buildProgress += dt * 0.2 * workMult;
+          w.boat.buildProgress += dt * 0.1 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.4;
             sound.playHammer(w.boat.x);
@@ -6664,7 +6743,7 @@ function updateVillagers(w: WorldState, dt: number): void {
         v.targetId = 0;
         if (moveToward(v, w.dock.x - 14 + (v.id % 3) * 3, 52, dt)) {
           v.facing = 1;
-          w.dock.buildProgress += dt * 0.22 * workMult;
+          w.dock.buildProgress += dt * 0.11 * workMult;
           if (v.actionTimer <= 0) {
             v.actionTimer = 0.4;
             sound.playHammer(w.dock.x);
@@ -6692,7 +6771,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           v.targetId = buildFarm.id;
           if (moveToward(v, buildFarm.x - buildFarm.side * (10 + (v.id % 3) * 3), 50, dt)) {
             v.facing = buildFarm.side;
-            buildFarm.buildProgress += dt * 0.36 * workMult;
+            buildFarm.buildProgress += dt * 0.18 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.45;
               sound.playHammer(buildFarm.x);
@@ -6719,7 +6798,7 @@ function updateVillagers(w: WorldState, dt: number): void {
           const brewSide = buildBrew.x < getCenterX(w) ? -1 : 1;
           if (moveToward(v, buildBrew.x - brewSide * (12 + (v.id % 3) * 3), 50, dt)) {
             v.facing = brewSide;
-            buildBrew.breweryBuildProgress = (buildBrew.breweryBuildProgress ?? 0) + dt * 0.25 * workMult;
+            buildBrew.breweryBuildProgress = (buildBrew.breweryBuildProgress ?? 0) + dt * 0.125 * workMult;
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.45;
               sound.playHammer(buildBrew.x);

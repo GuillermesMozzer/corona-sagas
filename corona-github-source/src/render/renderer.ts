@@ -44,6 +44,7 @@ import {
   PRECIOUS_METALS,
   WEAPON_DEFS,
   getIslandMetalId,
+  getTierMaterialPalette,
 } from '../world/arsenal';
 import { ELDER_DEFS } from '../world/elders';
 import {
@@ -313,6 +314,7 @@ export class PixelRenderer {
     this.drawCamps(ctx, w, camX);
     this.drawChests(ctx, w, camX);
     this.drawPortals(ctx, w, camX);
+    this.drawBackgroundFences(ctx, w, camX, nightFactor);
     this.drawHall(ctx, w, camX);
     this.drawBanker(ctx, w, camX);
     this.drawForge(ctx, w, camX);
@@ -4088,24 +4090,253 @@ export class PixelRenderer {
     }
   }
 
+  private drawBackgroundFences(
+    ctx: CanvasRenderingContext2D,
+    w: WorldState,
+    camX: number,
+    nightFactor: number
+  ): void {
+    const lvl = w.hall.level;
+    const isBuilding = !!w.hall.underConstruction;
+    if (lvl < 1 && !isBuilding) return;
+
+    const cxWorld = w.hall.x;
+    // Dynamically respect the island's wall layout (works for both 5600px+ islands and legacy 2800px saves)
+    const innerWall = w.walls.find((wall) => wall.tier === 'inner');
+    const outerWall = w.walls.find((wall) => wall.tier === 'outer');
+    const innerSpan = innerWall ? Math.max(220, Math.abs(innerWall.x - cxWorld) - 14) : 396;
+    const outerSpan = outerWall ? Math.max(innerSpan + 80, Math.abs(outerWall.x - cxWorld) - 18) : 860;
+
+    const spanForLevel = (level: number): number => {
+      if (level <= 0) return 0;
+      if (level === 1) return Math.round(innerSpan * 0.34);
+      if (level === 2) return Math.round(innerSpan * 0.68);
+      if (level === 3) return innerSpan;
+      if (level === 4) return innerSpan;
+      // Lv 5..10 progressively expand a fortified backdrop past the inner wing toward outer walls
+      const extraFrac = Math.min(1, (level - 4) / 5);
+      return Math.round(innerSpan + (outerSpan - innerSpan) * extraFrac);
+    };
+
+    const heightForLevel = (level: number): number => {
+      if (level <= 1) return 10;
+      if (level === 2) return 14;
+      if (level === 3) return 17;
+      return Math.min(25, 18 + Math.floor((level - 3) * 1.1));
+    };
+
+    const drawFenceBand = (
+      span: number,
+      level: number,
+      pal: ReturnType<typeof getTierMaterialPalette>,
+      alpha = 1
+    ) => {
+      if (span <= 10 || level <= 0) return;
+      const leftWorld = cxWorld - span;
+      const rightWorld = cxWorld + span;
+      const leftSX = Math.max(-24, Math.round(leftWorld - camX));
+      const rightSX = Math.min(this.viewW + 24, Math.round(rightWorld - camX));
+      if (rightSX <= leftSX) return;
+
+      const h = heightForLevel(level);
+      const yTop = GROUND_Y - h;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+
+      if (level === 1) {
+        // Lv 1: Rustic wooden post-and-rail farmstead fence
+        const railY1 = GROUND_Y - 7;
+        const railY2 = GROUND_Y - 3;
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(leftSX, railY1, rightSX - leftSX, 2);
+        ctx.fillRect(leftSX, railY2, rightSX - leftSX, 2);
+        ctx.fillStyle = pal.body;
+        ctx.fillRect(leftSX, railY1, rightSX - leftSX, 1);
+
+        const firstPost = Math.floor(leftWorld / 14) * 14;
+        for (let wx = firstPost; wx <= rightWorld; wx += 14) {
+          if (wx < leftWorld) continue;
+          const px = Math.round(wx - camX);
+          if (px < -8 || px > this.viewW + 8) continue;
+          ctx.fillStyle = pal.dark;
+          ctx.fillRect(px - 1, yTop, 3, h);
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(px - 1, yTop, 2, h);
+          ctx.fillStyle = pal.light;
+          ctx.fillRect(px - 1, yTop, 1, 2);
+        }
+      } else if (level === 2) {
+        // Lv 2: Full timber palisade fence with pointed oak stakes & crossbeams
+        const firstStake = Math.floor(leftWorld / 6) * 6;
+        for (let wx = firstStake; wx <= rightWorld; wx += 6) {
+          if (wx < leftWorld) continue;
+          const px = Math.round(wx - camX);
+          if (px < -8 || px > this.viewW + 8) continue;
+          const jitter = Math.abs(Math.floor(wx / 6)) % 2;
+          const sh = h - jitter;
+          ctx.fillStyle = pal.dark;
+          ctx.fillRect(px, GROUND_Y - sh, 5, sh);
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(px + 1, GROUND_Y - sh, 3, sh);
+          ctx.fillStyle = pal.light;
+          ctx.fillRect(px + 2, GROUND_Y - sh - 2, 1, 2);
+        }
+        // Horizontal wooden crossbeams & golden nail rivets
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(leftSX, GROUND_Y - h + 4, rightSX - leftSX, 2);
+        ctx.fillRect(leftSX, GROUND_Y - 5, rightSX - leftSX, 2);
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(leftSX, GROUND_Y - h + 4, rightSX - leftSX, 1);
+
+        // Occasional banner posts along the wooden palisade
+        const firstPillar = Math.floor(leftWorld / 64) * 64;
+        for (let wx = firstPillar; wx <= rightWorld; wx += 64) {
+          if (wx < leftWorld || Math.abs(wx - cxWorld) < 52) continue;
+          const px = Math.round(wx - camX);
+          if (px < -10 || px > this.viewW + 10) continue;
+          ctx.fillStyle = pal.dark;
+          ctx.fillRect(px - 2, yTop - 4, 5, h + 4);
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(px - 2, yTop - 5, 5, 2);
+          ctx.fillStyle = w.crest.primaryColor;
+          ctx.fillRect(px - 1, yTop + 1, 3, 6);
+        }
+      } else {
+        // Lv 3..10: Fortified curtain fence/parapet in Stone & Iron or Infused Kingdom Ore!
+        // Subtle atmospheric depth wash so foreground structures pop cleanly
+        ctx.fillStyle = pal.dark;
+        ctx.fillRect(leftSX, yTop, rightSX - leftSX, h);
+        ctx.fillStyle = pal.body;
+        ctx.fillRect(leftSX, yTop + 1, rightSX - leftSX, h - 2);
+
+        // Masonry brick courses
+        ctx.fillStyle = pal.dark;
+        for (let rowY = yTop + 5; rowY < GROUND_Y - 2; rowY += 5) {
+          ctx.fillRect(leftSX, rowY, rightSX - leftSX, 1);
+        }
+
+        // Top parapet coping & ore/metal trim bands
+        ctx.fillStyle = pal.light;
+        ctx.fillRect(leftSX, yTop, rightSX - leftSX, 2);
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(leftSX, yTop + 3, rightSX - leftSX, 2);
+        if (pal.hasOreGlow) {
+          ctx.fillStyle = pal.glow;
+          ctx.fillRect(leftSX, yTop + 3, rightSX - leftSX, 1);
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(leftSX, GROUND_Y - 4, rightSX - leftSX, 1);
+        }
+
+        // Crenellations (merlons) along top edge
+        const merlonStep = 10;
+        const firstMerlon = Math.floor(leftWorld / merlonStep) * merlonStep;
+        for (let wx = firstMerlon; wx <= rightWorld - 4; wx += merlonStep) {
+          if (wx < leftWorld) continue;
+          const px = Math.round(wx - camX);
+          if (px < -10 || px > this.viewW + 10) continue;
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(px, yTop - 3, 6, 3);
+          ctx.fillStyle = pal.light;
+          ctx.fillRect(px, yTop - 3, 6, 1);
+          if (pal.hasOreGlow && Math.abs(Math.floor(wx / merlonStep)) % 3 === 0) {
+            ctx.fillStyle = pal.trim;
+            ctx.fillRect(px + 2, yTop - 2, 2, 1);
+          }
+        }
+
+        // Vertical fortified buttress piers + lanterns/runes every 56px
+        const pillarStep = 56;
+        const firstPier = Math.floor(leftWorld / pillarStep) * pillarStep;
+        for (let wx = firstPier; wx <= rightWorld; wx += pillarStep) {
+          if (wx < leftWorld || Math.abs(wx - cxWorld) < 56) continue;
+          const px = Math.round(wx - camX);
+          if (px < -12 || px > this.viewW + 12) continue;
+          ctx.fillStyle = pal.dark;
+          ctx.fillRect(px - 3, yTop - 5, 7, h + 5);
+          ctx.fillStyle = pal.body;
+          ctx.fillRect(px - 2, yTop - 4, 5, h + 4);
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(px - 3, yTop - 5, 7, 2);
+          if (pal.hasOreGlow) {
+            // Glowing infused ore rune inlay on pier
+            ctx.fillStyle = pal.glow;
+            ctx.fillRect(px - 1, yTop + 4, 3, 4);
+          }
+          // Warm or ore-tinted lantern atop pier (glows strongly at dusk/night)
+          if (nightFactor > 0.15 || level >= 4) {
+            const fl = Math.floor(w.elapsed * 7 + wx * 0.1) % 2;
+            ctx.fillStyle = pal.hasOreGlow ? pal.glow : '#ffae42';
+            ctx.fillRect(px - 1, yTop - 8 - fl, 3, 3 + fl);
+            if (nightFactor > 0.25) {
+              ctx.fillStyle = pal.hasOreGlow ? `${pal.trim}33` : 'rgba(255, 174, 66, 0.22)';
+              ctx.fillRect(px - 5, yTop - 11, 11, 9);
+            }
+          }
+        }
+      }
+
+      ctx.restore();
+    };
+
+    // 1. Render current Kingdom level's background fence in the Kingdom's material/ore palette
+    if (lvl >= 1) {
+      const curPal = getTierMaterialPalette(lvl, w.hall.materialMetalId);
+      drawFenceBand(spanForLevel(lvl), lvl, curPal, 0.9);
+    }
+
+    // 2. While the Kingdom is upgrading, animate rising new fence sections & wooden scaffolding!
+    if (isBuilding) {
+      const targetLv = Math.max(lvl + 1, w.hall.targetLevel ?? lvl + 1);
+      const prog = Math.max(0, Math.min(1, w.hall.buildProgress ?? 0));
+      const nextPal = getTierMaterialPalette(targetLv, w.hall.targetMaterialMetalId);
+      const curSpan = spanForLevel(lvl);
+      const nextSpan = spanForLevel(targetLv);
+      const activeSpan = Math.round(curSpan + (nextSpan - curSpan) * prog);
+
+      if (activeSpan > 14 && prog > 0.05) {
+        drawFenceBand(activeSpan, targetLv, nextPal, 0.35 + prog * 0.45);
+      }
+
+      // Timber scaffolding posts along the newly expanding stretch of background fence
+      const scaffSpan = Math.max(curSpan, nextSpan);
+      const leftWorld = cxWorld - scaffSpan;
+      const rightWorld = cxWorld + scaffSpan;
+      const scaffH = heightForLevel(targetLv) + 4;
+      const firstScaff = Math.floor(leftWorld / 36) * 36;
+      for (let wx = firstScaff; wx <= rightWorld; wx += 36) {
+        if (wx < leftWorld || Math.abs(wx - cxWorld) < 52) continue;
+        const px = Math.round(wx - camX);
+        if (px < -10 || px > this.viewW + 10) continue;
+        ctx.fillStyle = 'rgba(184, 138, 82, 0.72)';
+        ctx.fillRect(px - 1, GROUND_Y - scaffH, 2, scaffH);
+        ctx.fillRect(px - 5, GROUND_Y - Math.round(scaffH * 0.6), 10, 1);
+      }
+    }
+  }
+
   private drawHall(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
     const sx = Math.round(w.hall.x - camX);
-    if (sx < -95 || sx > this.viewW + 95) return;
+    if (sx < -110 || sx > this.viewW + 110) return;
 
     const lvl = w.hall.level;
+    const isBuilding = !!w.hall.underConstruction;
+    const prog = Math.max(0, Math.min(1, w.hall.buildProgress ?? 0));
+    const targetLv = Math.max(lvl + 1, w.hall.targetLevel ?? lvl + 1);
     const primary = w.crest.primaryColor;
     const secondary = w.crest.secondaryColor;
+    const pal = getTierMaterialPalette(lvl, w.hall.materialMetalId);
 
     if (lvl >= 1) {
       const wave = Math.round(Math.sin(w.elapsed * 4.5) * 1.5);
       const flagOffset = lvl >= 6 ? 48 : lvl >= 3 ? 42 : 36;
       for (const fx of [-flagOffset, flagOffset]) {
-        ctx.fillStyle = '#5e4633';
+        ctx.fillStyle = pal.hasMetalTrim ? pal.trim : '#5e4633';
         ctx.fillRect(sx + fx, GROUND_Y - 34, 2, 34);
         ctx.fillStyle = primary;
         ctx.fillRect(sx + fx + 2, GROUND_Y - 33, 12, 8);
         ctx.fillRect(sx + fx + 12, GROUND_Y - 33 + wave, 4, 7);
-        ctx.fillStyle = secondary;
+        ctx.fillStyle = pal.hasOreGlow ? pal.glow : secondary;
         ctx.fillRect(sx + fx + 2, GROUND_Y - 30, 12, 2);
         ctx.fillRect(sx + fx + 6, GROUND_Y - 33, 2, 8);
       }
@@ -4114,9 +4345,7 @@ export class PixelRenderer {
     if (lvl >= 2) {
       const hallW = Math.min(92, 54 + (lvl - 2) * 5);
       const hallH = Math.min(58, 30 + (lvl - 2) * 3.5);
-      const isStone = lvl >= 4;
-      const isIron = lvl >= 6;
-      const isAsgard = lvl >= 9;
+      const isAsgard = lvl >= 10;
 
       // Flanking Castle turrets from Lv 4+
       if (lvl >= 4) {
@@ -4124,32 +4353,51 @@ export class PixelRenderer {
         const turretW = 12;
         for (const side of [-1, 1]) {
           const tx = sx + side * Math.round(hallW / 2 + 2) - Math.floor(turretW / 2);
-          ctx.fillStyle = isIron ? '#455160' : '#5e6975';
+          ctx.fillStyle = pal.body;
           ctx.fillRect(tx, GROUND_Y - turretH, turretW, turretH);
-          ctx.fillStyle = isAsgard ? '#efc462' : '#2f3945';
+          ctx.fillStyle = pal.dark;
+          ctx.fillRect(tx, GROUND_Y - turretH, 2, turretH);
+          ctx.fillStyle = pal.trim;
           ctx.fillRect(tx - 1, GROUND_Y - turretH - 3, turretW + 2, 3);
           for (let cx = 0; cx < turretW; cx += 4) {
-            ctx.fillStyle = isIron ? '#617082' : '#7b8794';
+            ctx.fillStyle = pal.light;
             ctx.fillRect(tx + cx, GROUND_Y - turretH - 6, 3, 3);
           }
-          // Glowing turret window
-          ctx.fillStyle = isAsgard ? '#7ef5ff' : '#ffae42';
+          // Glowing turret window tinted by infused ore
+          ctx.fillStyle = pal.glow;
           ctx.fillRect(tx + 4, GROUND_Y - turretH + 7, 4, 5);
+          // Horizontal ore reinforcement band on turret
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(tx, GROUND_Y - Math.round(turretH * 0.45), turretW, 2);
         }
       }
 
-      // Main keep body
-      ctx.fillStyle = isAsgard ? '#4d586b' : isIron ? '#3d4754' : isStone ? '#56616e' : '#4f3827';
+      // Main keep body (colored by current Kingdom material / infused ore!)
+      ctx.fillStyle = pal.body;
       ctx.fillRect(sx - hallW / 2, GROUND_Y - hallH, hallW, hallH);
 
-      ctx.fillStyle = isStone ? '#333c47' : '#362419';
+      ctx.fillStyle = pal.dark;
       for (let bx = -hallW / 2 + 6; bx < hallW / 2; bx += 12) {
         ctx.fillRect(sx + bx, GROUND_Y - hallH, 2, hallH);
       }
 
+      // Metal / ore masonry bands on keep body from Lv 3+
+      if (pal.hasMetalTrim) {
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(sx - hallW / 2, GROUND_Y - Math.round(hallH * 0.42), hallW, 2);
+        if (pal.hasOreGlow) {
+          ctx.fillStyle = pal.glow;
+          ctx.fillRect(sx - hallW / 2, GROUND_Y - Math.round(hallH * 0.42), hallW, 1);
+          // Decorative vertical ore corner trims
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(sx - hallW / 2, GROUND_Y - hallH, 2, hallH);
+          ctx.fillRect(sx + hallW / 2 - 2, GROUND_Y - hallH, 2, hallH);
+        }
+      }
+
       // Roof / Spire
       const roofPeak = 16 + Math.min(18, (lvl - 2) * 2.5);
-      ctx.fillStyle = isAsgard ? '#26344a' : isIron ? '#242e3b' : lvl >= 3 ? '#2d3b4c' : '#3d464d';
+      ctx.fillStyle = pal.roof;
       ctx.beginPath();
       ctx.moveTo(sx - hallW / 2 - 6, GROUND_Y - hallH + 4);
       ctx.lineTo(sx, GROUND_Y - hallH - roofPeak);
@@ -4157,17 +4405,21 @@ export class PixelRenderer {
       ctx.closePath();
       ctx.fill();
 
-      ctx.fillStyle = isAsgard ? '#ffe066' : secondary;
+      ctx.fillStyle = pal.hasOreGlow ? pal.trim : secondary;
       ctx.fillRect(sx - hallW / 2 - 4, GROUND_Y - hallH + 3, hallW + 8, 2);
+      if (pal.hasOreGlow) {
+        ctx.fillStyle = pal.glow;
+        ctx.fillRect(sx - hallW / 2 - 4, GROUND_Y - hallH + 3, hallW + 8, 1);
+      }
 
-      // Snow or golden finial on roof peak
-      ctx.fillStyle = isAsgard ? '#ffe58a' : '#d4e6f2';
+      // Snow or ore finial on roof peak
+      ctx.fillStyle = pal.hasOreGlow ? pal.glow : '#d4e6f2';
       ctx.fillRect(sx - 6, GROUND_Y - hallH - roofPeak, 12, 3);
-      if (lvl === 10) {
-        ctx.fillStyle = '#ffe066';
-        ctx.fillRect(sx - 1, GROUND_Y - hallH - roofPeak - 8, 2, 8);
-        ctx.fillStyle = '#7ef5ff';
-        ctx.fillRect(sx - 2, GROUND_Y - hallH - roofPeak - 10, 4, 3);
+      if (lvl >= 6) {
+        ctx.fillStyle = pal.trim;
+        ctx.fillRect(sx - 1, GROUND_Y - hallH - roofPeak - (isAsgard ? 8 : 5), 2, isAsgard ? 8 : 5);
+        ctx.fillStyle = isAsgard ? '#7ef5ff' : pal.glow;
+        ctx.fillRect(sx - 2, GROUND_Y - hallH - roofPeak - (isAsgard ? 10 : 7), 4, 3);
       }
 
       // Banners & Emblem
@@ -4183,7 +4435,7 @@ export class PixelRenderer {
       // Warm castle entrance gate
       ctx.fillStyle = '#241710';
       ctx.fillRect(sx - 6, GROUND_Y - 16, 12, 16);
-      ctx.fillStyle = '#ffae42';
+      ctx.fillStyle = pal.hasOreGlow ? pal.glow : '#ffae42';
       ctx.fillRect(sx - 4, GROUND_Y - 13, 8, 13);
 
       if (lvl >= 3) {
@@ -4191,6 +4443,111 @@ export class PixelRenderer {
           drawShieldEmblem(ctx, w.crest, sx + ox, GROUND_Y - hallH + 11, 4.5);
         }
       }
+    }
+
+    // Animated Intermediate Upgrade Stage while Builders construct the next Kingdom level!
+    if (isBuilding) {
+      const nextPal = getTierMaterialPalette(targetLv, w.hall.targetMaterialMetalId);
+      const nextW = Math.min(92, 54 + Math.max(0, targetLv - 2) * 5);
+      const nextH = Math.min(58, 30 + Math.max(0, targetLv - 2) * 3.5);
+      const scaffHalfW = Math.round(nextW / 2 + 9);
+      const scaffTopY = GROUND_Y - nextH - 8;
+
+      // 1. Rising silhouette / masonry shell of the next Kingdom stage climbing with buildProgress
+      const riseH = Math.max(6, Math.round(nextH * prog));
+      ctx.save();
+      ctx.globalAlpha = 0.28 + prog * 0.42;
+      ctx.fillStyle = nextPal.body;
+      ctx.fillRect(sx - Math.round(nextW / 2), GROUND_Y - riseH, nextW, riseH);
+      ctx.fillStyle = nextPal.trim;
+      ctx.fillRect(sx - Math.round(nextW / 2), GROUND_Y - riseH, nextW, 2);
+      if (nextPal.hasOreGlow) {
+        ctx.fillStyle = nextPal.glow;
+        ctx.fillRect(sx - Math.round(nextW / 2), GROUND_Y - riseH, nextW, 1);
+      }
+      // Rising turret outlines for Lv 4+ upgrades
+      if (targetLv >= 4) {
+        const riseTurretH = Math.max(8, Math.round((nextH + 10) * prog));
+        for (const side of [-1, 1]) {
+          const tx = sx + side * Math.round(nextW / 2 + 2) - 6;
+          ctx.fillStyle = nextPal.body;
+          ctx.fillRect(tx, GROUND_Y - riseTurretH, 12, riseTurretH);
+          ctx.fillStyle = nextPal.trim;
+          ctx.fillRect(tx, GROUND_Y - riseTurretH, 12, 2);
+        }
+      }
+      ctx.restore();
+
+      // 2. Timber scaffolding frame (poles, plank walkways, cross-braces & builder ladder)
+      ctx.fillStyle = '#7a542f';
+      ctx.fillRect(sx - scaffHalfW, scaffTopY, 3, GROUND_Y - scaffTopY);
+      ctx.fillRect(sx + scaffHalfW - 3, scaffTopY, 3, GROUND_Y - scaffTopY);
+      ctx.fillRect(sx - Math.round(scaffHalfW * 0.48), scaffTopY + 6, 2, GROUND_Y - scaffTopY - 6);
+      ctx.fillRect(sx + Math.round(scaffHalfW * 0.48) - 2, scaffTopY + 6, 2, GROUND_Y - scaffTopY - 6);
+
+      // Horizontal scaffolding plank decks
+      const deck1Y = GROUND_Y - Math.round(nextH * 0.42);
+      const deck2Y = GROUND_Y - Math.round(nextH * 0.82);
+      ctx.fillStyle = '#c4955c';
+      ctx.fillRect(sx - scaffHalfW - 2, deck1Y, scaffHalfW * 2 + 4, 2);
+      ctx.fillRect(sx - scaffHalfW - 2, deck2Y, scaffHalfW * 2 + 4, 2);
+      ctx.fillStyle = '#8c6239';
+      ctx.fillRect(sx - scaffHalfW - 2, deck1Y + 2, scaffHalfW * 2 + 4, 1);
+      ctx.fillRect(sx - scaffHalfW - 2, deck2Y + 2, scaffHalfW * 2 + 4, 1);
+
+      // Builder wooden ladder on left side of scaffolding
+      const ladderX = sx - scaffHalfW + 5;
+      ctx.fillStyle = '#b0824a';
+      ctx.fillRect(ladderX, deck2Y, 1, GROUND_Y - deck2Y);
+      ctx.fillRect(ladderX + 5, deck2Y, 1, GROUND_Y - deck2Y);
+      for (let ry = deck2Y + 3; ry < GROUND_Y - 2; ry += 4) {
+        ctx.fillRect(ladderX + 1, ry, 4, 1);
+      }
+
+      // 3. Animated wooden crane boom & swinging pulley lifting a block of the new material!
+      const craneBaseX = sx + scaffHalfW - 2;
+      const craneTopY = scaffTopY - 12;
+      ctx.fillStyle = '#8a5f36';
+      ctx.fillRect(craneBaseX - 1, craneTopY, 3, 14);
+      ctx.fillRect(craneBaseX - 16, craneTopY, 18, 2);
+      ctx.fillStyle = '#d6b27c';
+      ctx.fillRect(craneBaseX - 14, craneTopY + 1, 14, 1);
+
+      const hoistSwing = Math.sin(w.elapsed * 3.4);
+      const ropeLen = 10 + Math.round((1 - prog) * 10 + hoistSwing * 3);
+      const ropeX = craneBaseX - 14 + Math.round(Math.sin(w.elapsed * 2.2));
+      ctx.fillStyle = '#e0c99d';
+      ctx.fillRect(ropeX, craneTopY + 2, 1, ropeLen);
+      // Hoisted stone/ore block suspended on the crane rope
+      ctx.fillStyle = nextPal.dark;
+      ctx.fillRect(ropeX - 3, craneTopY + 2 + ropeLen, 7, 5);
+      ctx.fillStyle = nextPal.trim;
+      ctx.fillRect(ropeX - 2, craneTopY + 3 + ropeLen, 5, 3);
+      if (nextPal.hasOreGlow) {
+        ctx.fillStyle = nextPal.glow;
+        ctx.fillRect(ropeX - 1, craneTopY + 3 + ropeLen, 3, 1);
+      }
+
+      // 4. Hammer-work shimmer pulses when builders are actively working at the Hall
+      const pulse = Math.sin(w.elapsed * 9);
+      if (pulse > 0.35) {
+        ctx.fillStyle = nextPal.glow;
+        ctx.fillRect(sx - Math.round(nextW * 0.25), GROUND_Y - riseH - 2, 3, 2);
+        ctx.fillRect(sx + Math.round(nextW * 0.2), GROUND_Y - riseH - 1, 2, 2);
+      }
+
+      // 5. Crisp construction progress bar above the Hall scaffolding
+      const barW = 44;
+      const barX = Math.round(sx - barW / 2);
+      const barY = scaffTopY - 16;
+      ctx.fillStyle = 'rgba(8, 12, 20, 0.88)';
+      ctx.fillRect(barX - 1, barY - 1, barW + 2, 6);
+      ctx.fillStyle = '#242e3b';
+      ctx.fillRect(barX, barY, barW, 4);
+      ctx.fillStyle = nextPal.trim;
+      ctx.fillRect(barX, barY, Math.round(barW * prog), 4);
+      ctx.fillStyle = nextPal.glow;
+      ctx.fillRect(barX, barY, Math.round(barW * prog), 1);
     }
 
     // Campfire pit
@@ -4523,11 +4880,9 @@ export class PixelRenderer {
         ctx.fillRect(sx + 3, GROUND_Y - 6, 2, 4);
       } else {
         const h = getTowerHeight(tw.level);
-        const isStone = tw.level >= 3;
-        const isIron = tw.level >= 6;
-        const isAsgard = tw.level >= 9;
-        const bodyCol = tw.hitFlash > 0 ? '#ffffff' : isAsgard ? '#5a687d' : isIron ? '#455160' : isStone ? '#6d7885' : '#6b492c';
-        const darkCol = tw.hitFlash > 0 ? '#e8e8e8' : isIron ? '#2d3642' : isStone ? '#4a5461' : '#4a301d';
+        const pal = getTierMaterialPalette(tw.level);
+        const bodyCol = tw.hitFlash > 0 ? '#ffffff' : pal.body;
+        const darkCol = tw.hitFlash > 0 ? '#e8e8e8' : pal.dark;
 
         // Support stilts / stone shaft
         ctx.fillStyle = bodyCol;
@@ -4536,8 +4891,17 @@ export class PixelRenderer {
         ctx.fillRect(sx - 7, GROUND_Y - h, 2, h);
         ctx.fillRect(sx + 5, GROUND_Y - h, 2, h);
 
+        if (pal.hasMetalTrim && tw.hitFlash <= 0) {
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(sx - 7, GROUND_Y - Math.floor(h * 0.48), 14, 2);
+          if (pal.hasOreGlow) {
+            ctx.fillStyle = pal.glow;
+            ctx.fillRect(sx - 7, GROUND_Y - Math.floor(h * 0.48), 14, 1);
+          }
+        }
+
         // Platform deck & parapet
-        ctx.fillStyle = isAsgard ? '#efc462' : darkCol;
+        ctx.fillStyle = pal.hasOreGlow ? pal.trim : darkCol;
         ctx.fillRect(sx - 10, GROUND_Y - h - 2, 20, 4);
         ctx.fillStyle = bodyCol;
         ctx.fillRect(sx - 10, GROUND_Y - h - 6, 3, 4);
@@ -4547,7 +4911,7 @@ export class PixelRenderer {
         if (tw.level >= 4) {
           ctx.fillStyle = w.crest.primaryColor;
           ctx.fillRect(sx - 10, GROUND_Y - h - 20, 20, 3);
-          ctx.fillStyle = isAsgard ? '#ffe066' : w.crest.secondaryColor;
+          ctx.fillStyle = pal.hasOreGlow ? pal.glow : w.crest.secondaryColor;
           ctx.fillRect(sx - 10, GROUND_Y - h - 18, 20, 1);
           ctx.fillStyle = darkCol;
           ctx.fillRect(sx - 9, GROUND_Y - h - 18, 2, 16);
@@ -6075,28 +6439,11 @@ export class PixelRenderer {
         ctx.fillStyle = '#75828f';
         ctx.fillRect(sx - 6, GROUND_Y - 6, 12, 3);
       } else {
+        // Walls strictly change material ONLY when upgraded individually (based on wall.level, never hall.level)
         const h = getWallHeight(wall.level);
-        const isStone = wall.level >= 3;
-        const isIron = wall.level >= 6;
-        const isAsgard = wall.level >= 9;
-        const baseColor =
-          wall.hitFlash > 0
-            ? '#ffffff'
-            : isAsgard
-              ? '#5d6b80'
-              : isIron
-                ? '#455160'
-                : isStone
-                  ? '#6d7885'
-                  : '#69472c';
-        const darkColor =
-          wall.hitFlash > 0
-            ? '#e8e8e8'
-            : isIron
-              ? '#2b3440'
-              : isStone
-                ? '#4a5461'
-                : '#4a301d';
+        const pal = getTierMaterialPalette(wall.level);
+        const baseColor = wall.hitFlash > 0 ? '#ffffff' : pal.body;
+        const darkColor = wall.hitFlash > 0 ? '#e8e8e8' : pal.dark;
 
         ctx.fillStyle = baseColor;
         ctx.fillRect(sx - 8, GROUND_Y - h, 16, h);
@@ -6104,23 +6451,31 @@ export class PixelRenderer {
         ctx.fillRect(sx - 8, GROUND_Y - h, 3, h);
         ctx.fillRect(sx + 1, GROUND_Y - h, 2, h);
 
-        if (isIron) {
-          ctx.fillStyle = isAsgard ? '#efc462' : '#96a8ba';
+        if (pal.hasMetalTrim && wall.hitFlash <= 0) {
+          ctx.fillStyle = pal.trim;
           ctx.fillRect(sx - 8, GROUND_Y - Math.floor(h * 0.3), 16, 2);
           ctx.fillRect(sx - 8, GROUND_Y - Math.floor(h * 0.72), 16, 2);
+          if (pal.hasOreGlow) {
+            ctx.fillStyle = pal.glow;
+            ctx.fillRect(sx - 8, GROUND_Y - Math.floor(h * 0.72), 16, 1);
+          }
         }
 
         ctx.fillStyle = baseColor;
         for (let px = -7; px <= 5; px += 4) {
           ctx.fillRect(sx + px, GROUND_Y - h - 4, 3, 4);
         }
+        if (pal.hasOreGlow && wall.hitFlash <= 0) {
+          ctx.fillStyle = pal.trim;
+          ctx.fillRect(sx - 7, GROUND_Y - h - 4, 15, 1);
+        }
 
         if (wall.level >= 2) {
           drawShieldEmblem(ctx, w.crest, sx, GROUND_Y - Math.floor(h * 0.54), 5.0);
           const fl = Math.floor(w.elapsed * 10 + wall.id) % 2;
-          ctx.fillStyle = isAsgard ? '#7ef5ff' : '#ff982b';
+          ctx.fillStyle = pal.hasOreGlow ? pal.trim : '#ff982b';
           ctx.fillRect(sx - 1, GROUND_Y - h - 7 - fl, 3, 4 + fl);
-          ctx.fillStyle = isAsgard ? '#e6feff' : '#fff099';
+          ctx.fillStyle = pal.hasOreGlow ? pal.glow : '#fff099';
           ctx.fillRect(sx, GROUND_Y - h - 6, 1, 2);
 
           // Pure visual wall materials & torch flame signify level without numeric badges
@@ -6136,6 +6491,7 @@ export class PixelRenderer {
       }
 
       if (wall.underConstruction) {
+        const nextPal = getTierMaterialPalette(Math.max(1, wall.targetLevel || wall.level + 1));
         ctx.fillStyle = 'rgba(196, 152, 92, 0.75)';
         ctx.fillRect(sx - 11, GROUND_Y - 22, 2, 22);
         ctx.fillRect(sx + 9, GROUND_Y - 22, 2, 22);
@@ -6143,7 +6499,7 @@ export class PixelRenderer {
 
         ctx.fillStyle = 'rgba(10,14,20,0.8)';
         ctx.fillRect(sx - 12, GROUND_Y - 29, 24, 4);
-        ctx.fillStyle = '#efc462';
+        ctx.fillStyle = nextPal.trim;
         ctx.fillRect(sx - 11, GROUND_Y - 28, Math.round(22 * wall.buildProgress), 2);
       }
     }
@@ -6207,7 +6563,7 @@ export class PixelRenderer {
 
     const prio = w.priorityTask;
     const registerTarget = (
-      kind: 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil',
+      kind: 'hall' | 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil',
       id: number,
       worldX: number,
       halfW: number,
@@ -6221,6 +6577,12 @@ export class PixelRenderer {
         this.drawPriorityDownArrow(ctx, w, sx, topY - 4);
       }
     };
+
+    if (w.hall.underConstruction) {
+      const targetLv = Math.max(w.hall.level + 1, w.hall.targetLevel ?? w.hall.level + 1);
+      const nextH = Math.min(58, 30 + Math.max(0, targetLv - 2) * 3.5);
+      registerTarget('hall', 0, w.hall.x, 42, Math.round(nextH + 24));
+    }
 
     for (const tr of w.trees) {
       if (tr.marked && !tr.chopped) {

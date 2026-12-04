@@ -324,7 +324,7 @@ export interface Villager {
 
 export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
 
-export type BuilderTaskKind = 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil';
+export type BuilderTaskKind = 'hall' | 'wall' | 'tower' | 'forge' | 'warehouse' | 'boat' | 'dock' | 'farm' | 'brewery' | 'rock' | 'tree' | 'mine' | 'yggdrasil';
 
 export interface PriorityTaskRef {
   kind: BuilderTaskKind;
@@ -400,6 +400,12 @@ export interface Hall {
   coinsPaid: number;
   taxTimer: number;
   storedTaxCoins: number; // Treasury coins deposited by workers & daily tribute!
+  underConstruction?: boolean;
+  buildProgress?: number; // 0..1 intermediate upgrade progress while builders work
+  targetLevel?: number; // Next level being constructed (2..10)
+  orderedAt?: number; // FIFO builder sequence stamp
+  materialMetalId?: PreciousMetalId | null; // Last ore/material infused into the Kingdom
+  targetMaterialMetalId?: PreciousMetalId | null; // Ore infused into the ongoing upgrade
 }
 
 export interface BankerState {
