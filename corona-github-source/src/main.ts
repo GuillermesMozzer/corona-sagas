@@ -116,7 +116,23 @@ import {
   triggerMountPower,
   withdrawFromBanker,
 } from './systems/simulation';
-import { getSeasonTransitionHudAlpha, type BuilderTaskKind, type CommandMode, type InputState, type ToolShopKind, type WorldState } from './types';
+import {
+  BUTTON_LEVEL_LABELS,
+  getButtonScale,
+  getButtonScaleLevel,
+  getCustomGroundRatio,
+  getGroundScreenY,
+  getSeasonTransitionHudAlpha,
+  MAX_BUTTON_LEVEL,
+  MIN_BUTTON_LEVEL,
+  setButtonScaleLevel,
+  setCustomGroundRatio,
+  type BuilderTaskKind,
+  type CommandMode,
+  type InputState,
+  type ToolShopKind,
+  type WorldState,
+} from './types';
 import { createInitialWorld, getSavedDifficulty, saveDayHalfMinutes, saveDifficulty } from './world/initWorld';
 import { ISLAND_DEFINITIONS } from './world/islands';
 
@@ -170,6 +186,20 @@ function setFontLevel(nextLevel: number): void {
     // Ignore storage write error
   }
   applyUiFontScale();
+  sound.playCoinDrop();
+  updateMenuUI();
+}
+
+function applyUiButtonScale(): void {
+  document.documentElement.style.setProperty('--ui-btn-scale', getButtonScale().toFixed(2));
+}
+applyUiButtonScale();
+
+function changeButtonSizeLevel(nextLevel: number): void {
+  const prev = getButtonScaleLevel();
+  const next = setButtonScaleLevel(nextLevel);
+  if (next === prev) return;
+  applyUiButtonScale();
   sound.playCoinDrop();
   updateMenuUI();
 }
@@ -340,6 +370,14 @@ const lblMicVol = document.getElementById('lbl-mic-vol');
 const btnZoomOut = document.getElementById('btn-zoom-out') as HTMLButtonElement | null;
 const btnZoomIn = document.getElementById('btn-zoom-in') as HTMLButtonElement | null;
 const valZoom = document.getElementById('val-zoom');
+const btnHorizonAdjust = document.getElementById('btn-horizon-adjust') as HTMLButtonElement | null;
+const btnHorizonReset = document.getElementById('btn-horizon-reset') as HTMLButtonElement | null;
+const badgeHorizon = document.getElementById('badge-horizon');
+const btnSizeDown = document.getElementById('btn-size-down') as HTMLButtonElement | null;
+const btnSizeUp = document.getElementById('btn-size-up') as HTMLButtonElement | null;
+const btnSizeBars = document.getElementById('btn-size-bars') as HTMLDivElement | null;
+const valBtnSize = document.getElementById('val-btn-size');
+const badgeBtnSize = document.getElementById('badge-btn-size');
 const btnFontDown = document.getElementById('btn-font-down') as HTMLButtonElement | null;
 const btnFontUp = document.getElementById('btn-font-up') as HTMLButtonElement | null;
 const fontSizeBars = document.getElementById('font-size-bars') as HTMLDivElement | null;
@@ -854,6 +892,23 @@ function renderFontSizeBars(
     pip.type = 'button';
     pip.className = `pixel-vol-pip${i <= currentLevel ? ' filled' : ''}`;
     pip.title = `Fonte Nível ${i}/${MAX_FONT_LEVEL} (${FONT_LEVEL_LABELS[i - 1]})`;
+    pip.addEventListener('click', () => onSelect(i));
+    container.appendChild(pip);
+  }
+}
+
+function renderButtonSizeBars(
+  container: HTMLDivElement | null,
+  currentLevel: number,
+  onSelect: (level: number) => void
+): void {
+  if (!container) return;
+  container.innerHTML = '';
+  for (let i = MIN_BUTTON_LEVEL; i <= MAX_BUTTON_LEVEL; i++) {
+    const pip = document.createElement('button');
+    pip.type = 'button';
+    pip.className = `pixel-vol-pip${i <= currentLevel ? ' filled' : ''}`;
+    pip.title = `Botões Nível ${i}/${MAX_BUTTON_LEVEL} (${BUTTON_LEVEL_LABELS[i - 1]})`;
     pip.addEventListener('click', () => onSelect(i));
     container.appendChild(pip);
   }
@@ -1495,8 +1550,24 @@ function updateMenuUI(): void {
     updateMenuUI();
   });
 
-  // Zoom & Font Size level indicators
+  // Zoom, Horizon Line, Button Size & Font Size indicators
   if (valZoom) valZoom.textContent = `${Math.round(targetZoom * 100)}%`;
+
+  const customRatio = getCustomGroundRatio(world.viewWidth, world.viewHeight);
+  if (badgeHorizon) {
+    badgeHorizon.textContent = customRatio !== null ? `${Math.round(customRatio * 100)}%` : 'Auto';
+    badgeHorizon.classList.toggle('on', customRatio !== null);
+  }
+
+  const btnLevel = getButtonScaleLevel();
+  if (valBtnSize) valBtnSize.textContent = `${btnLevel}/${MAX_BUTTON_LEVEL}`;
+  if (badgeBtnSize) {
+    badgeBtnSize.textContent = BUTTON_LEVEL_LABELS[btnLevel - 1] ?? 'Padrão';
+  }
+  renderButtonSizeBars(btnSizeBars, btnLevel, (lvl) => {
+    changeButtonSizeLevel(lvl);
+  });
+
   if (valFontSize) valFontSize.textContent = `${fontLevel}/${MAX_FONT_LEVEL}`;
   if (badgeFontSize) {
     badgeFontSize.textContent = FONT_LEVEL_LABELS[fontLevel - 1] ?? 'Padrão';
@@ -1542,7 +1613,47 @@ function updateMenuUI(): void {
   updateGoogleAuthUI();
 }
 
+let horizonDragPointerId: number | null = null;
+let horizonDragOffsetY = 0;
+
+function startHorizonAdjust(): void {
+  clearMovementInputs();
+  // Close menu drawer visually while keeping pausedByMenu intact so enemies don't attack while dragging!
+  menuOpen = false;
+  menuPanel?.classList.remove('open');
+  menuBackdrop?.classList.remove('open');
+  btnMenu?.classList.remove('open');
+  renderer.horizonAdjustActive = true;
+  renderer.horizonDragging = false;
+  horizonDragPointerId = null;
+  horizonDragOffsetY = 0;
+  sound.playCoinDrop();
+  canvas.focus();
+  updateMenuUI();
+}
+
+function finishHorizonAdjust(): void {
+  if (!renderer.horizonAdjustActive) return;
+  renderer.horizonAdjustActive = false;
+  renderer.horizonDragging = false;
+  horizonDragPointerId = null;
+  horizonDragOffsetY = 0;
+  if (pausedByMenu && world.mode === 'paused') {
+    world.mode = 'playing';
+    void flushCloudTelemetry(world, 'playing');
+  }
+  pausedByMenu = false;
+  sound.playBuildComplete();
+  updateMenuUI();
+  canvas.focus();
+}
+
 function setMenuOpen(open: boolean): void {
+  if (open && renderer.horizonAdjustActive) {
+    renderer.horizonAdjustActive = false;
+    renderer.horizonDragging = false;
+    horizonDragPointerId = null;
+  }
   menuOpen = open;
   menuPanel?.classList.toggle('open', open);
   menuBackdrop?.classList.toggle('open', open);
@@ -2205,6 +2316,32 @@ canvas.addEventListener('pointerdown', (e) => {
 
   const { lx, ly } = getLogicalCoords(e);
   const hitId = renderer.hitTest(lx, ly);
+
+  if (renderer.horizonAdjustActive) {
+    if (hitId === 'horizon_done') {
+      finishHorizonAdjust();
+      return;
+    }
+    if (hitId === 'horizon_reset') {
+      setCustomGroundRatio(world.viewWidth, world.viewHeight, null);
+      sound.playCoinDrop();
+      updateMenuUI();
+      return;
+    }
+    const curGroundY = getGroundScreenY(world.viewWidth, world.viewHeight);
+    horizonDragPointerId = e.pointerId;
+    horizonDragOffsetY = Math.abs(ly - curGroundY) <= 28 ? curGroundY - ly : 0;
+    renderer.horizonDragging = true;
+    const nextRatio = (ly + horizonDragOffsetY) / Math.max(1, world.viewHeight);
+    setCustomGroundRatio(world.viewWidth, world.viewHeight, nextRatio);
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    return;
+  }
+
   const promptKeyBeforeHit =
     hitId === 'prompt_coin_slot' || hitId === 'prompt_bank_withdraw'
       ? getPromptHoldKey(world.activePrompt)
@@ -2256,6 +2393,12 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (renderer.horizonAdjustActive && horizonDragPointerId === e.pointerId) {
+    const { ly } = getLogicalCoords(e);
+    const nextRatio = (ly + horizonDragOffsetY) / Math.max(1, world.viewHeight);
+    setCustomGroundRatio(world.viewWidth, world.viewHeight, nextRatio);
+    return;
+  }
   if (activePointerId !== e.pointerId || world.mode !== 'playing' || ptrMoveSide === 0) return;
   const { lx } = getLogicalCoords(e);
   const side: -1 | 1 = lx < world.viewWidth / 2 ? -1 : 1;
@@ -2266,6 +2409,11 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function releasePointer(e: PointerEvent): void {
+  if (horizonDragPointerId === e.pointerId) {
+    horizonDragPointerId = null;
+    renderer.horizonDragging = false;
+    updateMenuUI();
+  }
   if (coinHoldPointerId === e.pointerId) {
     coinHoldPointerId = null;
     coinHoldMode = 'none';
@@ -2429,6 +2577,24 @@ btnZoomOut?.addEventListener('click', () => {
 
 btnZoomIn?.addEventListener('click', () => {
   adjustCameraZoom(1);
+});
+
+btnHorizonAdjust?.addEventListener('click', () => {
+  startHorizonAdjust();
+});
+
+btnHorizonReset?.addEventListener('click', () => {
+  setCustomGroundRatio(world.viewWidth, world.viewHeight, null);
+  sound.playCoinDrop();
+  updateMenuUI();
+});
+
+btnSizeDown?.addEventListener('click', () => {
+  changeButtonSizeLevel(getButtonScaleLevel() - 1);
+});
+
+btnSizeUp?.addEventListener('click', () => {
+  changeButtonSizeLevel(getButtonScaleLevel() + 1);
 });
 
 btnFontDown?.addEventListener('click', () => {
@@ -3003,6 +3169,20 @@ window.addEventListener('keydown', (e) => {
   }
 
   sound.unlock();
+
+  if (renderer.horizonAdjustActive) {
+    if (code === 'Escape' || code === 'Enter') {
+      finishHorizonAdjust();
+      return;
+    }
+    if (code === 'ArrowUp' || code === 'ArrowDown') {
+      const curRatio = getGroundScreenY(world.viewWidth, world.viewHeight) / Math.max(1, world.viewHeight);
+      setCustomGroundRatio(world.viewWidth, world.viewHeight, curRatio + (code === 'ArrowUp' ? -0.02 : 0.02));
+      updateMenuUI();
+      return;
+    }
+    return;
+  }
 
   if (code === 'Escape') {
     if (isFullscreenActive()) {

@@ -21,7 +21,9 @@ import {
 } from '../storage/saveSystem';
 import {
   DIFFICULTY_CONFIGS,
+  getButtonScale,
   getCenterX,
+  getCustomGroundRatio,
   getGroundScreenY,
   getSeasonTransitionHudAlpha,
   getWorldWidth,
@@ -111,6 +113,8 @@ export class PixelRenderer {
   public selectedMapIsland = 1;
   public pendingDeleteSlot: number | null = null;
   public squareHudDrawer: 'none' | 'resources' | 'citizens' = 'none';
+  public horizonAdjustActive = false;
+  public horizonDragging = false;
   public charNameBoxRect: { x: number; y: number; w: number; h: number } | null = null;
 
   // Live responsive logical viewport dimensions (adapts to 100% of any device!)
@@ -379,7 +383,9 @@ export class PixelRenderer {
 
     // 5. Screen Overlays & HUD
     if (w.mode === 'login') {
-      this.drawLoginOverlay(ctx, w);
+      if (!this.horizonAdjustActive) {
+        this.drawLoginOverlay(ctx, w);
+      }
     } else {
       if (seasonHudAlpha > 0.02) {
         ctx.save();
@@ -403,8 +409,12 @@ export class PixelRenderer {
       if (w.mode === 'playing' && w.seasonTransition) {
         this.drawSeasonTransitionCarousel(ctx, w);
       }
-      if (w.mode === 'paused') this.drawPauseOverlay(ctx);
+      if (w.mode === 'paused' && !this.horizonAdjustActive) this.drawPauseOverlay(ctx);
       if (w.mode === 'gameover') this.drawGameOverOverlay(ctx, w);
+    }
+
+    if (this.horizonAdjustActive) {
+      this.drawHorizonAdjustOverlay(ctx, w);
     }
 
     // 6. Pixel-Art Feedback / Evaluation Modal (top-most layer)
@@ -8547,31 +8557,36 @@ export class PixelRenderer {
 
     // On square viewports, resources are folded behind a clean icon+chevron toggle (mutually exclusive with citizens!)
     const showResourcesRows = !isSquareHud || this.squareHudDrawer === 'resources';
+    const drawerBtnScale = Math.max(0.82, Math.min(1.42, getButtonScale()));
     if (isSquareHud && hasAnyResourceItem) {
       const openRes = this.squareHudDrawer === 'resources';
       const btnX = stackX - 2;
       const btnY = stackY - 9;
       const btnW = 24;
       const btnH = 14;
-      this.addHit('hud_toggle_resources', btnX - 3, btnY - 2, btnW + 8, btnH + 4);
+      const hitW = Math.round(btnW * drawerBtnScale);
+      const hitH = Math.round(btnH * drawerBtnScale);
+      this.addHit('hud_toggle_resources', btnX - 3, btnY - 2, hitW + 8, hitH + 4);
 
       ctx.save();
+      ctx.translate(btnX, btnY);
+      ctx.scale(drawerBtnScale, drawerBtnScale);
       ctx.fillStyle = openRes ? 'rgba(20, 34, 52, 0.88)' : 'rgba(10, 18, 30, 0.72)';
-      ctx.fillRect(btnX, btnY, btnW, btnH);
+      ctx.fillRect(0, 0, btnW, btnH);
       ctx.strokeStyle = anyResourceShaking
         ? '#ff7b7b'
         : openRes
           ? 'rgba(239, 196, 98, 0.78)'
           : 'rgba(154, 182, 208, 0.42)';
       ctx.lineWidth = 1;
-      ctx.strokeRect(btnX + 0.5, btnY + 0.5, btnW - 1, btnH - 1);
+      ctx.strokeRect(0.5, 0.5, btnW - 1, btnH - 1);
 
       // Miniature stacked wood + stone bundle icon
-      this.drawMaterialIcon(ctx, 'wood', btnX + 3, btnY + 2);
-      this.drawMaterialIcon(ctx, 'stone', btnX + 7, btnY + 6);
-      drawHudChevron(btnX + 16, btnY + 6, openRes, anyResourceShaking ? '#ff7b7b' : openRes ? '#ffe58a' : '#cde2f5');
+      this.drawMaterialIcon(ctx, 'wood', 3, 2);
+      this.drawMaterialIcon(ctx, 'stone', 7, 6);
+      drawHudChevron(16, 6, openRes, anyResourceShaking ? '#ff7b7b' : openRes ? '#ffe58a' : '#cde2f5');
       ctx.restore();
-      advanceStack(2);
+      advanceStack(Math.max(2, Math.round(hitH - 11)));
     }
 
     if (showResourcesRows) {
@@ -8760,18 +8775,22 @@ export class PixelRenderer {
         const btnY = stackY - 8;
         const btnW = 24;
         const btnH = 14;
-        this.addHit('hud_toggle_citizens', btnX - 3, btnY - 2, btnW + 8, btnH + 4);
+        const hitW = Math.round(btnW * drawerBtnScale);
+        const hitH = Math.round(btnH * drawerBtnScale);
+        this.addHit('hud_toggle_citizens', btnX - 3, btnY - 2, hitW + 8, hitH + 4);
 
         ctx.save();
+        ctx.translate(btnX, btnY);
+        ctx.scale(drawerBtnScale, drawerBtnScale);
         ctx.fillStyle = openCit ? 'rgba(20, 34, 52, 0.88)' : 'rgba(10, 18, 30, 0.72)';
-        ctx.fillRect(btnX, btnY, btnW, btnH);
+        ctx.fillRect(0, 0, btnW, btnH);
         ctx.strokeStyle = openCit ? 'rgba(132, 232, 255, 0.82)' : 'rgba(154, 182, 208, 0.42)';
         ctx.lineWidth = 1;
-        ctx.strokeRect(btnX + 0.5, btnY + 0.5, btnW - 1, btnH - 1);
-        drawThemedCitizenIcon(btnX + 4, btnY + 2);
-        drawHudChevron(btnX + 16, btnY + 6, openCit, openCit ? '#aef4ff' : '#cde2f5');
+        ctx.strokeRect(0.5, 0.5, btnW - 1, btnH - 1);
+        drawThemedCitizenIcon(4, 2);
+        drawHudChevron(16, 6, openCit, openCit ? '#aef4ff' : '#cde2f5');
         ctx.restore();
-        advanceStack(3);
+        advanceStack(Math.max(3, Math.round(hitH - 10)));
 
         if (openCit) {
           for (const u of unitItems) {
@@ -9103,17 +9122,43 @@ export class PixelRenderer {
       ctx.restore();
     }
 
+    const showActionButtons = w.mode === 'playing' || (w.mode === 'paused' && this.horizonAdjustActive);
+    const rawBtnScale = getButtonScale();
+    const isActionPortrait = this.viewH > this.viewW;
+    const baseActionSize = isSquareHud ? 34 : isActionPortrait ? 42 : 34;
+    const maxActionFitScale = Math.min(
+      (this.viewW * 0.62) / Math.max(1, baseActionSize * 2.12),
+      (this.viewH * 0.56) / Math.max(1, baseActionSize * (isSquareHud ? 2.15 : 1.35))
+    );
+    const actionBtnScale = Math.max(0.68, Math.min(rawBtnScale, maxActionFitScale));
+    const actionSize = Math.round(baseActionSize * actionBtnScale);
+    const actionBgR = Math.round(actionSize * 0.48);
+    const actionGap = Math.max(4, Math.round(4 * actionBtnScale));
+    const actionRightMargin = Math.max(6, Math.round((isSquareHud ? 8 : 10) * actionBtnScale));
+    const weaponBtnX = Math.round(this.viewW - actionRightMargin - actionBgR);
+    const mountBtnX = Math.round(weaponBtnX - actionBgR * 2 - actionGap);
+    const coinBaseR = 13;
+    const coinBtnR = Math.round(coinBaseR * actionBtnScale);
+    const coinBgR = coinBtnR + Math.max(2, Math.round(2 * actionBtnScale));
+    const coinBottomMargin = Math.max(6, Math.round(7 * actionBtnScale));
+    const coinBtnX = Math.round((mountBtnX + weaponBtnX) / 2);
+    const coinBtnY = Math.round(this.viewH - coinBottomMargin - coinBgR);
+    const actionBtnY = isSquareHud
+      ? Math.round(coinBtnY - coinBgR - actionGap - actionBgR)
+      : Math.round(this.viewH - (isActionPortrait ? 46 : 38) - actionBgR);
+
     // Clickable Mounted Elder Active Power Button ([G]) — NOT shown for Builder Elder (who activates by proximity!)
-    if (monarch.ridingElderId && monarch.ridingElderId !== 'builder_elder' && w.mode === 'playing') {
+    if (monarch.ridingElderId && monarch.ridingElderId !== 'builder_elder' && showActionButtons) {
       const ridingElder = (w.elders ?? []).find((e) => e.id === monarch.ridingElderId);
       const eDef = ELDER_DEFS[monarch.ridingElderId];
       const eCd = ridingElder?.activeCooldown ?? 0;
       const eReady = eCd <= 0;
-      const eBtnW = 38;
-      const eBtnH = 22;
-      const rightAnchor = isSquareHud ? this.viewW - 74 : this.viewW - 10;
+      const eScale = Math.max(0.75, Math.min(1.45, actionBtnScale));
+      const eBtnW = Math.round(38 * eScale);
+      const eBtnH = Math.round(22 * eScale);
+      const rightAnchor = isSquareHud ? mountBtnX - actionBgR - 6 : this.viewW - actionRightMargin;
       const bx = Math.round(rightAnchor - eBtnW);
-      const by = Math.round(this.viewH - 34);
+      const by = Math.round(this.viewH - eBtnH - 12);
 
       this.addHit('hud_elder_power', bx - 2, by - 2, eBtnW + 4, eBtnH + 4);
 
@@ -9125,57 +9170,59 @@ export class PixelRenderer {
       ctx.strokeRect(bx + 0.5, by + 0.5, eBtnW - 1, eBtnH - 1);
       if (eReady) {
         ctx.fillStyle = `${eDef.cloakColor}88`;
-        ctx.fillRect(bx + 1, by + 1, eBtnW - 2, 3);
+        ctx.fillRect(bx + 1, by + 1, eBtnW - 2, Math.max(3, Math.round(3 * eScale)));
       }
 
+      const eFontPx = (5.5 * eScale).toFixed(1);
       ctx.textAlign = 'center';
       ctx.fillStyle = eReady ? eDef.accentColor : '#7e91a6';
-      ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.fillText(eDef.powerShortTag.slice(0, 6), bx + Math.floor(eBtnW / 2), by + 10, eBtnW - 6);
+      ctx.font = `bold ${eFontPx}px "Silkscreen", monospace`;
+      ctx.fillText(eDef.powerShortTag.slice(0, 6), bx + Math.floor(eBtnW / 2), by + Math.round(10 * eScale), eBtnW - 6);
 
       ctx.fillStyle = eReady ? '#ffe58a' : '#9bb0c4';
-      ctx.font = 'bold 5.5px "Silkscreen", monospace';
-      ctx.fillText(eReady ? '[G] USAR' : `${Math.ceil(eCd)}s`, bx + Math.floor(eBtnW / 2), by + 18, eBtnW - 6);
+      ctx.font = `bold ${eFontPx}px "Silkscreen", monospace`;
+      ctx.fillText(eReady ? '[G] USAR' : `${Math.ceil(eCd)}s`, bx + Math.floor(eBtnW / 2), by + Math.round(18 * eScale), eBtnW - 6);
       ctx.textAlign = 'left';
       ctx.restore();
     }
 
     // Elevated Square Tactile Weapon Attack Button ([F]) above the bottom-right controls!
-    if (monarch.weapon && w.mode === 'playing') {
+    if (monarch.weapon && showActionButtons) {
       const wDef = WEAPON_DEFS[monarch.weapon];
       const cd = monarch.weaponCooldown ?? 0;
       const ready = cd <= 0;
-      const isPortrait = this.viewH > this.viewW;
-      const size = isSquareHud ? 34 : isPortrait ? 42 : 34;
+      const isPortrait = isActionPortrait;
+      const size = actionSize;
       const half = Math.floor(size / 2);
-      const jx = Math.round(this.viewW - (isSquareHud ? 24 : isPortrait ? 31 : 27));
-      const jy = Math.round(this.viewH - (isSquareHud ? 54 : isPortrait ? 66 : 54));
+      const jx = weaponBtnX;
+      const jy = actionBtnY;
       const bx = jx - half;
       const by = jy - half;
 
       // Generous thumb-friendly hit zone around the floating weapon icon
-      this.addHit('hud_weapon_power', bx - 6, by - 6, size + 12, size + 12);
+      this.addHit('hud_weapon_power', bx - 5, by - 5, size + 10, size + 10);
 
       ctx.save();
 
       // Subtle borderless translucent gray circular backdrop behind the weapon button
       ctx.fillStyle = 'rgba(142, 148, 156, 0.26)';
       ctx.beginPath();
-      ctx.arc(jx, jy, Math.round(size * 0.48), 0, Math.PI * 2);
+      ctx.arc(jx, jy, actionBgR, 0, Math.PI * 2);
       ctx.fill();
 
       // Clean horizontal cooldown progress bar beneath the weapon icon when recharging
       if (!ready && wDef.cooldown > 0) {
         const progress = Math.max(0, Math.min(1, 1 - cd / wDef.cooldown));
-        const barW = size - 12;
+        const barW = Math.max(12, size - Math.round(12 * actionBtnScale));
+        const barH = Math.max(2, Math.round(2.5 * actionBtnScale));
         ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(Math.round(jx - barW / 2), by + size - 4, barW, 2.5);
+        ctx.fillRect(Math.round(jx - barW / 2), by + size - barH - 2, barW, barH);
         ctx.fillStyle = '#9fd4ff';
-        ctx.fillRect(Math.round(jx - barW / 2), by + size - 4, Math.round(barW * progress), 2.5);
+        ctx.fillRect(Math.round(jx - barW / 2), by + size - barH - 2, Math.round(barW * progress), barH);
       }
 
       // Dynamic crisp 14x14 Pixel-Art Icon matching the currently equipped weapon
-      const pxS = isPortrait ? 1.8 : 1.5;
+      const pxS = (isPortrait ? 1.8 : 1.5) * actionBtnScale;
       const iconSpan = Math.round(14 * pxS);
       const sx = Math.round(jx - iconSpan / 2);
       const sy = Math.round(jy - iconSpan / 2);
@@ -9420,14 +9467,13 @@ export class PixelRenderer {
 
     // Floating Mount Buff Button ([Shift]) cleanly beside the Weapon Attack Button!
     // Each mount shows a representative 14x14 pixel-art icon for its unique buff (gallop, fire trail, flight, wolf bite, freeze, bear swipe, lightning).
-    if (w.mode === 'playing') {
+    if (showActionButtons) {
       const mDef = MOUNT_DEFS[monarch.mount] ?? MOUNT_DEFS.starter;
-      const isPortrait = this.viewH > this.viewW;
-      const size = isSquareHud ? 34 : isPortrait ? 42 : 34;
+      const isPortrait = isActionPortrait;
+      const size = actionSize;
       const half = Math.floor(size / 2);
-      const weaponJx = Math.round(this.viewW - (isSquareHud ? 24 : isPortrait ? 31 : 27));
-      const mx = weaponJx - (isSquareHud ? 36 : isPortrait ? 42 : 36);
-      const my = Math.round(this.viewH - (isSquareHud ? 54 : isPortrait ? 66 : 54));
+      const mx = mountBtnX;
+      const my = actionBtnY;
       const mbx = mx - half;
       const mby = my - half;
 
@@ -9438,34 +9484,36 @@ export class PixelRenderer {
         : mCd <= 0 && (monarch.mount !== 'wolf' || !monarch.exhausted) && (monarch.mount !== 'harpy' || monarch.flyTimer <= 0);
 
       // Generous thumb-friendly hit zone directly beside the weapon attack icon
-      this.addHit('hud_mount_power', mbx - 5, mby - 6, size + 10, size + 12);
+      this.addHit('hud_mount_power', mbx - 5, mby - 5, size + 10, size + 10);
 
       ctx.save();
 
       // Subtle borderless translucent gray circular backdrop behind the mount buff button
       ctx.fillStyle = 'rgba(142, 148, 156, 0.26)';
       ctx.beginPath();
-      ctx.arc(mx, my, Math.round(size * 0.48), 0, Math.PI * 2);
+      ctx.arc(mx, my, actionBgR, 0, Math.PI * 2);
       ctx.fill();
 
       // Cooldown or stamina bar beneath the mount buff icon
       if (isStarter && (monarch.stamina < 0.98 || monarch.exhausted)) {
-        const barW = size - 12;
+        const barW = Math.max(12, size - Math.round(12 * actionBtnScale));
+        const barH = Math.max(2, Math.round(2.5 * actionBtnScale));
         ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, barW, 2.5);
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - barH - 2, barW, barH);
         ctx.fillStyle = monarch.exhausted ? '#ff7b7b' : '#ffe58a';
-        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, Math.round(barW * Math.max(0, Math.min(1, monarch.stamina))), 2.5);
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - barH - 2, Math.round(barW * Math.max(0, Math.min(1, monarch.stamina))), barH);
       } else if (!isStarter && !mReady && mDef.powerCooldown > 0) {
         const progress = Math.max(0, Math.min(1, 1 - mCd / mDef.powerCooldown));
-        const barW = size - 12;
+        const barW = Math.max(12, size - Math.round(12 * actionBtnScale));
+        const barH = Math.max(2, Math.round(2.5 * actionBtnScale));
         ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
-        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, barW, 2.5);
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - barH - 2, barW, barH);
         ctx.fillStyle = mDef.accentColor;
-        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, Math.round(barW * progress), 2.5);
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - barH - 2, Math.round(barW * progress), barH);
       }
 
       // Dynamic crisp 14x14 Pixel-Art Icon representing the equipped mount's buff
-      const pxS = isPortrait ? 1.8 : 1.5;
+      const pxS = (isPortrait ? 1.8 : 1.5) * actionBtnScale;
       const iconSpan = Math.round(14 * pxS);
       const sx = Math.round(mx - iconSpan / 2);
       const sy = Math.round(my - iconSpan / 2);
@@ -9638,21 +9686,19 @@ export class PixelRenderer {
       ctx.restore();
     }
 
-    // Yellow Drop Coin Button (Square Screen): sits below Mount Buff (red) & Weapon (green),
+    // Yellow Drop Coin Button (Square Screen): sits below Mount Buff & Weapon,
     // and activates ONLY when an in-game coin/diamond-receiving asset prompt is active!
-    if (w.mode === 'playing' && isSquareHud) {
+    if (showActionButtons && isSquareHud) {
       const pr = w.activePrompt;
       const isCoinAssetActive = Boolean(
         pr && !pr.blockedReason && (pr.cost > 0 || pr.targetType === 'banker')
       );
       const isDiamondPay = pr?.currency === 'diamond';
       const canAffordOne = isDiamondPay ? monarch.diamonds > 0 : monarch.coins > 0;
-      const coinBtnX = Math.round(this.viewW - 40);
-      const coinBtnY = Math.round(this.viewH - 22);
-      const btnR = 13;
+      const btnR = coinBtnR;
 
       if (isCoinAssetActive) {
-        this.addHit('hud_drop_coin', coinBtnX - btnR - 5, coinBtnY - btnR - 5, (btnR + 5) * 2, (btnR + 5) * 2);
+        this.addHit('hud_drop_coin', coinBtnX - coinBgR - 4, coinBtnY - coinBgR - 4, (coinBgR + 4) * 2, (coinBgR + 4) * 2);
       }
 
       ctx.save();
@@ -9660,7 +9706,7 @@ export class PixelRenderer {
       // Subtle borderless translucent gray circular backdrop behind the drop coin button
       ctx.fillStyle = isCoinAssetActive ? 'rgba(142, 148, 156, 0.26)' : 'rgba(142, 148, 156, 0.15)';
       ctx.beginPath();
-      ctx.arc(coinBtnX, coinBtnY, btnR + 2, 0, Math.PI * 2);
+      ctx.arc(coinBtnX, coinBtnY, coinBgR, 0, Math.PI * 2);
       ctx.fill();
 
       if (!isCoinAssetActive) {
@@ -9672,7 +9718,8 @@ export class PixelRenderer {
       // Soft pulsing radial aura when an asset is actively ready to receive coins!
       if (isCoinAssetActive && canAffordOne) {
         const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 6.5);
-        const aura = ctx.createRadialGradient(coinBtnX, coinBtnY, 2, coinBtnX, coinBtnY, btnR + 6);
+        const auraR = btnR + Math.round(6 * actionBtnScale);
+        const aura = ctx.createRadialGradient(coinBtnX, coinBtnY, 2, coinBtnX, coinBtnY, auraR);
         aura.addColorStop(
           0,
           isDiamondPay
@@ -9681,67 +9728,71 @@ export class PixelRenderer {
         );
         aura.addColorStop(1, 'rgba(255, 224, 102, 0)');
         ctx.fillStyle = aura;
-        ctx.fillRect(coinBtnX - btnR - 6, coinBtnY - btnR - 6, (btnR + 6) * 2, (btnR + 6) * 2);
+        ctx.fillRect(coinBtnX - auraR, coinBtnY - auraR, auraR * 2, auraR * 2);
       }
 
-      // Crisp pixel-art Coin (or Diamond) + downward drop arrow
+      // Crisp pixel-art Coin (or Diamond) + downward drop arrow scaled smoothly around center
+      ctx.translate(coinBtnX, coinBtnY);
+      ctx.scale(actionBtnScale, actionBtnScale);
       if (isDiamondPay) {
         ctx.fillStyle = '#0e364a';
-        ctx.fillRect(coinBtnX - 7, coinBtnY - 7, 14, 10);
+        ctx.fillRect(-7, -7, 14, 10);
         ctx.fillStyle = '#5ee8ff';
-        ctx.fillRect(coinBtnX - 6, coinBtnY - 6, 12, 6);
-        ctx.fillRect(coinBtnX - 4, coinBtnY - 8, 8, 2);
-        ctx.fillRect(coinBtnX - 4, coinBtnY, 8, 2);
-        ctx.fillRect(coinBtnX - 2, coinBtnY + 2, 4, 2);
+        ctx.fillRect(-6, -6, 12, 6);
+        ctx.fillRect(-4, -8, 8, 2);
+        ctx.fillRect(-4, 0, 8, 2);
+        ctx.fillRect(-2, 2, 4, 2);
         ctx.fillStyle = '#d9fcff';
-        ctx.fillRect(coinBtnX - 3, coinBtnY - 5, 4, 3);
+        ctx.fillRect(-3, -5, 4, 3);
       } else {
         // Large crisp pixel Gold Coin
         ctx.fillStyle = '#5c3c08';
-        ctx.fillRect(coinBtnX - 6, coinBtnY - 8, 12, 14);
-        ctx.fillRect(coinBtnX - 8, coinBtnY - 6, 16, 10);
+        ctx.fillRect(-6, -8, 12, 14);
+        ctx.fillRect(-8, -6, 16, 10);
         ctx.fillStyle = '#e6ad2e';
-        ctx.fillRect(coinBtnX - 5, coinBtnY - 7, 10, 12);
-        ctx.fillRect(coinBtnX - 7, coinBtnY - 5, 14, 8);
+        ctx.fillRect(-5, -7, 10, 12);
+        ctx.fillRect(-7, -5, 14, 8);
         ctx.fillStyle = '#ffe570';
-        ctx.fillRect(coinBtnX - 4, coinBtnY - 6, 8, 9);
-        ctx.fillRect(coinBtnX - 6, coinBtnY - 4, 12, 6);
+        ctx.fillRect(-4, -6, 8, 9);
+        ctx.fillRect(-6, -4, 12, 6);
         // Inner stamped coin sheen
         ctx.fillStyle = '#fff9c4';
-        ctx.fillRect(coinBtnX - 3, coinBtnY - 5, 3, 4);
+        ctx.fillRect(-3, -5, 3, 4);
         ctx.fillStyle = '#c48314';
-        ctx.fillRect(coinBtnX, coinBtnY - 4, 2, 6);
+        ctx.fillRect(0, -4, 2, 6);
       }
 
       // Crisp downward drop chevron right below the coin when active
       if (isCoinAssetActive) {
         const dropBob = Math.round(Math.sin(w.elapsed * 7) * 1.2);
-        const ay = coinBtnY + 8 + dropBob;
+        const ay = 8 + dropBob;
         ctx.fillStyle = '#1a1104';
-        ctx.fillRect(coinBtnX - 4, ay, 9, 2);
-        ctx.fillRect(coinBtnX - 2, ay + 2, 5, 2);
-        ctx.fillRect(coinBtnX - 1, ay + 4, 3, 1);
+        ctx.fillRect(-4, ay, 9, 2);
+        ctx.fillRect(-2, ay + 2, 5, 2);
+        ctx.fillRect(-1, ay + 4, 3, 1);
         ctx.fillStyle = isDiamondPay ? '#9cf6ff' : '#fff08a';
-        ctx.fillRect(coinBtnX - 3, ay, 7, 1);
-        ctx.fillRect(coinBtnX - 2, ay + 1, 5, 1);
-        ctx.fillRect(coinBtnX - 1, ay + 2, 3, 1);
-        ctx.fillRect(coinBtnX, ay + 3, 1, 1);
+        ctx.fillRect(-3, ay, 7, 1);
+        ctx.fillRect(-2, ay + 1, 5, 1);
+        ctx.fillRect(-1, ay + 2, 3, 1);
+        ctx.fillRect(0, ay + 3, 1, 1);
       }
 
       ctx.restore();
     }
 
-    // Bottom-Right Blue Pixel Button to Summon / Recall the Guiding Spirit!
+    // Bottom-Left Blue Pixel Button to Summon / Recall the Guiding Spirit!
     // When passing near a component with a NEW unseen hint, the ghost button animates & grows slightly larger!
-    if (w.mode === 'playing') {
+    const spiritBtnScale = actionBtnScale;
+    let spiritClearLeft = 38;
+    if (showActionButtons) {
       const sBtn = getSpiritButtonScreenPos(this.viewW, this.viewH);
       const isSpiritOut =
         Boolean(w.tutorial?.active && !w.tutorial.returningToButton) ||
         Boolean(w.spiritAdvisor && (w.spiritAdvisor.phase === 'active' || w.spiritAdvisor.phase === 'emerging'));
       const hasNewHint = !isSpiritOut && Boolean(w.spiritAdvisor?.nearbyNewHint);
       const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * (hasNewHint ? 7.4 : 3.8));
-      const scale = hasNewHint ? 1.15 + pulse * 0.13 : 1.0;
-      const bounceY = hasNewHint ? -Math.round(Math.abs(Math.sin(w.elapsed * 6.2)) * 2.5) : 0;
+      const scale = (hasNewHint ? 1.15 + pulse * 0.13 : 1.0) * spiritBtnScale;
+      const bounceY = hasNewHint ? -Math.round(Math.abs(Math.sin(w.elapsed * 6.2)) * 2.5 * spiritBtnScale) : 0;
 
       const bw = Math.round(22 * scale);
       const bh = Math.round(22 * scale);
@@ -9749,10 +9800,11 @@ export class PixelRenderer {
       const cyBtn = sBtn.y + bounceY;
       const bx = Math.round(cxBtn - bw / 2);
       const by = Math.round(cyBtn - bh / 2);
+      spiritClearLeft = Math.max(38, bx + bw + 8);
 
       ctx.save();
       // Ethereal radial glow behind summon button (brighter gold-cyan callout when a new hint is ready!)
-      const auraR = hasNewHint ? 22 + Math.round(pulse * 4) : 17;
+      const auraR = Math.round((hasNewHint ? 22 + Math.round(pulse * 4) : 17) * spiritBtnScale);
       const aura = ctx.createRadialGradient(cxBtn, cyBtn, 2, cxBtn, cyBtn, auraR);
       if (hasNewHint) {
         aura.addColorStop(0, `rgba(255, 229, 138, ${(0.52 + pulse * 0.25).toFixed(2)})`);
@@ -9776,18 +9828,22 @@ export class PixelRenderer {
 
       if (isSpiritOut) {
         // Open cyan portal vortex + tiny recall cross when Spirit is currently out advising
+        const inset = Math.max(3, Math.round(4 * spiritBtnScale));
         ctx.fillStyle = 'rgba(110, 238, 255, 0.26)';
-        ctx.fillRect(bx + 4, by + 4, bw - 8, bh - 8);
+        ctx.fillRect(bx + inset, by + inset, bw - inset * 2, bh - inset * 2);
         ctx.fillStyle = '#c8fbff';
-        ctx.font = 'bold 9px "Silkscreen", monospace';
+        ctx.font = `bold ${(9 * spiritBtnScale).toFixed(1)}px "Silkscreen", monospace`;
         ctx.textAlign = 'center';
-        ctx.fillText('✕', cxBtn, cyBtn + 3.5);
+        ctx.fillText('✕', cxBtn, cyBtn + Math.round(3.5 * spiritBtnScale));
         ctx.textAlign = 'left';
       } else {
         // Cute glowing miniature pixel Spirit resting inside the blue button (excited & slightly larger on new hint!)
         const bob = hasNewHint ? Math.round(Math.sin(w.elapsed * 9) * 1.6) : Math.round(Math.sin(w.elapsed * 3.2));
-        const gx = cxBtn;
-        const gy = cyBtn + 2 + bob;
+        ctx.save();
+        ctx.translate(cxBtn, cyBtn);
+        ctx.scale(spiritBtnScale, spiritBtnScale);
+        const gx = 0;
+        const gy = 2 + bob;
         // Mini crown
         ctx.fillStyle = hasNewHint ? '#ffe58a' : '#a8f8ff';
         ctx.fillRect(gx - 3, gy - 8, 6, 1);
@@ -9813,6 +9869,7 @@ export class PixelRenderer {
         ctx.fillRect(gx - 3, gy + 2, 2, 2);
         ctx.fillRect(gx, gy + 2, 2, 3);
         ctx.fillRect(gx + 2, gy + 2, 2, 1);
+        ctx.restore();
 
         // Golden '!' callout badge on top-right corner when a new component hint is available!
         if (hasNewHint) {
@@ -9833,8 +9890,9 @@ export class PixelRenderer {
     }
 
     // Horizontal Minimap bar preserved along bottom of fjord water (clear of bottom-left spirit button)
-    const mapW = Math.min(160, Math.max(80, this.viewW - 76));
-    const mapX = Math.round((this.viewW - mapW) / 2);
+    const mapMaxAvail = Math.max(64, this.viewW - spiritClearLeft * 2);
+    const mapW = Math.min(160, Math.min(mapMaxAvail, Math.max(76, this.viewW - 76)));
+    const mapX = Math.max(spiritClearLeft, Math.round((this.viewW - mapW) / 2));
     const mapY = this.viewH - 10;
     ctx.fillStyle = 'rgba(6, 12, 20, 0.62)';
     ctx.fillRect(mapX, mapY, mapW, 4);
@@ -9864,6 +9922,109 @@ export class PixelRenderer {
     }
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(toMapX(monarch.x) - 1, mapY - 1, 2, 6);
+  }
+
+  private drawHorizonAdjustOverlay(ctx: CanvasRenderingContext2D, w: WorldState): void {
+    const gy = this.groundScreenY;
+    const pct = Math.round((gy / Math.max(1, this.viewH)) * 100);
+    const isCustom = getCustomGroundRatio(this.viewW, this.viewH) !== null;
+    const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 5.2);
+
+    ctx.save();
+
+    // Subtle soft glow band along the horizon line so it stands out on sky, snow, grass, or night water
+    ctx.fillStyle = this.horizonDragging
+      ? 'rgba(255, 118, 224, 0.28)'
+      : `rgba(255, 118, 224, ${(0.14 + pulse * 0.08).toFixed(2)})`;
+    ctx.fillRect(0, gy - 3, this.viewW, 7);
+
+    // Crisp dark contrast backing + vivid pink/magenta horizontal guide line across full width
+    ctx.fillStyle = 'rgba(12, 8, 22, 0.8)';
+    ctx.fillRect(0, gy - 1, this.viewW, 3);
+    ctx.fillStyle = this.horizonDragging ? '#fff0a8' : '#ff6be6';
+    ctx.fillRect(0, gy, this.viewW, 1.5);
+
+    // Subtle left/right vertical drag chevrons at screen margins
+    const edgeChev = (ex: number) => {
+      ctx.fillStyle = this.horizonDragging ? '#ffe58a' : '#ff9cf0';
+      ctx.fillRect(ex - 2, gy - 7, 5, 1);
+      ctx.fillRect(ex - 1, gy - 8, 3, 1);
+      ctx.fillRect(ex, gy - 9, 1, 1);
+      ctx.fillRect(ex - 2, gy + 7, 5, 1);
+      ctx.fillRect(ex - 1, gy + 8, 3, 1);
+      ctx.fillRect(ex, gy + 9, 1, 1);
+    };
+    edgeChev(12);
+    edgeChev(this.viewW - 12);
+
+    // Centered draggable pill handle directly on the horizon line
+    const handleText = `▲  LINHA DO CHÃO · ${pct}%${isCustom ? '' : ' (AUTO)'}  ▼`;
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
+    const textW = Math.ceil(ctx.measureText(handleText).width);
+    const pillW = Math.min(this.viewW - 28, textW + 18);
+    const pillH = 18;
+    const pillX = Math.round((this.viewW - pillW) / 2);
+    const pillY = Math.round(gy - pillH / 2);
+
+    ctx.fillStyle = this.horizonDragging ? 'rgba(42, 24, 52, 0.96)' : 'rgba(12, 18, 32, 0.92)';
+    ctx.fillRect(pillX, pillY, pillW, pillH);
+    ctx.strokeStyle = this.horizonDragging ? '#ffe58a' : '#ff6be6';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pillX + 0.5, pillY + 0.5, pillW - 1, pillH - 1);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = this.horizonDragging ? '#fff3b8' : '#ffd6f8';
+    ctx.fillText(handleText, Math.round(this.viewW / 2), pillY + 11.5, pillW - 8);
+
+    // Compact action bar positioned cleanly away from the horizon line (top or bottom)
+    const placeBarAtTop = gy > this.viewH * 0.48;
+    const barW = Math.min(this.viewW - 24, 196);
+    const barH = 38;
+    const barX = Math.round((this.viewW - barW) / 2);
+    const barY = placeBarAtTop ? 12 : Math.max(12, this.viewH - barH - 18);
+
+    ctx.fillStyle = 'rgba(10, 17, 30, 0.92)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.strokeStyle = '#efc462';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+
+    ctx.fillStyle = '#c8dff5';
+    ctx.font = 'bold 5.6px "Silkscreen", monospace';
+    ctx.fillText('ARRASTE A TELA PARA AJUSTAR A ALTURA', Math.round(this.viewW / 2), barY + 11, barW - 10);
+
+    const innerGap = 6;
+    const btnY = barY + 16;
+    const btnH = 17;
+    const resetW = Math.round((barW - 14 - innerGap) * 0.44);
+    const doneW = barW - 14 - innerGap - resetW;
+    const resetX = barX + 7;
+    const doneX = resetX + resetW + innerGap;
+
+    // Reset button
+    ctx.fillStyle = '#16263d';
+    ctx.fillRect(resetX, btnY, resetW, btnH);
+    ctx.strokeStyle = '#6b89a8';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(resetX + 0.5, btnY + 0.5, resetW - 1, btnH - 1);
+    ctx.fillStyle = '#d8ecff';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
+    ctx.fillText('↺ PADRÃO', Math.round(resetX + resetW / 2), btnY + 11, resetW - 6);
+    this.addHit('horizon_reset', resetX - 2, btnY - 2, resetW + 4, btnH + 4);
+
+    // Done button
+    ctx.fillStyle = '#183d26';
+    ctx.fillRect(doneX, btnY, doneW, btnH);
+    ctx.strokeStyle = '#6fe87b';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(doneX + 0.5, btnY + 0.5, doneW - 1, btnH - 1);
+    ctx.fillStyle = '#b8ffbf';
+    ctx.font = 'bold 6.2px "Silkscreen", monospace';
+    ctx.fillText('✓ CONCLUIR', Math.round(doneX + doneW / 2), btnY + 11, doneW - 6);
+    this.addHit('horizon_done', doneX - 2, btnY - 2, doneW + 4, btnH + 4);
+
+    ctx.textAlign = 'left';
+    ctx.restore();
   }
 
   private drawTutorialSpirit(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {

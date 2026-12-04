@@ -6,12 +6,75 @@ export const WATER_Y = 216;
 // Exact rendered logical height of the mounted Monarch (horse hooves at y=0 to crown top at y=-30)
 export const MONARCH_MOUNTED_HEIGHT = 30;
 
+export type ViewportOrientation = 'portrait' | 'square' | 'landscape';
+
 export function isSquareViewport(viewWidth: number, viewHeight: number): boolean {
   const aspect = viewWidth / Math.max(1, viewHeight);
   return aspect >= 0.78 && aspect <= 1.38;
 }
 
-export function getGroundScreenY(viewWidth: number, viewHeight: number): number {
+export function getViewportOrientation(viewWidth: number, viewHeight: number): ViewportOrientation {
+  if (isSquareViewport(viewWidth, viewHeight)) return 'square';
+  return viewHeight > viewWidth ? 'portrait' : 'landscape';
+}
+
+export const MIN_GROUND_RATIO = 0.34;
+export const MAX_GROUND_RATIO = 0.88;
+const GROUND_RATIO_STORAGE_KEY = 'corona_ground_ratio_v1';
+
+let customGroundRatios: Partial<Record<ViewportOrientation, number>> = {};
+
+function loadCustomGroundRatios(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    const raw = window.localStorage.getItem(GROUND_RATIO_STORAGE_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    const next: Partial<Record<ViewportOrientation, number>> = {};
+    (['portrait', 'square', 'landscape'] as const).forEach((k) => {
+      const v = Number(parsed[k]);
+      if (Number.isFinite(v) && v >= MIN_GROUND_RATIO && v <= MAX_GROUND_RATIO) {
+        next[k] = v;
+      }
+    });
+    customGroundRatios = next;
+  } catch {
+    // Ignore storage read errors
+  }
+}
+loadCustomGroundRatios();
+
+function saveCustomGroundRatios(): void {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return;
+    if (Object.keys(customGroundRatios).length === 0) {
+      window.localStorage.removeItem(GROUND_RATIO_STORAGE_KEY);
+    } else {
+      window.localStorage.setItem(GROUND_RATIO_STORAGE_KEY, JSON.stringify(customGroundRatios));
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+}
+
+export function getCustomGroundRatio(viewWidth: number, viewHeight: number): number | null {
+  const orient = getViewportOrientation(viewWidth, viewHeight);
+  const val = customGroundRatios[orient];
+  return typeof val === 'number' && Number.isFinite(val) ? val : null;
+}
+
+export function setCustomGroundRatio(viewWidth: number, viewHeight: number, ratio: number | null): void {
+  const orient = getViewportOrientation(viewWidth, viewHeight);
+  if (ratio === null || !Number.isFinite(ratio)) {
+    delete customGroundRatios[orient];
+  } else {
+    const clamped = Math.max(MIN_GROUND_RATIO, Math.min(MAX_GROUND_RATIO, Math.round(ratio * 1000) / 1000));
+    customGroundRatios[orient] = clamped;
+  }
+  saveCustomGroundRatios();
+}
+
+export function getDefaultGroundScreenY(viewWidth: number, viewHeight: number): number {
   // On square / near-square screens, keep the ground line cleanly above the bottom-right action buttons!
   if (isSquareViewport(viewWidth, viewHeight)) {
     return Math.min(Math.round(viewHeight * 0.7), viewHeight - 76);
@@ -22,6 +85,63 @@ export function getGroundScreenY(viewWidth: number, viewHeight: number): number 
     return Math.min(Math.round(viewHeight * 0.718), viewHeight - 92);
   }
   return Math.round(viewHeight * 0.778);
+}
+
+export function getGroundScreenY(viewWidth: number, viewHeight: number): number {
+  const custom = getCustomGroundRatio(viewWidth, viewHeight);
+  if (custom !== null) {
+    return Math.round(viewHeight * custom);
+  }
+  return getDefaultGroundScreenY(viewWidth, viewHeight);
+}
+
+// =========================================================================
+// CUSTOM HUD BUTTON SIZE (Levels 1..5: Pequeno -> Super Grande)
+// =========================================================================
+export const MIN_BUTTON_LEVEL = 1;
+export const MAX_BUTTON_LEVEL = 5;
+export const DEFAULT_BUTTON_LEVEL = 2;
+export const BUTTON_SCALES = [0.74, 1.0, 1.24, 1.48, 1.74] as const;
+export const BUTTON_LEVEL_LABELS = ['Pequeno', 'Padrão', 'Médio', 'Grande', 'Super Grande'] as const;
+const BUTTON_LEVEL_STORAGE_KEY = 'corona_button_level_v1';
+
+function loadSavedButtonLevel(): number {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return DEFAULT_BUTTON_LEVEL;
+    const raw = window.localStorage.getItem(BUTTON_LEVEL_STORAGE_KEY);
+    if (raw) {
+      const parsed = Math.round(Number(raw));
+      if (Number.isFinite(parsed) && parsed >= MIN_BUTTON_LEVEL && parsed <= MAX_BUTTON_LEVEL) {
+        return parsed;
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return DEFAULT_BUTTON_LEVEL;
+}
+
+let buttonScaleLevel = loadSavedButtonLevel();
+
+export function getButtonScaleLevel(): number {
+  return buttonScaleLevel;
+}
+
+export function getButtonScale(): number {
+  return BUTTON_SCALES[buttonScaleLevel - 1] ?? BUTTON_SCALES[DEFAULT_BUTTON_LEVEL - 1];
+}
+
+export function setButtonScaleLevel(nextLevel: number): number {
+  const clamped = Math.max(MIN_BUTTON_LEVEL, Math.min(MAX_BUTTON_LEVEL, Math.round(nextLevel)));
+  buttonScaleLevel = clamped;
+  try {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      window.localStorage.setItem(BUTTON_LEVEL_STORAGE_KEY, String(buttonScaleLevel));
+    }
+  } catch {
+    // Ignore storage write errors
+  }
+  return buttonScaleLevel;
 }
 export const WORLD_WIDTH = 5600;
 export const CENTER_X = 2800;

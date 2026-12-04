@@ -58,15 +58,15 @@
       top: max(8px, env(safe-area-inset-top));
       right: max(8px, env(safe-area-inset-right));
       z-index: 30;
-      height: 36px;
-      width: 38px;
+      height: calc(36px * var(--ui-btn-scale, 1));
+      width: calc(38px * var(--ui-btn-scale, 1));
       padding: 0;
       background: #0c1524;
       border: 2px solid #efc462;
       border-radius: 0;
       color: #ffe58a;
       font-family: 'Silkscreen', 'Chakra Petch', ui-monospace, monospace;
-      font-size: 18px;
+      font-size: calc(18px * var(--ui-btn-scale, 1));
       font-weight: 700;
       line-height: 1;
       display: flex;
@@ -92,11 +92,11 @@
     /* Quick Fullscreen Button directly below Menu button */
     #btn-fullscreen-quick {
       position: fixed;
-      top: calc(max(8px, env(safe-area-inset-top)) + 42px);
+      top: calc(max(8px, env(safe-area-inset-top)) + calc(42px * var(--ui-btn-scale, 1)));
       right: max(8px, env(safe-area-inset-right));
       z-index: 28;
-      height: 34px;
-      width: 38px;
+      height: calc(34px * var(--ui-btn-scale, 1));
+      width: calc(38px * var(--ui-btn-scale, 1));
       padding: 0;
       background: #0c1524;
       border: 2px solid #efc462;
@@ -110,8 +110,8 @@
       transition: transform 0.08s steps(2), background 0.1s;
     }
     #btn-fullscreen-quick svg {
-      width: 17px;
-      height: 17px;
+      width: calc(17px * var(--ui-btn-scale, 1));
+      height: calc(17px * var(--ui-btn-scale, 1));
       image-rendering: pixelated;
       pointer-events: none;
     }
@@ -141,20 +141,20 @@
     /* Gameplay Co-op Quick Rail cleanly below Fullscreen button */
     #coop-quick-rail {
       position: fixed;
-      top: calc(max(8px, env(safe-area-inset-top)) + 82px);
+      top: calc(max(8px, env(safe-area-inset-top)) + calc(82px * var(--ui-btn-scale, 1)));
       right: max(8px, env(safe-area-inset-right));
       z-index: 26;
       display: none;
       flex-direction: column;
-      gap: 6px;
+      gap: calc(6px * var(--ui-btn-scale, 1));
     }
     #coop-quick-rail.visible {
       display: flex;
     }
     .rail-pixel-btn {
       position: relative;
-      width: 38px;
-      height: 34px;
+      width: calc(38px * var(--ui-btn-scale, 1));
+      height: calc(34px * var(--ui-btn-scale, 1));
       padding: 0;
       background: rgba(12, 21, 36, 0.88);
       border: 2px solid #6b89a8;
@@ -191,8 +191,8 @@
       color: #9bb4cc;
     }
     .rail-pixel-btn svg {
-      width: 18px;
-      height: 18px;
+      width: calc(18px * var(--ui-btn-scale, 1));
+      height: calc(18px * var(--ui-btn-scale, 1));
       shape-rendering: crispEdges;
     }
     .rail-unread-dot {
@@ -230,11 +230,11 @@
 
     #menu-panel {
       position: fixed;
-      top: calc(max(8px, env(safe-area-inset-top)) + 44px);
+      top: calc(max(8px, env(safe-area-inset-top)) + calc(44px * var(--ui-btn-scale, 1)));
       right: max(8px, env(safe-area-inset-right));
       width: 286px;
       max-width: calc(100vw - 16px);
-      max-height: calc(100dvh - 60px);
+      max-height: calc(100dvh - 18px - calc(44px * var(--ui-btn-scale, 1)));
       overflow-y: auto;
       overflow-x: hidden;
       word-wrap: break-word;
@@ -2116,13 +2116,37 @@
         <div id="coop-members-list"></div>
       </div>
 
-      <!-- CAMERA ZOOM & FONT SIZE -->
-      <div class="menu-section-label">CÂMERA &amp; FONTE</div>
+      <!-- CAMERA, HORIZON, FONT & BUTTON SIZE -->
+      <div class="menu-section-label">CÂMERA &amp; INTERFACE</div>
       <div class="pixel-control-card">
         <div class="pixel-zoom-row">
           <button id="btn-zoom-out" class="pixel-zoom-btn" type="button">ZOOM -</button>
           <span id="val-zoom" class="pixel-zoom-val">100%</span>
           <button id="btn-zoom-in" class="pixel-zoom-btn" type="button">ZOOM +</button>
+        </div>
+      </div>
+
+      <div class="pixel-control-card">
+        <div class="pixel-control-top">
+          <span id="lbl-horizon" class="pixel-control-name">Linha do Chão</span>
+          <span id="badge-horizon" class="menu-badge on">Auto</span>
+        </div>
+        <div class="pixel-zoom-row">
+          <button id="btn-horizon-adjust" class="pixel-zoom-btn" type="button" style="flex:1.4;border-color:#efc462;color:#ffe58a;">↕ AJUSTAR</button>
+          <button id="btn-horizon-reset" class="pixel-zoom-btn" type="button" style="flex:1;">↺ PADRÃO</button>
+        </div>
+      </div>
+
+      <div class="pixel-control-card">
+        <div class="pixel-control-top">
+          <span id="lbl-btn-size" class="pixel-control-name">Tamanho dos Botões</span>
+          <span id="badge-btn-size" class="menu-badge on">Padrão</span>
+        </div>
+        <div class="pixel-vol-row">
+          <button id="btn-size-down" class="pixel-step-btn" type="button" aria-label="Diminuir botões">-</button>
+          <div id="btn-size-bars" class="pixel-vol-bars"></div>
+          <button id="btn-size-up" class="pixel-step-btn" type="button" aria-label="Aumentar botões">+</button>
+          <span id="val-btn-size" class="pixel-vol-num">2/5</span>
         </div>
       </div>
 
@@ -2242,7 +2266,7 @@
       </button>
       <input id="import-file-input" type="file" accept=".json,application/json" style="display:none;" />
       <div id="lbl-esc-hint" class="menu-hint">ESC ou toque aqui para sair da Tela Cheia</div>
-      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.74 · Linha do Chão Mobile Ajustada</div>
+      <div style="font-size:9px;color:#5a758f;text-align:center;margin-top:2px;">build v2.75 · Ajuste de Horizonte + Tamanho dos Botões</div>
     </div>
 
     <!-- Complete In-Game Wiki Modal (Searchable 9-Category Encyclopedia) -->

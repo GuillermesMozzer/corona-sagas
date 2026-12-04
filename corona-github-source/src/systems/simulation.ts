@@ -6,6 +6,7 @@ import {
   BOAT_BUILD_COST,
   BOAT_SAIL_COST,
   DOCK_BUILD_COST,
+  getButtonScale,
   getCenterX,
   getDifficultyConfig,
   getGroundScreenY,
@@ -8912,9 +8913,11 @@ export function getTutorialTargetX(w: WorldState): number {
 export const SPIRIT_AUTO_TEACH_INTERVAL = 5 * 60; // 5 minutes (300s) of active gameplay
 
 export function getSpiritButtonScreenPos(_viewW: number, viewH: number): { x: number; y: number } {
+  const s = getButtonScale();
+  const pad = Math.round(11 * s + 7);
   return {
-    x: 18,
-    y: Math.round(Math.max(180, viewH) - 18),
+    x: pad,
+    y: Math.round(Math.max(180, viewH) - pad),
   };
 }
 
