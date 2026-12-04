@@ -1243,18 +1243,13 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
         const alreadyForged = Boolean(m.armor?.[armorSlot]);
         const oreHave = w.resources.preciousOres?.[armorDef.metalId] ?? 0;
         const armorPaid = w.forge.armorCoinsPaid ?? 0;
-        const canPrioritizeArmor = !alreadyForged && (hasForgeElder || oreHave >= armorDef.oreCost || armorPaid > 0 || w.currentIsland === 1);
 
-        if (canPrioritizeArmor && (!hasForgeElder || oreHave >= armorDef.oreCost || armorPaid > 0)) {
+        // Only switch the Forge to Armor Forging / Resource Transmutation when Ancião da Força is actually mounted!
+        // Otherwise ALWAYS offer Iron Smelting (Wood + Stone -> Iron) so players are never softlocked on Islands 1-2.
+        if (hasForgeElder && !alreadyForged && (oreHave >= armorDef.oreCost || armorPaid > 0)) {
           const pending = countPendingFlyingCoins(w, 'forge_armor', 0);
           if (armorPaid < armorDef.coinCost) {
             bestDist = forgeDist;
-            const missingOre = Math.max(0, armorDef.oreCost - oreHave);
-            const blockedReason = !hasForgeElder
-              ? 'Exige Ancião da Força no cavalo (1◆)'
-              : missingOre > 0
-                ? `Falta ${missingOre} ${metalDef.name} (Mina)`
-                : undefined;
             best = {
               x: w.forge.x,
               y: GROUND_Y - 42,
@@ -1266,7 +1261,6 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
               woodCost: armorDef.woodCost,
               stoneCost: armorDef.stoneCost,
               ironCost: 0,
-              blockedReason,
               targetType: 'forge_armor',
               targetId: 0,
             };
@@ -1295,7 +1289,7 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
             best = {
               x: w.forge.x,
               y: GROUND_Y - 42,
-              label: `${t('prompt_forge_smelt')} (+${outIron})`,
+              label: `${t('prompt_forge_smelt')} (+${outIron} Ferro)`,
               actionClass: 'forge_smelt',
               cost: sCost.coins,
               paid: w.forge.smeltCoinsPaid,
