@@ -16,10 +16,10 @@ export function getGroundScreenY(viewWidth: number, viewHeight: number): number 
   if (isSquareViewport(viewWidth, viewHeight)) {
     return Math.min(Math.round(viewHeight * 0.7), viewHeight - 76);
   }
-  // On vertical/portrait mobile screens, shift the ground line down by 1 King+Horse height (30px)
-  // below the vertical center (50%) while capping safely before the landscape ratio.
+  // On vertical/portrait mobile screens, place the ground line at ~71.8% of screen height
+  // (below the exact vertical center, matching the lower-middle playline while staying cleanly above bottom controls).
   if (viewHeight > viewWidth) {
-    return Math.min(Math.round(viewHeight * 0.78), Math.round(viewHeight * 0.5) + MONARCH_MOUNTED_HEIGHT);
+    return Math.min(Math.round(viewHeight * 0.718), viewHeight - 92);
   }
   return Math.round(viewHeight * 0.778);
 }
