@@ -6505,6 +6505,46 @@ export class PixelRenderer {
           ctx.fillStyle = ratio > 0.4 ? '#6fd48c' : '#ff5e6c';
           ctx.fillRect(sx - 9, GROUND_Y - h - 10, Math.round(18 * ratio), 1);
         }
+
+        // Tyr's Extra Runic Shield Protection wrapping an intact wall (without replacing it!)
+        if ((wall.extraShieldHp ?? 0) > 0 && (wall.extraShieldMaxHp ?? 0) > 0) {
+          const pulse = 0.72 + 0.28 * Math.sin(w.elapsed * 6.5);
+          const shH = h + 6;
+          ctx.save();
+          // Translucent cyan-gold protective energy shell wrapping the wall
+          ctx.fillStyle = `rgba(116, 224, 255, ${(0.22 * pulse).toFixed(2)})`;
+          ctx.fillRect(sx - 11, GROUND_Y - shH, 22, shH);
+          ctx.strokeStyle = wall.hitFlash > 0 ? '#ffffff' : '#9eeeff';
+          ctx.lineWidth = 1.4;
+          ctx.strokeRect(sx - 10.5, GROUND_Y - shH + 0.5, 21, shH - 1);
+
+          // Glowing circular Tyr shield crest hovering on the outward-facing side of the wall
+          const crestX = sx + wall.side * 8;
+          const crestY = GROUND_Y - Math.round(h * 0.5);
+          ctx.fillStyle = wall.hitFlash > 0 ? '#ffffff' : 'rgba(45, 88, 120, 0.88)';
+          ctx.beginPath();
+          ctx.arc(crestX, crestY, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffd966';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.arc(crestX, crestY, 6, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.fillStyle = '#9eeeff';
+          ctx.fillRect(crestX - 4, crestY - 1, 8, 2);
+          ctx.fillRect(crestX - 1, crestY - 4, 2, 8);
+          ctx.fillStyle = '#fff5cc';
+          ctx.fillRect(crestX - 1, crestY - 1, 2, 2);
+          ctx.restore();
+
+          // Dedicated cyan extra-shield durability bar above the wall
+          const shieldPct = Math.max(0, (wall.extraShieldHp ?? 0) / Math.max(1, wall.extraShieldMaxHp ?? 1));
+          const barY = wall.hp < wall.maxHp ? GROUND_Y - h - 15 : GROUND_Y - h - 11;
+          ctx.fillStyle = 'rgba(8, 14, 24, 0.85)';
+          ctx.fillRect(sx - 10, barY, 20, 3);
+          ctx.fillStyle = '#7ef5ff';
+          ctx.fillRect(sx - 9, barY + 1, Math.round(18 * shieldPct), 1);
+        }
       }
 
       if (wall.underConstruction) {

@@ -178,7 +178,7 @@ export const WEAPON_DEFS: Record<WeaponId, WeaponDefinition> = {
     islandId: 2,
     name: 'Escudo de Tyr',
     shortTag: 'ESCUDO',
-    desc: 'Substitui um muro caído por barreira rúnica durante 1 noite',
+    desc: 'Adiciona escudo rúnico extra à muralha (ou substitui muralha caída por 1 noite)',
     coinCost: 8,
     cooldown: 16,
     color: '#7ef5ff',

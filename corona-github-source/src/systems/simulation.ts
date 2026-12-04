@@ -4073,33 +4073,73 @@ export function triggerMonarchWeapon(w: WorldState, monarchIndex = 0): boolean {
     return true;
   }
 
-  // 4. ESCUDO CIRCULAR DE TYR — Replaces a fallen wall (or empty wall plot) with a Rune Shield for 1 full night!
+  // 4. ESCUDO CIRCULAR DE TYR — Adds extra runic shield protection to an intact wall,
+  // or substitutes a fallen wall for 1 full night (never replaces a standing wall!).
   if (m.weapon === 'tyr_shield') {
-    const brokenWalls = w.walls
-      .filter((wall) => wall.destroyed || wall.level === 0)
+    const shieldHp = Math.round(280 * dmgMult);
+    // Prefer the nearest active or fallen wall (fallen walls or standing built walls), falling back to an empty plot only if no walls exist
+    const activeOrFallen = w.walls
+      .filter((wall) => wall.destroyed || wall.level > 0)
       .sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x));
     const chosenWall =
-      brokenWalls[0] ??
+      activeOrFallen[0] ??
       w.walls.slice().sort((a, b) => Math.abs(a.x - m.x) - Math.abs(b.x - m.x))[0];
 
     if (chosenWall) {
-      chosenWall.destroyed = false;
-      chosenWall.spectralNightShield = true;
-      chosenWall.level = Math.max(2, chosenWall.level || chosenWall.previousLevel || 2);
-      const shieldHp = Math.round(280 * dmgMult);
-      chosenWall.maxHp = Math.max(chosenWall.maxHp, shieldHp);
-      chosenWall.hp = chosenWall.maxHp;
-      chosenWall.hitFlash = 0.25;
-      sound.playHorn(false);
-      sound.playBuildComplete();
-      spawnBurst(w, chosenWall.x, GROUND_Y - 22, 26, '#7ef5ff', 'spark', 72);
-      showBanner(
-        w,
-        'ESCUDO DE TYR ERGUIDO!',
-        'Barreira circular rúnica substitui a muralha caída por 1 noite inteira!',
-        '#7ef5ff'
-      );
-      return true;
+      const isFallenOrEmpty = chosenWall.destroyed || chosenWall.level <= 0;
+      if (isFallenOrEmpty) {
+        // Wall has fallen (or no built wall exists): substitute with Tyr's Spectral Shield for 1 full night!
+        const wasDestroyed = chosenWall.destroyed;
+        chosenWall.destroyed = false;
+        chosenWall.spectralNightShield = true;
+        chosenWall.extraShieldHp = 0;
+        chosenWall.extraShieldMaxHp = 0;
+        chosenWall.previousLevel = wasDestroyed ? Math.max(1, chosenWall.previousLevel || 1) : 0;
+        chosenWall.level = Math.max(2, chosenWall.previousLevel || 2);
+        chosenWall.maxHp = shieldHp;
+        chosenWall.hp = shieldHp;
+        chosenWall.hitFlash = 0.25;
+        sound.playHorn(false);
+        sound.playBuildComplete();
+        spawnBurst(w, chosenWall.x, GROUND_Y - 22, 26, '#7ef5ff', 'spark', 72);
+        showBanner(
+          w,
+          'ESCUDO DE TYR ERGUIDO!',
+          'Barreira rúnica substitui a muralha caída por 1 noite inteira!',
+          '#7ef5ff'
+        );
+        return true;
+      } else if (chosenWall.spectralNightShield) {
+        // Refresh an already-active spectral replacement shield
+        chosenWall.maxHp = Math.max(chosenWall.maxHp, shieldHp);
+        chosenWall.hp = chosenWall.maxHp;
+        chosenWall.hitFlash = 0.25;
+        sound.playHorn(false);
+        sound.playBuildComplete();
+        spawnBurst(w, chosenWall.x, GROUND_Y - 22, 24, '#7ef5ff', 'spark', 68);
+        showBanner(
+          w,
+          'ESCUDO DE TYR RENOVADO!',
+          'Barreira rúnica reforçada até o amanhecer!',
+          '#7ef5ff'
+        );
+        return true;
+      } else {
+        // Standing intact wall: NEVER replace it — wrap it with extra runic shield protection!
+        chosenWall.extraShieldMaxHp = shieldHp;
+        chosenWall.extraShieldHp = shieldHp;
+        chosenWall.hitFlash = 0.25;
+        sound.playHorn(false);
+        sound.playBuildComplete();
+        spawnBurst(w, chosenWall.x, GROUND_Y - 22, 26, '#7ef5ff', 'spark', 72);
+        showBanner(
+          w,
+          'ESCUDO DE TYR — PROTEÇÃO EXTRA!',
+          `Barreira rúnica (+${shieldHp} HP) protege a muralha sem substituí-la!`,
+          '#7ef5ff'
+        );
+        return true;
+      }
     }
     return false;
   }
@@ -5502,13 +5542,19 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     w.waveTriggeredTonight = false;
     w.nightWaveStage = 0;
 
-    // Tyr's Circular Shield replaces a fallen wall for 1 full night — dissolve gently at dawn!
+    // Tyr's Shield lasts 1 full night — dissolve gently at dawn without ever destroying an intact wall!
     for (const wall of w.walls) {
       if (wall.spectralNightShield) {
         wall.spectralNightShield = false;
-        wall.destroyed = true;
         wall.hp = 0;
+        wall.maxHp = 0;
+        wall.level = 0;
+        wall.destroyed = wall.previousLevel > 0;
         spawnBurst(w, wall.x, GROUND_Y - 18, 12, '#7ef5ff', 'spark', 44);
+      } else if ((wall.extraShieldHp ?? 0) > 0) {
+        wall.extraShieldHp = 0;
+        wall.extraShieldMaxHp = 0;
+        spawnBurst(w, wall.x, GROUND_Y - 18, 10, '#7ef5ff', 'spark', 36);
       }
     }
     // Recharge daily Crown Shield for Monarchs wearing forged Frost Helmet / Royal Uru Aegis
@@ -7803,16 +7849,33 @@ function updateEnemies(w: WorldState, dt: number): void {
       if (e.attackCooldown <= 0) {
         e.attackCooldown = e.kind === 'frost_troll' ? 1.4 : e.kind === 'draugr_brute' ? 1.1 : 0.85;
         const baseDmg = e.kind === 'frost_troll' ? 32 : e.kind === 'draugr_brute' ? 18 : 8;
-        blockingWall.hp -= Math.round(baseDmg * enemyDmgScale);
+        let incomingDmg = Math.round(baseDmg * enemyDmgScale);
+        if ((blockingWall.extraShieldHp ?? 0) > 0) {
+          const absorbed = Math.min(blockingWall.extraShieldHp ?? 0, incomingDmg);
+          blockingWall.extraShieldHp = Math.max(0, (blockingWall.extraShieldHp ?? 0) - absorbed);
+          incomingDmg -= absorbed;
+          spawnBurst(w, blockingWall.x - dirToCenter * 6, GROUND_Y - 16, 6, '#7ef5ff', 'spark', 38);
+          if ((blockingWall.extraShieldHp ?? 0) <= 0) {
+            blockingWall.extraShieldMaxHp = 0;
+            spawnBurst(w, blockingWall.x, GROUND_Y - 18, 14, '#7ef5ff', 'spark', 52);
+          }
+        }
+        if (incomingDmg > 0) {
+          blockingWall.hp -= incomingDmg;
+          spawnBurst(w, blockingWall.x - dirToCenter * 4, GROUND_Y - 14, 5, '#c48f58', 'wood', 32);
+        }
         blockingWall.hitFlash = 0.14;
         sound.playHit(blockingWall.x);
-        spawnBurst(w, blockingWall.x - dirToCenter * 4, GROUND_Y - 14, 5, '#c48f58', 'wood', 32);
         if (blockingWall.hp <= 0) {
           blockingWall.hp = 0;
-          blockingWall.previousLevel = Math.max(1, blockingWall.level);
+          if (!blockingWall.spectralNightShield) {
+            blockingWall.previousLevel = Math.max(1, blockingWall.level);
+          }
           blockingWall.level = 0;
-          blockingWall.destroyed = true;
+          blockingWall.destroyed = blockingWall.previousLevel > 0;
           blockingWall.spectralNightShield = false;
+          blockingWall.extraShieldHp = 0;
+          blockingWall.extraShieldMaxHp = 0;
           blockingWall.maxHp = 0;
           w.screenShake = 0.25;
           spawnBurst(w, blockingWall.x, GROUND_Y - 16, 16, '#b57b42', 'wood', 58);

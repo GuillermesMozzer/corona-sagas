@@ -348,6 +348,8 @@ export interface Wall {
   hitFlash: number;
   orderedAt?: number;
   spectralNightShield?: boolean;
+  extraShieldHp?: number;
+  extraShieldMaxHp?: number;
 }
 
 export interface ArcherTower {
