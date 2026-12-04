@@ -1323,6 +1323,8 @@ export interface WorldState {
   isBloodMoon: boolean;
   nightWaveStage: number;
   waveTriggeredTonight: boolean;
+  /** Number of peaceful attack-free nights remaining after landing on a newly discovered island (always 2 on new islands) */
+  peacefulNightsRemaining?: number;
   elapsed: number;
   nextId: number;
   resources: Resources;

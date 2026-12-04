@@ -1182,6 +1182,7 @@ export function createInitialWorld(
     isBloodMoon: false,
     nightWaveStage: 0,
     waveTriggeredTonight: false,
+    peacefulNightsRemaining: 2,
     elapsed: 0,
     nextId,
     resources: {

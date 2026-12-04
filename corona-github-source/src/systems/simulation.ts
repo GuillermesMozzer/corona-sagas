@@ -1253,10 +1253,15 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
   }
 
   // Switch to destination island!
+  const isNewlyDiscoveredIsland = !targetProgress.visited && !targetProgress.snapshot;
   w.currentIsland = targetIslandId;
   targetProgress.visited = true;
   targetProgress.revealed = true;
   targetProgress.colonized = true;
+  if (isNewlyDiscoveredIsland) {
+    w.peacefulNightsRemaining = 2;
+    w.isBloodMoon = false;
+  }
   const forgedList: ElementalStaffId[] = Array.from(
     new Set([
       ...(w.forgedStaves ?? []),
@@ -6614,6 +6619,9 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     w.stats.daysSurvived = w.day;
     w.waveTriggeredTonight = false;
     w.nightWaveStage = 0;
+    if ((w.peacefulNightsRemaining ?? 0) > 0) {
+      w.peacefulNightsRemaining = Math.max(0, (w.peacefulNightsRemaining ?? 0) - 1);
+    }
 
     // Tyr's Shield lasts 1 full night — dissolve gently at dawn without ever destroying an intact wall!
     for (const wall of w.walls) {
@@ -6637,8 +6645,8 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
       }
     }
 
-    // Blood Moons occur strictly every 15 days and mark climate/season transitions!
-    w.isBloodMoon = w.day % 15 === 0;
+    // Blood Moons occur strictly every 15 days and mark climate/season transitions (never during the 2 peaceful landing nights!)
+    w.isBloodMoon = (w.peacefulNightsRemaining ?? 0) <= 0 && w.day % 15 === 0;
     const prevSeason = w.season;
     const nextSeason = getSeasonForDay(w.day);
     w.season = nextSeason;
@@ -6774,10 +6782,14 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
   w.threatLevel = computeThreatLevel(w);
   sound.setNightMood(w.isNight);
 
-  const isFirstNightPeaceful = w.day === 1 && w.currentIsland === 1;
+  // Campaign & Co-op rule: the first 2 nights after landing on ANY new island are completely peaceful (zero attacks!)
+  const isPeacefulNight =
+    !w.kingdomClash?.active &&
+    ((w.peacefulNightsRemaining ?? 0) > 0 ||
+      (w.peacefulNightsRemaining === undefined && w.currentIsland === 1 && w.day <= 2));
 
   if (prevTime < 0.47 && w.timeOfDay >= 0.47) {
-    sound.playHorn(!isFirstNightPeaceful);
+    sound.playHorn(!isPeacefulNight);
   }
   if (prevTime < 0.5 && w.timeOfDay >= 0.5) {
     sound.advanceToNextTrack();
@@ -6789,7 +6801,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
   // - Moon 6+: gradual growth + small numbers of stronger enemies
   // - After 1st Blood Moon (Day 16+): noticeable jump in horde count, speed, and strength!
   const queueSubWave = (multiplier: number) => {
-    if (isFirstNightPeaceful) return;
+    if (isPeacefulNight) return;
     const d = Math.max(1, w.day);
     const bloodPassed = getBloodMoonsPassed(d);
     const islandBonus = Math.max(0, w.currentIsland - 1) * 0.18;
@@ -6826,12 +6838,12 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
   };
 
   const bloodPassedNow = getBloodMoonsPassed(w.day);
-  if (!isFirstNightPeaceful && w.isNight && w.nightWaveStage === 0 && w.timeOfDay >= 0.51) {
+  if (!isPeacefulNight && w.isNight && w.nightWaveStage === 0 && w.timeOfDay >= 0.51) {
     w.waveTriggeredTonight = true;
     queueSubWave(1.0);
     w.nightWaveStage = 1;
   } else if (
-    !isFirstNightPeaceful &&
+    !isPeacefulNight &&
     w.isNight &&
     w.nightWaveStage === 1 &&
     w.timeOfDay >= 0.68 &&
@@ -6840,7 +6852,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     queueSubWave(w.day <= 5 ? 0.72 : 0.9);
     w.nightWaveStage = 2;
   } else if (
-    !isFirstNightPeaceful &&
+    !isPeacefulNight &&
     w.isNight &&
     w.nightWaveStage === 2 &&
     w.timeOfDay >= 0.8 &&
@@ -6849,7 +6861,7 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     queueSubWave(bloodPassedNow >= 1 || w.isBloodMoon ? 1.0 : 0.75);
     w.nightWaveStage = 3;
   } else if (
-    !isFirstNightPeaceful &&
+    !isPeacefulNight &&
     w.isNight &&
     w.nightWaveStage === 3 &&
     w.timeOfDay >= 0.89 &&
@@ -6863,6 +6875,11 @@ function updateDayNightAndWaves(w: WorldState, dt: number): void {
     portal.pulseTime += dt;
     portal.hitFlash = Math.max(0, portal.hitFlash - dt);
     if (portal.destroyed) continue;
+
+    if (isPeacefulNight) {
+      portal.spawnQueue = 0;
+      continue;
+    }
 
     if (portal.spawnQueue > 0 && w.isNight) {
       portal.spawnCooldown -= dt;
