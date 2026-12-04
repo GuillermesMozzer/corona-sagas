@@ -1201,6 +1201,7 @@ export function createInitialWorld(
     ...island1,
     enemies: [],
     coins: [],
+    droppedResources: [],
     flyingCoins: [],
     fireTrails: [],
     lightningBolts: [],

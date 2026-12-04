@@ -448,6 +448,8 @@ export interface Villager {
   actionTimer: number;
   animTime: number;
   carriedCoins: number;
+  carriedResourceKind?: StorageResourceKind | null;
+  carriedResourceAmount?: number;
   orderFlashTimer: number;
   orderDir: -1 | 0 | 1;
   isSummoned?: boolean;
@@ -788,6 +790,7 @@ export interface IslandSnapshot {
   chests: Chest[];
   portals: Portal[];
   villagers: Villager[];
+  droppedResources?: DroppedResource[];
   rockRegrowQueue: number;
   rockRegrowTimer: number;
   treeRegrowQueue: number;
@@ -891,6 +894,19 @@ export interface Coin {
   fromMonarch: boolean;
   claimedById: number | null;
   pickupDelay: number;
+}
+
+export interface DroppedResource {
+  id: number;
+  kind: StorageResourceKind;
+  amount: number;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  grounded: boolean;
+  age: number;
+  claimedById: number | null;
 }
 
 export type PromptTargetType =
@@ -1275,6 +1291,7 @@ export interface WorldState {
   villagers: Villager[];
   enemies: Enemy[];
   coins: Coin[];
+  droppedResources?: DroppedResource[];
   flyingCoins: FlyingCoin[];
   fireTrails: FireTrail[];
   lightningBolts: LightningBolt[];

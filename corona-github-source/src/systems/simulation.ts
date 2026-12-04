@@ -21,6 +21,7 @@ import {
   type BuilderTaskKind,
   type Coin,
   type CommandMode,
+  type DroppedResource,
   type Elder,
   type ElderId,
   type ElementalStaffId,
@@ -686,6 +687,188 @@ function addStoredResource(w: WorldState, kind: BaseStorageResourceKind, amount:
   return gained;
 }
 
+function addStoredResourceAny(w: WorldState, kind: StorageResourceKind, amount: number, worldX?: number): number {
+  if (amount <= 0) return 0;
+  if (isPreciousMetalStorageKind(kind)) {
+    w.resources.preciousOres = w.resources.preciousOres ?? {};
+    const cur = w.resources.preciousOres[kind] ?? 0;
+    const cap = Math.max(cur, getResourceStorageCap(w, kind));
+    const next = Math.min(cap, cur + amount);
+    w.resources.preciousOres[kind] = next;
+    const gained = next - cur;
+    if (gained <= 0 && cur >= getResourceStorageCap(w, kind)) {
+      triggerMissingResourcesFeedback(w, ['ore'], worldX);
+    }
+    return gained;
+  }
+  return addStoredResource(w, kind, amount, worldX);
+}
+
+function hasStorageRoomForResource(w: WorldState, kind: StorageResourceKind): boolean {
+  const cap = getResourceStorageCap(w, kind);
+  const cur = isPreciousMetalStorageKind(kind)
+    ? w.resources.preciousOres?.[kind] ?? 0
+    : w.resources[kind] ?? 0;
+  return cur < cap;
+}
+
+function spawnDroppedResourceBundles(
+  w: WorldState,
+  kind: StorageResourceKind,
+  totalAmount: number,
+  x: number,
+  y: number
+): void {
+  const cleanTotal = Math.max(0, Math.round(totalAmount));
+  if (cleanTotal <= 0) return;
+  w.droppedResources = w.droppedResources ?? [];
+
+  // Split total harvest into 2..4 tactile physical bundles whose amounts sum cleanly to cleanTotal!
+  const bundleCount = cleanTotal <= 1 ? 1 : Math.min(4, Math.max(2, Math.ceil(cleanTotal / 2)));
+  const baseAmt = Math.floor(cleanTotal / bundleCount);
+  let remainder = cleanTotal - baseAmt * bundleCount;
+
+  for (let i = 0; i < bundleCount; i++) {
+    const amt = baseAmt + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder--;
+    if (amt <= 0) continue;
+    const spread = bundleCount === 1 ? 0 : (i / (bundleCount - 1) - 0.5) * 2;
+    const vx = spread * 34 + (Math.random() - 0.5) * 14;
+    const vy = -56 - Math.random() * 24;
+    const drop: DroppedResource = {
+      id: uid(w),
+      kind,
+      amount: amt,
+      x: x + spread * 4,
+      y,
+      vx,
+      vy,
+      grounded: false,
+      age: 0,
+      claimedById: null,
+    };
+    w.droppedResources.push(drop);
+  }
+}
+
+function getResourceDeliveryTargetX(w: WorldState, kind: StorageResourceKind, fromX: number): number {
+  const builtMatching = (w.warehouses ?? [])
+    .filter((wh) => wh.kind === kind && wh.level > 0)
+    .sort((a, b) => Math.abs(a.x - fromX) - Math.abs(b.x - fromX));
+  if (builtMatching.length > 0) {
+    return builtMatching[0].x;
+  }
+  // If no dedicated warehouse is built yet, haul to the Central Kingdom Hall base storage
+  return w.hall.x;
+}
+
+function deliverCarriedResourceToWarehouse(w: WorldState, v: Villager, dt: number): boolean {
+  const kind = v.carriedResourceKind;
+  const amt = v.carriedResourceAmount ?? 0;
+  if (!kind || amt <= 0) {
+    v.carriedResourceKind = null;
+    v.carriedResourceAmount = 0;
+    return false;
+  }
+
+  const targetX = getResourceDeliveryTargetX(w, kind, v.x);
+  v.state = 'returning_coins';
+  if (moveToward(v, targetX, 54, dt)) {
+    const gained = addStoredResourceAny(w, kind, amt, targetX);
+    const leftover = amt - gained;
+    v.carriedResourceKind = null;
+    v.carriedResourceAmount = 0;
+    const accent = getStorageResourceAccent(kind);
+    const burstKind = kind === 'wood' ? 'wood' : kind === 'stone' ? 'stone' : 'spark';
+    if (gained > 0) {
+      sound.playCoinPickup(targetX);
+      spawnBurst(w, targetX, GROUND_Y - 14, 7, accent.highlight, burstKind, 30);
+    }
+    if (leftover > 0) {
+      // Warehouse is full — gently set the excess bundle down beside the warehouse so nothing is ever lost!
+      spawnDroppedResourceBundles(w, kind, leftover, targetX + (v.x < targetX ? -12 : 12), GROUND_Y - 8);
+    }
+    v.state = 'idle';
+  }
+  return true;
+}
+
+const MAX_VILLAGER_CARRY_RESOURCES = 6;
+
+function tryHaulDroppedResources(
+  w: WorldState,
+  v: Villager,
+  dt: number,
+  isNightTime: boolean,
+  maxSearchDist = 1400
+): boolean {
+  const drops = w.droppedResources ?? [];
+  const carriedKind = v.carriedResourceKind ?? null;
+  const carriedAmt = v.carriedResourceAmount ?? 0;
+
+  // 1. If already carrying a resource, grab any adjacent matching bundle (< 56px) up to carry cap, then deliver!
+  if (carriedKind && carriedAmt > 0) {
+    if (!isNightTime && carriedAmt < MAX_VILLAGER_CARRY_RESOURCES && hasStorageRoomForResource(w, carriedKind)) {
+      let nearby: DroppedResource | null = null;
+      let bestD = 56;
+      for (const d of drops) {
+        if (!d.grounded || d.kind !== carriedKind) continue;
+        if (d.claimedById !== null && d.claimedById !== v.id) continue;
+        const dist = Math.abs(d.x - v.x);
+        if (dist < bestD) {
+          bestD = dist;
+          nearby = d;
+        }
+      }
+      if (nearby) {
+        nearby.claimedById = v.id;
+        v.state = 'seeking_coin';
+        if (moveToward(v, nearby.x, 54, dt)) {
+          const idx = drops.indexOf(nearby);
+          if (idx >= 0) drops.splice(idx, 1);
+          v.carriedResourceAmount = carriedAmt + nearby.amount;
+          sound.playHammer(nearby.x);
+        }
+        return true;
+      }
+    }
+    return deliverCarriedResourceToWarehouse(w, v, dt);
+  }
+
+  if (drops.length === 0) return false;
+
+  const safeBounds = isNightTime ? getKingdomSafeBounds(w) : null;
+  let bestDrop: DroppedResource | null = null;
+  let bestDist = maxSearchDist;
+
+  for (const d of drops) {
+    if (!d.grounded) continue;
+    if (d.claimedById !== null && d.claimedById !== v.id) continue;
+    if (!hasStorageRoomForResource(w, d.kind)) continue;
+    if (safeBounds && (d.x < safeBounds.left || d.x > safeBounds.right)) continue;
+    const dist = Math.abs(d.x - v.x);
+    if (dist < bestDist) {
+      bestDist = dist;
+      bestDrop = d;
+    }
+  }
+
+  if (bestDrop) {
+    bestDrop.claimedById = v.id;
+    v.state = 'seeking_coin';
+    if (moveToward(v, bestDrop.x, 54, dt)) {
+      const idx = drops.indexOf(bestDrop);
+      if (idx >= 0) drops.splice(idx, 1);
+      v.carriedResourceKind = bestDrop.kind;
+      v.carriedResourceAmount = bestDrop.amount;
+      sound.playHammer(bestDrop.x);
+    }
+    return true;
+  }
+
+  return false;
+}
+
 export function getIslandBuffResourceCost(kind: 'construction' | 'forge', islandId: number): ResourceCost {
   const tier = Math.max(1, islandId - 1);
   if (kind === 'construction') {
@@ -1252,6 +1435,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
   w.arrows = [];
   w.magicProjectiles = [];
   w.coins = [];
+  w.droppedResources = [];
   w.flyingCoins = [];
   w.fireTrails = [];
   w.lightningBolts = [];
@@ -6210,10 +6394,10 @@ function updateForgeAndRegrowth(w: WorldState, dt: number): void {
       w.forge.smeltQueue = Math.max(0, w.forge.smeltQueue - 1);
       w.forge.smelting = w.forge.smeltQueue > 0;
       const produced = getForgeIronOutput(w);
-      addStoredResource(w, 'iron', produced, w.forge.x);
+      spawnDroppedResourceBundles(w, 'iron', produced, w.forge.x, GROUND_Y - 14);
       sound.playBuildComplete(w.forge.x);
       spawnBurst(w, w.forge.x, GROUND_Y - 18, 12, '#b8d0e6', 'spark', 45);
-      showBanner(w, 'FERRO FORJADO!', `+${produced} Ferro adicionado ao estoque!`, '#b8d0e6');
+      showBanner(w, 'FERRO FORJADO!', `+${produced} Ferro dropado! Súditos levando ao Armazém!`, '#b8d0e6');
     }
   }
 
@@ -7402,9 +7586,10 @@ function updateVillagers(w: WorldState, dt: number): void {
       continue;
     }
 
-    // --- PEASANT (unemployed hired subject: delivers dropped coins to Banker, or picks up stocked tool/seed!) ---
+    // --- PEASANT (unemployed hired subject: hauls dropped resources to Warehouses, delivers coins, or picks up stocked tool/seed!) ---
     if (v.role === 'peasant') {
-      // Finish delivering any coins already carried to the Banker first so no gold is lost
+      // Finish delivering any carried resource or coins first so nothing is lost
+      if ((v.carriedResourceAmount ?? 0) > 0 && tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
       if (v.carriedCoins > 0 && deliverCarriedCoinsToBanker(w, v, dt)) continue;
 
       const prioShop = w.priorityShopKind
@@ -7456,6 +7641,7 @@ function updateVillagers(w: WorldState, dt: number): void {
         continue;
       }
 
+      if (tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
       if (trySweepCoinsToBanker(w, v, dt, isEveningOrNight)) continue;
 
       const homeAnchor = v.orderDir !== 0 ? getCenterX(w) + v.side * 75 : getCenterX(w);
@@ -7471,8 +7657,11 @@ function updateVillagers(w: WorldState, dt: number): void {
       continue;
     }
 
-    // --- BUILDER (FIFO order + automatic side splitting + manual priority override, then repairs & sweeps coins!) ---
+    // --- BUILDER (FIFO order + automatic side splitting + manual priority override, then hauls resources, repairs & sweeps coins!) ---
     if (v.role === 'builder') {
+      // Finish hauling any resource bundle already in arms to its warehouse!
+      if ((v.carriedResourceAmount ?? 0) > 0 && tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
+
       const sideScore = (wx: number) => ((wx < getCenterX(w) ? -1 : 1) === v.side ? 0 : 1200);
       const odinMult = w.activeGod === 'odin' ? 1.5 : 1.0;
       const buildBuffMult = isConstructionBuffActive(w) ? 1.35 : 1.0;
@@ -7801,7 +7990,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedRock.marked = false;
               markedRock.mineProgress = 0;
               const stoneYield = Math.max(1, Math.round(spec.stone * getDifficultyConfig(w.difficulty).resourceYieldMult));
-              addStoredResource(w, 'stone', stoneYield, markedRock.x);
+              spawnDroppedResourceBundles(w, 'stone', stoneYield, markedRock.x, GROUND_Y - 10);
               clearPriorityIfMatches(w, 'rock', markedRock.id);
               sound.playBuildComplete(markedRock.x);
               spawnBurst(w, markedRock.x, GROUND_Y - 10, 14, '#bcc9d6', 'stone', 50);
@@ -7835,12 +8024,9 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (mine.mineProgress >= 1) {
               mine.mineProgress = 0;
               mine.marked = false;
-              w.resources.preciousOres = w.resources.preciousOres ?? {};
               const hasOreWarehouse = (w.warehouses ?? []).some((wh) => wh.kind === mine.metalId && wh.level > 0);
               const oreGain = hasOreWarehouse ? 4 : 3;
-              const curOre = w.resources.preciousOres[mine.metalId] ?? 0;
-              const oreCap = Math.max(curOre, getResourceStorageCap(w, mine.metalId));
-              w.resources.preciousOres[mine.metalId] = Math.min(oreCap, curOre + oreGain);
+              spawnDroppedResourceBundles(w, mine.metalId, oreGain, mine.x, GROUND_Y - 12);
               clearPriorityIfMatches(w, 'mine', mine.id);
               sound.playBuildComplete(mine.x);
               spawnBurst(w, mine.x, GROUND_Y - 14, 18, metalDef.highlight, 'spark', 56);
@@ -7848,8 +8034,8 @@ function updateVillagers(w: WorldState, dt: number): void {
                 w,
                 `+${oreGain} MINÉRIO DE ${metalDef.name.toUpperCase()}!`,
                 hasOreWarehouse
-                  ? 'Bônus do Armazém de Minério ativo! Leve à Forja ou estoque no reino!'
-                  : 'Leve à Forja ou construa um Armazém deste minério acima do Reino Central!',
+                  ? 'Minério dropado! Seus súditos já estão levando para o Armazém!'
+                  : 'Minério dropado! Seus súditos vão levá-lo ao Reino (construa o Armazém acima do Castelo)!',
                 metalDef.highlight
               );
               saveCampaign(w);
@@ -7918,7 +8104,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               markedTree.marked = false;
               markedTree.chopProgress = 0;
               const woodYield = Math.max(1, Math.round(spec.wood * getDifficultyConfig(w.difficulty).resourceYieldMult));
-              addStoredResource(w, 'wood', woodYield, markedTree.x);
+              spawnDroppedResourceBundles(w, 'wood', woodYield, markedTree.x, GROUND_Y - 14);
               clearPriorityIfMatches(w, 'tree', markedTree.id);
               sound.playBuildComplete(markedTree.x);
               spawnBurst(w, markedTree.x, GROUND_Y - 22, 14, '#69946b', 'leaf', 48);
@@ -7970,6 +8156,9 @@ function updateVillagers(w: WorldState, dt: number): void {
       }
 
       v.targetId = null;
+
+      // Haul dropped wood, stone, iron & precious ores into the Kingdom's warehouses!
+      if (tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
 
       // Deliver any coins already carried to the Banker first
       if (v.carriedCoins > 0 && deliverCarriedCoinsToBanker(w, v, dt)) continue;
@@ -8393,6 +8582,7 @@ function updateVillagers(w: WorldState, dt: number): void {
 
     // --- PRODUCER (Farmers: harvest farms; in Winter/Spring forage marked Berry Bushes; in Winter become river Fishermen!) ---
     if (v.role === 'producer') {
+      if ((v.carriedResourceAmount ?? 0) > 0 && tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
       if (isEveningOrNight) {
         v.state = 'fleeing';
         moveToward(v, getCenterX(w) + v.side * 55, 48, dt);
@@ -8482,6 +8672,7 @@ function updateVillagers(w: WorldState, dt: number): void {
       }
 
       if (!myFarm) {
+        if (tryHaulDroppedResources(w, v, dt, isEveningOrNight)) continue;
         if (trySweepCoinsToBanker(w, v, dt, isEveningOrNight)) continue;
         // No farm built yet: cast fishing rod into river for 1 coin each
         const fishX = getCenterX(w) + v.side * (120 + (v.id % 4) * 22);
@@ -8996,6 +9187,46 @@ function updateCoins(w: WorldState, dt: number): void {
     }
 
     if (c.age > 90) w.coins.splice(i, 1);
+  }
+}
+
+function updateDroppedResources(w: WorldState, dt: number): void {
+  const drops = w.droppedResources;
+  if (!drops || drops.length === 0) return;
+  const maxX = getWorldWidth(w) - 18;
+
+  for (let i = drops.length - 1; i >= 0; i--) {
+    const d = drops[i];
+    d.age += dt;
+
+    if (!d.grounded) {
+      d.vy += 290 * dt;
+      d.x = Math.max(18, Math.min(maxX, d.x + d.vx * dt));
+      d.y += d.vy * dt;
+      if (d.y >= GROUND_Y - 2) {
+        d.y = GROUND_Y - 2;
+        d.vy *= -0.34;
+        d.vx *= 0.58;
+        if (Math.abs(d.vy) < 16) {
+          d.vy = 0;
+          d.vx = 0;
+          d.grounded = true;
+        }
+      }
+    }
+
+    // Release stale claims if the claiming subject died, became a wanderer, or moved onto another job
+    if (d.claimedById !== null) {
+      const claimer = w.villagers.find((v) => v.id === d.claimedById);
+      if (!claimer || claimer.role === 'wanderer' || claimer.state !== 'seeking_coin') {
+        d.claimedById = null;
+      }
+    }
+
+    // Keep dropped resources on the ground generously (up to 10 minutes) so workers have plenty of time to haul them
+    if (d.age > 600) {
+      drops.splice(i, 1);
+    }
   }
 }
 
@@ -10620,6 +10851,7 @@ export function stepWorld(
   updateEnemies(w, dt);
   updateArrows(w, dt);
   updateCoins(w, dt);
+  updateDroppedResources(w, dt);
   updateWildlife(w, dt);
   updateParticlesAndAmbience(w, dt);
 }

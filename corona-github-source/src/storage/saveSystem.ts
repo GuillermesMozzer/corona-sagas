@@ -243,6 +243,7 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
     (wh) => wh.level > 0 || wh.underConstruction || (wh.coinsPaid ?? 0) > 0
   );
   state.warehousePlacement = null;
+  state.droppedResources = state.droppedResources ?? [];
   if (!state.weaponShrine) {
     state.weaponShrine = createDefaultWeaponShrine(state.currentIsland, cx);
   }

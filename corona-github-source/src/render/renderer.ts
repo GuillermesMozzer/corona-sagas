@@ -360,6 +360,7 @@ export class PixelRenderer {
     this.drawFireTrailsAndLightning(ctx, w, camX);
     this.drawMagicProjectiles(ctx, w, camX);
     this.drawCoins(ctx, w, camX);
+    this.drawDroppedResources(ctx, w, camX);
     this.drawArrows(ctx, w, camX);
     this.drawWorldParticles(ctx, w, camX);
     if (placementActive) {
@@ -6899,6 +6900,14 @@ export class PixelRenderer {
       ctx.fillRect(sx - 1, baseY - 20 - walkBob, 3, 3);
     }
 
+    if (v.carriedResourceKind && (v.carriedResourceAmount ?? 0) > 0) {
+      const carryX = sx + v.facing * 2 - 3;
+      const carryY = baseY - 19 - walkBob;
+      ctx.fillStyle = 'rgba(10, 14, 22, 0.72)';
+      ctx.fillRect(carryX - 1, carryY - 1, 8, 6);
+      this.drawMaterialIcon(ctx, v.carriedResourceKind, carryX, carryY - 1);
+    }
+
     if (v.orderFlashTimer > 0) {
       ctx.fillStyle = secondary;
       ctx.font = 'bold 8px "Silkscreen", monospace';
@@ -7547,6 +7556,66 @@ export class PixelRenderer {
       ctx.fillRect(sx - 2, sy - 2, 4, 4);
       ctx.fillStyle = '#ffe066';
       ctx.fillRect(sx - 1, sy - 2, 2, 3);
+    }
+  }
+
+  private drawDroppedResources(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    const drops = w.droppedResources;
+    if (!drops || drops.length === 0) return;
+    for (const d of drops) {
+      const sx = Math.round(d.x - camX);
+      if (sx < -12 || sx > this.viewW + 12) continue;
+      const sy = Math.round(d.y);
+
+      // Subtle dark grounding shadow
+      ctx.fillStyle = 'rgba(8, 12, 18, 0.55)';
+      ctx.fillRect(sx - 4, GROUND_Y - 1, 8, 2);
+
+      if (d.kind === 'wood') {
+        // Tactile stacked cut timber logs
+        ctx.fillStyle = '#3b2211';
+        ctx.fillRect(sx - 4, sy - 4, 8, 5);
+        ctx.fillStyle = '#8a582e';
+        ctx.fillRect(sx - 3, sy - 3, 6, 3);
+        ctx.fillStyle = '#c48d4e';
+        ctx.fillRect(sx - 3, sy - 3, 2, 3);
+        ctx.fillStyle = '#e8bc82';
+        ctx.fillRect(sx - 2, sy - 2, 1, 1);
+        ctx.fillStyle = '#6b4220';
+        ctx.fillRect(sx - 1, sy - 2, 4, 1);
+      } else if (d.kind === 'stone') {
+        // Faceted quarried granite chunk
+        ctx.fillStyle = '#2f3740';
+        ctx.fillRect(sx - 4, sy - 4, 8, 5);
+        ctx.fillStyle = '#7e8c9c';
+        ctx.fillRect(sx - 3, sy - 3, 6, 3);
+        ctx.fillStyle = '#c4d2e0';
+        ctx.fillRect(sx - 2, sy - 4, 4, 2);
+        ctx.fillStyle = '#eef5fc';
+        ctx.fillRect(sx - 2, sy - 4, 2, 1);
+      } else if (d.kind === 'iron') {
+        // Gleaming steel-iron ingot
+        ctx.fillStyle = '#202b38';
+        ctx.fillRect(sx - 4, sy - 3, 8, 4);
+        ctx.fillStyle = '#6da6d8';
+        ctx.fillRect(sx - 3, sy - 2, 6, 2);
+        ctx.fillStyle = '#e0f3ff';
+        ctx.fillRect(sx - 2, sy - 3, 4, 1);
+      } else {
+        // Sparkling precious metal ore/ingot (Copper, Bronze, Silver, Gold, Mithril, etc.)
+        const accent = getStorageResourceAccent(d.kind);
+        ctx.fillStyle = '#181e28';
+        ctx.fillRect(sx - 4, sy - 4, 8, 5);
+        ctx.fillStyle = accent.color;
+        ctx.fillRect(sx - 3, sy - 3, 6, 3);
+        ctx.fillStyle = accent.highlight;
+        ctx.fillRect(sx - 2, sy - 4, 4, 2);
+        // Periodic metallic glint
+        if (Math.sin(w.elapsed * 6 + d.id) > 0.55) {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(sx - 1, sy - 4, 2, 1);
+        }
+      }
     }
   }
 
