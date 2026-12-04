@@ -17,6 +17,7 @@ import {
   MAX_CREW_PER_CLASS,
   MAX_KINGDOM_LEVEL,
   type ArcherTower,
+  type BaseStorageResourceKind,
   type BuilderTaskKind,
   type Coin,
   type CommandMode,
@@ -30,6 +31,7 @@ import {
   type InputState,
   type Monarch,
   type Particle,
+  type PreciousMetalId,
   type PromptTargetType,
   type ResourceCost,
   type ResourceShakeKey,
@@ -39,6 +41,7 @@ import {
   type SpiritAdvisorBaseline,
   type SpiritAdvisorState,
   type StorageResourceKind,
+  type StorageWarehouse,
   type ToolShopKind,
   type Villager,
   type VillagerRole,
@@ -329,15 +332,93 @@ export function getForgeIronOutput(w: WorldState): number {
 
 export const MAX_WAREHOUSE_LEVEL = 5;
 
+const PRECIOUS_METAL_ORDER: PreciousMetalId[] = [
+  'copper',
+  'bronze',
+  'silver',
+  'frost_steel',
+  'mithril',
+  'dwarf_gold',
+  'obsidian',
+  'jotun_iron',
+  'asgard_uru',
+];
+
+export function isPreciousMetalStorageKind(kind: StorageResourceKind): kind is PreciousMetalId {
+  return kind !== 'wood' && kind !== 'stone' && kind !== 'iron';
+}
+
+export function getStorageResourceLabel(kind: StorageResourceKind): string {
+  if (kind === 'wood') return 'Madeira';
+  if (kind === 'stone') return 'Pedra';
+  if (kind === 'iron') return 'Ferro';
+  return PRECIOUS_METALS[kind]?.name ?? 'Minério';
+}
+
+export function getStorageResourceAccent(kind: StorageResourceKind): { color: string; highlight: string } {
+  if (kind === 'wood') return { color: '#b87d4b', highlight: '#e8bc82' };
+  if (kind === 'stone') return { color: '#8f9fae', highlight: '#d4e0ec' };
+  if (kind === 'iron') return { color: '#6da6d8', highlight: '#9ed2ff' };
+  const metal = PRECIOUS_METALS[kind];
+  return metal ? { color: metal.color, highlight: metal.highlight } : { color: '#d4a259', highlight: '#ffe09e' };
+}
+
+/**
+ * Returns every warehouse resource icon that should appear above the Central Kingdom Hall:
+ * - Wood & Stone always available once Kingdom Hall Lv.1+ is built.
+ * - Iron appears once the Forge is built, Hall Lv.2+, or player owns Iron.
+ * - Precious metals (Copper, Bronze, Silver, Gold, etc.) appear dynamically as soon as
+ *   they can be produced/mined (current island's mine/forge unlocked or previously acquired).
+ */
+export function getAvailableWarehouseKinds(w: WorldState): StorageResourceKind[] {
+  if (w.hall.level < 1) return [];
+  const kinds: StorageResourceKind[] = ['wood', 'stone'];
+  const builtKinds = new Set<StorageResourceKind>((w.warehouses ?? []).map((wh) => wh.kind));
+  const canProduceIron =
+    Boolean(w.forge?.built) || w.hall.level >= 2 || (w.resources.iron ?? 0) > 0 || builtKinds.has('iron');
+  if (canProduceIron) {
+    kinds.push('iron');
+  }
+
+  const curMetal = getIslandMetalId(w.currentIsland);
+  const maxUnlockedIsland = Math.max(
+    w.currentIsland,
+    ...(w.islands ?? []).filter((isl) => isl.visited || isl.colonized || isl.conquered).map((isl) => isl.id)
+  );
+  for (const metalId of PRECIOUS_METAL_ORDER) {
+    const def = PRECIOUS_METALS[metalId];
+    const ownedQty = w.resources.preciousOres?.[metalId] ?? 0;
+    const isCurrentIslandReady =
+      metalId === curMetal &&
+      (Boolean(w.forge?.built) ||
+        w.hall.level >= 2 ||
+        Boolean(w.preciousMine && (w.preciousMine.marked || w.preciousMine.coinsPaid > 0)));
+    const isEarlierIslandReady =
+      def.islandId < w.currentIsland && (Boolean(w.forge?.built) || def.islandId <= maxUnlockedIsland);
+    if (isCurrentIslandReady || isEarlierIslandReady || ownedQty > 0 || builtKinds.has(metalId)) {
+      kinds.push(metalId);
+    }
+  }
+  return kinds;
+}
+
 export function getWarehouseCapacityForLevel(kind: StorageResourceKind, level: number): number {
-  const table = kind === 'iron' ? [15, 35, 60, 95, 140, 200] : [25, 50, 85, 130, 185, 260];
+  const table = kind === 'wood' || kind === 'stone' ? [25, 50, 85, 130, 185, 260] : [15, 35, 60, 95, 140, 200];
   const idx = Math.max(0, Math.min(table.length - 1, Math.floor(level)));
   return table[idx];
 }
 
 export function getResourceStorageCap(w: WorldState, kind: StorageResourceKind): number {
-  const wh = (w.warehouses ?? []).find((item) => item.kind === kind);
-  return getWarehouseCapacityForLevel(kind, wh?.level ?? 0);
+  const matching = (w.warehouses ?? []).filter((item) => item.kind === kind && item.level > 0);
+  if (matching.length === 0) {
+    return getWarehouseCapacityForLevel(kind, 0);
+  }
+  const baseCap = getWarehouseCapacityForLevel(kind, 0);
+  let total = baseCap;
+  for (const wh of matching) {
+    total += getWarehouseCapacityForLevel(kind, wh.level) - baseCap;
+  }
+  return total;
 }
 
 export function getWarehouseUpgradeResourceCost(kind: StorageResourceKind, level: number): ResourceCost {
@@ -363,17 +444,236 @@ export function getWarehouseUpgradeResourceCost(kind: StorageResourceKind, level
     ];
     return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
   }
+  if (kind === 'iron') {
+    const costs: ResourceCost[] = [
+      { coins: 5, wood: 6, stone: 8, iron: 2 },
+      { coins: 8, wood: 12, stone: 14, iron: 6 },
+      { coins: 12, wood: 18, stone: 22, iron: 12 },
+      { coins: 16, wood: 26, stone: 32, iron: 20 },
+      { coins: 20, wood: 36, stone: 44, iron: 30 },
+    ];
+    return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
+  }
+  // Precious Metal Vaults (Copper, Bronze, Silver, Gold, Mithril, etc.)
   const costs: ResourceCost[] = [
-    { coins: 5, wood: 6, stone: 8, iron: 2 },
-    { coins: 8, wood: 12, stone: 14, iron: 6 },
-    { coins: 12, wood: 18, stone: 22, iron: 12 },
-    { coins: 16, wood: 26, stone: 32, iron: 20 },
-    { coins: 20, wood: 36, stone: 44, iron: 30 },
+    { coins: 5, wood: 6, stone: 8, iron: 1 },
+    { coins: 8, wood: 12, stone: 14, iron: 4 },
+    { coins: 12, wood: 18, stone: 22, iron: 8 },
+    { coins: 16, wood: 26, stone: 32, iron: 14 },
+    { coins: 20, wood: 36, stone: 44, iron: 22 },
   ];
   return costs[target - 1] ?? { coins: 0, wood: 0, stone: 0, iron: 0 };
 }
 
-function addStoredResource(w: WorldState, kind: StorageResourceKind, amount: number, worldX?: number): number {
+export function getKingdomWarehouseBounds(w: WorldState): {
+  left: number;
+  right: number;
+  hasLeftWall: boolean;
+  hasRightWall: boolean;
+} {
+  const cx = w.hall?.x ?? getCenterX(w);
+  const leftWall = getOuterDefensiveWall(w, -1);
+  const rightWall = getOuterDefensiveWall(w, 1);
+  return {
+    left: leftWall ? leftWall.x + 22 : cx - 175,
+    right: rightWall ? rightWall.x - 22 : cx + 175,
+    hasLeftWall: Boolean(leftWall),
+    hasRightWall: Boolean(rightWall),
+  };
+}
+
+export type WarehousePlacementBlockReason = 'ok' | 'outside_kingdom' | 'tree' | 'rock' | 'structure';
+
+export function canPlaceWarehouseAt(
+  w: WorldState,
+  x: number
+): { ok: boolean; reason: WarehousePlacementBlockReason } {
+  const bounds = getKingdomWarehouseBounds(w);
+  if (x < bounds.left || x > bounds.right) {
+    return { ok: false, reason: 'outside_kingdom' };
+  }
+
+  // Must not overlap live trees or unmined rocks (chopping trees / mining rocks opens space!)
+  for (const t of w.trees) {
+    if (!t.chopped && Math.abs(t.x - x) < 19) {
+      return { ok: false, reason: 'tree' };
+    }
+  }
+  for (const r of w.rocks) {
+    if (!r.mined && Math.abs(r.x - x) < 21) {
+      return { ok: false, reason: 'rock' };
+    }
+  }
+
+  // Must not overlap Central Hall, shops, forge, walls, towers, farms, other warehouses, shrines, etc.
+  if (Math.abs(w.hall.x - x) < 60) return { ok: false, reason: 'structure' };
+  if (Math.abs(w.banker.x - x) < 22) return { ok: false, reason: 'structure' };
+  if (w.forge && Math.abs(w.forge.x - x) < 32) return { ok: false, reason: 'structure' };
+  for (const wh of w.warehouses ?? []) {
+    if (Math.abs(wh.x - x) < 32) return { ok: false, reason: 'structure' };
+  }
+  for (const s of w.shops) {
+    if (Math.abs(s.x - x) < 25) return { ok: false, reason: 'structure' };
+  }
+  for (const wall of w.walls) {
+    if (Math.abs(wall.x - x) < 22) return { ok: false, reason: 'structure' };
+  }
+  for (const tw of w.towers ?? []) {
+    if (Math.abs(tw.x - x) < 22) return { ok: false, reason: 'structure' };
+  }
+  for (const f of w.farms) {
+    if (Math.abs(f.x - x) < 34) return { ok: false, reason: 'structure' };
+  }
+  for (const b of w.islandBuffs ?? []) {
+    if (Math.abs(b.x - x) < 24) return { ok: false, reason: 'structure' };
+  }
+  if (w.preciousMine && Math.abs(w.preciousMine.x - x) < 30) return { ok: false, reason: 'structure' };
+  if (w.yggdrasilTree && Math.abs(w.yggdrasilTree.x - x) < 28) return { ok: false, reason: 'structure' };
+  if (w.godShrine && Math.abs(w.godShrine.x - x) < 28) return { ok: false, reason: 'structure' };
+  if (w.weaponShrine && Math.abs(w.weaponShrine.x - x) < 26) return { ok: false, reason: 'structure' };
+  if (w.mountShrine && Math.abs(w.mountShrine.x - x) < 28) return { ok: false, reason: 'structure' };
+  if (w.puzzle && Math.abs(w.puzzle.x - x) < 26) return { ok: false, reason: 'structure' };
+  if (Math.abs(w.boat.x - x) < 34) return { ok: false, reason: 'structure' };
+  if (Math.abs(w.dock.x - x) < 32) return { ok: false, reason: 'structure' };
+
+  return { ok: true, reason: 'ok' };
+}
+
+export function getValidWarehouseIntervals(w: WorldState): Array<{ startX: number; endX: number }> {
+  const bounds = getKingdomWarehouseBounds(w);
+  const intervals: Array<{ startX: number; endX: number }> = [];
+  const step = 4;
+  let curStart: number | null = null;
+  let lastGood = bounds.left;
+  for (let x = Math.ceil(bounds.left); x <= Math.floor(bounds.right); x += step) {
+    if (canPlaceWarehouseAt(w, x).ok) {
+      if (curStart === null) curStart = x;
+      lastGood = x;
+    } else if (curStart !== null) {
+      intervals.push({ startX: curStart, endX: lastGood });
+      curStart = null;
+    }
+  }
+  if (curStart !== null) {
+    intervals.push({ startX: curStart, endX: lastGood });
+  }
+  return intervals;
+}
+
+export function findNearestValidWarehouseX(w: WorldState, preferredX: number): number | null {
+  const intervals = getValidWarehouseIntervals(w);
+  if (intervals.length === 0) return null;
+  let bestX = Math.round((intervals[0].startX + intervals[0].endX) / 2);
+  let bestDist = Infinity;
+  for (const iv of intervals) {
+    const clamped = Math.max(iv.startX, Math.min(iv.endX, preferredX));
+    const d = Math.abs(clamped - preferredX);
+    if (d < bestDist) {
+      bestDist = d;
+      bestX = Math.round(clamped);
+    }
+  }
+  return bestX;
+}
+
+export function placeWarehouseAt(
+  w: WorldState,
+  kind: StorageResourceKind,
+  x: number
+): { ok: boolean; startedImmediately: boolean; message: string } {
+  const check = canPlaceWarehouseAt(w, x);
+  if (!check.ok) {
+    const reasonText =
+      check.reason === 'outside_kingdom'
+        ? 'Armazéns só podem ficar dentro dos limites do reino (entre as muralhas)!'
+        : check.reason === 'tree'
+          ? 'Corte as árvores neste ponto para abrir espaço para o armazém!'
+          : check.reason === 'rock'
+            ? 'Minere a pedra neste ponto para abrir espaço para o armazém!'
+            : 'Já existe uma construção aqui! Escolha uma faixa VERDE livre no chão.';
+    sound.playHit();
+    return { ok: false, startedImmediately: false, message: reasonText };
+  }
+
+  const label = getStorageResourceLabel(kind);
+  const accent = getStorageResourceAccent(kind);
+  const wCost = getWarehouseUpgradeResourceCost(kind, 0);
+  const m = w.monarchs[0];
+  const canBuildNow = Boolean(m && m.coins >= wCost.coins && hasRequiredMaterials(w, wCost));
+
+  const newWh: StorageWarehouse = {
+    id: uid(w),
+    kind,
+    x: Math.round(x),
+    level: 0,
+    underConstruction: canBuildNow,
+    buildProgress: 0,
+    targetLevel: canBuildNow ? 1 : 0,
+    coinsPaid: 0,
+    orderedAt: canBuildNow ? stampOrderSeq(w) : undefined,
+  };
+
+  w.warehouses = w.warehouses ?? [];
+  w.warehouses.push(newWh);
+
+  if (canBuildNow && m) {
+    m.coins = Math.max(0, m.coins - wCost.coins);
+    w.resources.gold = m.coins;
+    consumeMaterials(w, wCost);
+    markActionClassCompleted(w, 'warehouse_build');
+    sound.playHammer(newWh.x);
+    spawnBurst(w, newWh.x, GROUND_Y - 12, 14, accent.highlight, 'spark', 46);
+    showBanner(
+      w,
+      `ARMAZÉM DE ${label.toUpperCase()} EM OBRA!`,
+      'Seus pedreiros já estão a caminho para erguer o armazém dentro do reino!',
+      accent.highlight
+    );
+  } else {
+    sound.playCoinDrop();
+    spawnBurst(w, newWh.x, GROUND_Y - 10, 10, accent.highlight, 'spark', 36);
+    showBanner(
+      w,
+      `FUNDAÇÃO DE ${label.toUpperCase()} POSICIONADA!`,
+      `Aproxime-se e deposite ${wCost.coins}🪙 para erguer o Armazém Nv.1!`,
+      accent.highlight
+    );
+  }
+
+  saveCampaign(w);
+  return {
+    ok: true,
+    startedImmediately: canBuildNow,
+    message: canBuildNow
+      ? `Armazém de ${label} em construção!`
+      : `Fundação de ${label} posicionada! Deposite ${wCost.coins} moedas no local para erguer.`,
+  };
+}
+
+export function getBuilderModeSpiritMessage(w: WorldState): string {
+  const wp = w.warehousePlacement;
+  if (!wp?.active) {
+    return 'Toque em um ícone de recurso acima do Reino Central para escolher e posicionar um Armazém dentro das muralhas!';
+  }
+  const label = getStorageResourceLabel(wp.kind);
+  const intervals = getValidWarehouseIntervals(w);
+  if (intervals.length === 0) {
+    return `Sem espaço livre no reino para o Armazém de ${label}! Aperte o botão X para sair, corte árvores dentro do reino ou construa muralhas mais distantes para expandir seu território.`;
+  }
+  const check = canPlaceWarehouseAt(w, wp.cursorX);
+  if (!check.ok) {
+    if (check.reason === 'outside_kingdom') {
+      return `Passo 2: O Armazém de ${label} só pode ficar DENTRO dos limites do reino! Use ◀ ▶ ou arraste a tela até encontrar uma faixa VERDE no chão e toque nela.`;
+    }
+    if (check.reason === 'tree' || check.reason === 'rock') {
+      return `Passo 2: Árvores ou pedras estão ocupando este terreno. Toque em qualquer faixa VERDE livre no solo — ou aperte X para sair e cortar mais árvores!`;
+    }
+    return `Passo 2: Já existe uma construção neste local. Percorra a ilha com ◀ ▶ ou arraste a tela e toque em uma faixa VERDE livre no chão!`;
+  }
+  return `Passo 3: Excelente! Esta faixa está VERDE dentro do reino. Toque em ✓ CONSTRUIR (ou aperte Enter) para erguer o Armazém de ${label} aqui, ou aperte X para cancelar!`;
+}
+
+function addStoredResource(w: WorldState, kind: BaseStorageResourceKind, amount: number, worldX?: number): number {
   if (amount <= 0) return 0;
   const cur = w.resources[kind] ?? 0;
   const cap = Math.max(cur, getResourceStorageCap(w, kind));
@@ -784,10 +1084,7 @@ export function sailToIsland(w: WorldState, targetIslandId: number): boolean {
     w.centerX = nextSnap.centerX ?? nextSnap.hall.x;
     w.hall = { ...nextSnap.hall };
     w.forge = nextSnap.forge ? { ...nextSnap.forge } : null;
-    w.warehouses =
-      nextSnap.warehouses && nextSnap.warehouses.length >= 3
-        ? nextSnap.warehouses.map((wh) => ({ ...wh }))
-        : createDefaultWarehouses(() => uid(w), w.centerX);
+    w.warehouses = (nextSnap.warehouses ?? []).map((wh) => ({ ...wh }));
     w.shops = nextSnap.shops.map((s) => ({ ...s }));
     w.walls = nextSnap.walls.map((wall) => ({ ...wall }));
     w.towers = (nextSnap.towers ?? []).map((tw) => ({ ...tw }));
@@ -1320,8 +1617,7 @@ export function computeActivePrompt(w: WorldState, m: Monarch): FloatingPrompt |
         if (wh.coinsPaid < wCost.coins) {
           const nextLv = wh.level + 1;
           const nextCap = getWarehouseCapacityForLevel(wh.kind, nextLv);
-          const kindLabel =
-            wh.kind === 'wood' ? 'Madeira' : wh.kind === 'stone' ? 'Pedra' : 'Ferro';
+          const kindLabel = getStorageResourceLabel(wh.kind);
           bestDist = whDist;
           best = {
             x: wh.x,
@@ -5037,7 +5333,7 @@ function computeBuilderElderTip(w: WorldState, m: Monarch): string | null {
     const d = Math.abs(m.x - wh.x);
     if (d < bestDist) {
       bestDist = d;
-      const rName = wh.kind === 'wood' ? 'Madeira' : wh.kind === 'stone' ? 'Pedra' : 'Ferro';
+      const rName = getStorageResourceLabel(wh.kind);
       if (wh.underConstruction) {
         tip = `Armazém de ${rName} em obra: acelerando ampliação!`;
       } else if (wh.level >= MAX_WAREHOUSE_LEVEL) {
@@ -7348,8 +7644,8 @@ function updateVillagers(w: WorldState, dt: number): void {
             if (v.actionTimer <= 0) {
               v.actionTimer = 0.42;
               sound.playHammer(wh.x);
-              const chipColor =
-                wh.kind === 'wood' ? '#c7935b' : wh.kind === 'stone' ? '#bcc9d6' : '#9ed2ff';
+              const accent = getStorageResourceAccent(wh.kind);
+              const chipColor = accent.color;
               const chipKind = wh.kind === 'wood' ? 'wood' : 'stone';
               spawnBurst(w, wh.x, GROUND_Y - 14, 4, chipColor, chipKind, 26);
             }
@@ -7359,8 +7655,7 @@ function updateVillagers(w: WorldState, dt: number): void {
               wh.level = Math.min(MAX_WAREHOUSE_LEVEL, Math.max(wh.level + 1, wh.targetLevel || wh.level + 1));
               clearPriorityIfMatches(w, 'warehouse', wh.id);
               sound.playBuildComplete(wh.x);
-              const burstColor =
-                wh.kind === 'wood' ? '#e8bc82' : wh.kind === 'stone' ? '#d4e0ec' : '#9ed2ff';
+              const burstColor = getStorageResourceAccent(wh.kind).highlight;
               spawnBurst(w, wh.x, GROUND_Y - 20, 16, burstColor, 'spark', 50);
               saveCampaign(w);
             }
@@ -7541,14 +7836,20 @@ function updateVillagers(w: WorldState, dt: number): void {
               mine.mineProgress = 0;
               mine.marked = false;
               w.resources.preciousOres = w.resources.preciousOres ?? {};
-              w.resources.preciousOres[mine.metalId] = (w.resources.preciousOres[mine.metalId] ?? 0) + 3;
+              const hasOreWarehouse = (w.warehouses ?? []).some((wh) => wh.kind === mine.metalId && wh.level > 0);
+              const oreGain = hasOreWarehouse ? 4 : 3;
+              const curOre = w.resources.preciousOres[mine.metalId] ?? 0;
+              const oreCap = Math.max(curOre, getResourceStorageCap(w, mine.metalId));
+              w.resources.preciousOres[mine.metalId] = Math.min(oreCap, curOre + oreGain);
               clearPriorityIfMatches(w, 'mine', mine.id);
               sound.playBuildComplete(mine.x);
               spawnBurst(w, mine.x, GROUND_Y - 14, 18, metalDef.highlight, 'spark', 56);
               showBanner(
                 w,
-                `+3 MINÉRIO DE ${metalDef.name.toUpperCase()}!`,
-                'Leve à Forja com madeira e pedra para forjar a armadura desta ilha!',
+                `+${oreGain} MINÉRIO DE ${metalDef.name.toUpperCase()}!`,
+                hasOreWarehouse
+                  ? 'Bônus do Armazém de Minério ativo! Leve à Forja ou estoque no reino!'
+                  : 'Leve à Forja ou construa um Armazém deste minério acima do Reino Central!',
                 metalDef.highlight
               );
               saveCampaign(w);
@@ -9969,7 +10270,29 @@ function detectNearbyComponentHint(
           targetX: pr.x,
           message: 'Arbusto de frutas silvestres! Marque com 1 moeda para seus Fazendeiros colherem ouro durante o Inverno e Primavera.',
         };
+      case 'warehouse_build': {
+        const wh = (w.warehouses ?? []).find((item) => item.id === pr.targetId);
+        const rName = wh ? getStorageResourceLabel(wh.kind) : 'Recursos';
+        return {
+          key: `hint_warehouse_${wh?.kind ?? 'res'}`,
+          targetX: pr.x,
+          message:
+            wh && wh.level <= 0
+              ? `Fundação do Armazém de ${rName}! Deposite moedas aqui para seus pedreiros erguerem o armazém e ampliarem o estoque do reino.`
+              : `Armazém de ${rName}! Evolua até o Nv.5 para expandir ainda mais o limite de estoque dentro do reino.`,
+        };
+      }
     }
+  }
+
+  // 2b. Near Central Kingdom Hall Lv.1+ with no warehouses yet: teach the floating Warehouse Builder Bar!
+  if (w.hall.level >= 1 && (w.warehouses?.length ?? 0) === 0 && Math.abs(m.x - w.hall.x) <= 78) {
+    return {
+      key: 'hint_hall_warehouses_bar',
+      targetX: w.hall.x,
+      message:
+        'Passo 1 (Armazéns): Veja os ícones flutuando acima do Reino Central (Madeira, Pedra e Minérios)! Toque em um deles para entrar no Modo Construtor, percorrer a ilha e encaixar o armazém nas faixas VERDES dentro das muralhas!',
+    };
   }
 
   // 3. Also detect passing near an Enemy Portal (even without a coin prompt!)
@@ -9988,11 +10311,22 @@ function detectNearbyComponentHint(
 }
 
 /**
- * Bottom-right Blue Spirit Button click handler:
+ * Bottom-left Blue Spirit Button click handler:
+ * - While in Builder Placement Mode: toggles step-by-step Ghost guidance directly on the Builder HUD!
  * - If Spirit is docked: prioritizes any unseen contextual hint for the component the player is passing by!
  * - If Spirit is active/emerging (including initial tutorial): recalls it smoothly back into the blue button!
  */
 export function summonOrDismissSpiritAdvisor(w: WorldState): 'summoned' | 'dismissed' {
+  if (w.warehousePlacement?.active) {
+    if (w.warehousePlacement.spiritMessage) {
+      w.warehousePlacement.spiritMessage = null;
+      sound.playCoinDrop();
+      return 'dismissed';
+    }
+    w.warehousePlacement.spiritMessage = getBuilderModeSpiritMessage(w);
+    sound.playCoinPickup();
+    return 'summoned';
+  }
   if (w.tutorial?.active) {
     skipTutorial(w);
     return 'dismissed';

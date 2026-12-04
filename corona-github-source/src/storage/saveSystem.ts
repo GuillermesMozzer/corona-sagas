@@ -13,7 +13,6 @@ import {
   createDefaultForge,
   createDefaultPreciousMine,
   createDefaultStaffAltars,
-  createDefaultWarehouses,
   createDefaultWeaponShrine,
   createDefaultYggdrasilTree,
   getPortalBaseHp,
@@ -240,14 +239,10 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
     state.forge.armorCoinsPaid = state.forge.armorCoinsPaid ?? 0;
     state.forge.armorForgedSlot = state.forge.armorForgedSlot ?? null;
   }
-  if (!state.warehouses || state.warehouses.length < 3) {
-    const defaults = createDefaultWarehouses(() => {
-      state.nextId = (state.nextId ?? 7400) + 1;
-      return state.nextId;
-    }, cx);
-    const existing = state.warehouses ?? [];
-    state.warehouses = defaults.map((d) => existing.find((wItem) => wItem.kind === d.kind) ?? d);
-  }
+  state.warehouses = (state.warehouses ?? []).filter(
+    (wh) => wh.level > 0 || wh.underConstruction || (wh.coinsPaid ?? 0) > 0
+  );
+  state.warehousePlacement = null;
   if (!state.weaponShrine) {
     state.weaponShrine = createDefaultWeaponShrine(state.currentIsland, cx);
   }
@@ -338,12 +333,9 @@ function hydrateState(state: WorldState, slot: number): WorldState | null {
   backfillIslandWoodAndStone(state.currentIsland, state, state.difficulty ?? 'normal', allocMigratedId);
   for (const isl of state.islands ?? []) {
     if (isl.snapshot) {
-      if (!isl.snapshot.warehouses || isl.snapshot.warehouses.length < 3) {
-        const sCx = isl.snapshot.centerX ?? Math.round((isl.snapshot.worldWidth || 2800) / 2);
-        const defs = createDefaultWarehouses(allocMigratedId, sCx);
-        const ex = isl.snapshot.warehouses ?? [];
-        isl.snapshot.warehouses = defs.map((d) => ex.find((wItem) => wItem.kind === d.kind) ?? d);
-      }
+      isl.snapshot.warehouses = (isl.snapshot.warehouses ?? []).filter(
+        (wh) => wh.level > 0 || wh.underConstruction || (wh.coinsPaid ?? 0) > 0
+      );
       backfillIslandWoodAndStone(isl.id, isl.snapshot, state.difficulty ?? 'normal', allocMigratedId);
     }
   }
@@ -548,6 +540,7 @@ export function saveCampaign(w: WorldState, slotOverride?: number): void {
       commandFeedback: null,
       touchIndicator: null,
       activePrompt: null,
+      warehousePlacement: null,
       flyingCoins: [],
     };
     const payload: StoredPayload = {

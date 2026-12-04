@@ -155,39 +155,10 @@ export function createDefaultForge(_islandId: number, cx = CENTER_X): ForgeState
   };
 }
 
-export function createDefaultWarehouses(uid: () => number, cx = CENTER_X): StorageWarehouse[] {
-  return [
-    {
-      id: uid(),
-      kind: 'wood',
-      x: cx - 468,
-      level: 0,
-      underConstruction: false,
-      buildProgress: 0,
-      targetLevel: 0,
-      coinsPaid: 0,
-    },
-    {
-      id: uid(),
-      kind: 'stone',
-      x: cx - 675,
-      level: 0,
-      underConstruction: false,
-      buildProgress: 0,
-      targetLevel: 0,
-      coinsPaid: 0,
-    },
-    {
-      id: uid(),
-      kind: 'iron',
-      x: cx - 792,
-      level: 0,
-      underConstruction: false,
-      buildProgress: 0,
-      targetLevel: 0,
-      coinsPaid: 0,
-    },
-  ];
+export function createDefaultWarehouses(_uid: () => number, _cx = CENTER_X): StorageWarehouse[] {
+  // Warehouses are no longer pre-spawned outside the kingdom walls;
+  // players build & place them inside the kingdom limits via the Central Hall Builder Bar!
+  return [];
 }
 
 export function createDefaultWeaponShrine(islandId: number, cx = CENTER_X): WeaponShrine {

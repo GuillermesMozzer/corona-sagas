@@ -38,6 +38,7 @@ import {
   type Monarch,
   type ResourceShakeKey,
   type Season,
+  type StorageResourceKind,
   type Villager,
   type WorldState,
 } from '../types';
@@ -51,19 +52,27 @@ import {
 } from '../world/arsenal';
 import { ELDER_DEFS } from '../world/elders';
 import {
+  canPlaceWarehouseAt,
   countArchersAssignedToTower,
+  getAvailableWarehouseKinds,
   getBankerDailyRatePct,
   getFarmMaxFarmers,
   getFarmStorageCap,
+  getKingdomWarehouseBounds,
   getResourceStorageCap,
   getSeasonForDay,
   getSpiritButtonScreenPos,
+  getStorageResourceAccent,
+  getStorageResourceLabel,
   getTowerArcherCap,
   getTowerHeight,
   getTutorialTargetX,
+  getValidWarehouseIntervals,
   getWallHeight,
+  getWarehouseUpgradeResourceCost,
   isFarmsUnlocked,
   isIslandSelectableOnMap,
+  isPreciousMetalStorageKind,
   isShopUnlocked,
 } from '../systems/simulation';
 import { ISLAND_DEFINITIONS, getIslandDef, getIslandMapNode, type IslandTheme } from '../world/islands';
@@ -280,10 +289,13 @@ export class PixelRenderer {
     const theme = islandDef.theme;
 
     const monarch = this.getLocalMonarch(w);
-    const shakeX = w.screenShake > 0 ? Math.round((Math.random() - 0.5) * 4) : 0;
-    const shakeY = w.screenShake > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
+    const placementActive = Boolean(w.warehousePlacement?.active);
+    const shakeX = !placementActive && w.screenShake > 0 ? Math.round((Math.random() - 0.5) * 4) : 0;
+    const shakeY = !placementActive && w.screenShake > 0 ? Math.round((Math.random() - 0.5) * 3) : 0;
     const fallbackCam = Math.max(0, Math.round(getCenterX(w) - this.viewW / 2));
-    const camX = Math.round((monarch ? monarch.cameraX : fallbackCam) + shakeX);
+    const camX = placementActive
+      ? Math.round(w.warehousePlacement!.cameraX)
+      : Math.round((monarch ? monarch.cameraX : fallbackCam) + shakeX);
 
     const { top, bot, nightFactor } = this.getSkyColors(w.timeOfDay, w.isBloodMoon, theme);
 
@@ -350,6 +362,9 @@ export class PixelRenderer {
     this.drawCoins(ctx, w, camX);
     this.drawArrows(ctx, w, camX);
     this.drawWorldParticles(ctx, w, camX);
+    if (placementActive) {
+      this.drawWarehousePlacementWorld(ctx, w, camX);
+    }
 
     ctx.restore();
 
@@ -367,12 +382,15 @@ export class PixelRenderer {
 
     const seasonHudAlpha = w.mode === 'playing' ? getSeasonTransitionHudAlpha(w.seasonTransition) : 1;
 
-    // 4. Floating Coin Placeholder, Flying Coins & Guiding Spirit (rendered above water so it swoops out of/into the bottom-right blue button!)
-    if (w.mode === 'playing' && w.activePrompt && seasonHudAlpha > 0.95) {
+    // 4. Floating Warehouse Builder Bar above Central Kingdom + Coin Placeholder, Flying Coins & Guiding Spirit
+    if (!placementActive && w.mode === 'playing' && !this.horizonAdjustActive && seasonHudAlpha > 0.95) {
+      this.drawHallWarehouseBar(ctx, w, camX);
+    }
+    if (!placementActive && w.mode === 'playing' && w.activePrompt && seasonHudAlpha > 0.95) {
       this.drawFloatingPrompt(ctx, w, camX);
     }
     this.drawFlyingCoins(ctx, w, camX);
-    if (w.mode === 'playing') {
+    if (!placementActive && w.mode === 'playing') {
       ctx.save();
       ctx.translate(0, this.worldOffsetY);
       this.drawTutorialSpirit(ctx, w, camX);
@@ -386,6 +404,8 @@ export class PixelRenderer {
       if (!this.horizonAdjustActive) {
         this.drawLoginOverlay(ctx, w);
       }
+    } else if (placementActive) {
+      this.drawWarehousePlacementHud(ctx, w);
     } else {
       if (seasonHudAlpha > 0.02) {
         ctx.save();
@@ -4670,18 +4690,23 @@ export class PixelRenderer {
       const sx = Math.round(wh.x - camX);
       if (sx < -36 || sx > this.viewW + 36) continue;
 
-      const curQty = w.resources[wh.kind] ?? 0;
+      const isPrecious = isPreciousMetalStorageKind(wh.kind);
+      const curQty = isPreciousMetalStorageKind(wh.kind)
+        ? w.resources.preciousOres?.[wh.kind] ?? 0
+        : w.resources[wh.kind] ?? 0;
       const cap = Math.max(1, getResourceStorageCap(w, wh.kind));
       const fillFrac = Math.max(0, Math.min(1, curQty / cap));
       const isWood = wh.kind === 'wood';
       const isStone = wh.kind === 'stone';
-      const accent = isWood ? '#e8bc82' : isStone ? '#d4e0ec' : '#9ed2ff';
+      const isIron = wh.kind === 'iron';
+      const accentObj = getStorageResourceAccent(wh.kind);
+      const accent = accentObj.highlight;
 
       if (wh.level <= 0) {
         // Unbuilt storage plot: foundation pad + tiny stockpile + resource signpost
         ctx.fillStyle = isWood ? '#4e3522' : isStone ? '#47525e' : '#313d4d';
         ctx.fillRect(sx - 13, GROUND_Y - 4, 26, 4);
-        ctx.fillStyle = isWood ? '#6e4c30' : isStone ? '#667585' : '#4a5a70';
+        ctx.fillStyle = isWood ? '#6e4c30' : isStone ? '#667585' : isPrecious ? accentObj.color : '#4a5a70';
         ctx.fillRect(sx - 11, GROUND_Y - 6, 22, 2);
 
         // Small wooden signpost displaying the warehouse's resource icon
@@ -4713,14 +4738,18 @@ export class PixelRenderer {
           ctx.fillStyle = '#687788';
           ctx.fillRect(sx - halfW + 1, topY + 2, bodyW - 2, bodyH - 3);
         } else {
-          ctx.fillStyle = '#2d3948';
+          ctx.fillStyle = '#26303d';
           ctx.fillRect(sx - halfW, topY, bodyW, bodyH);
-          ctx.fillStyle = '#475970';
+          ctx.fillStyle = isIron ? '#475970' : '#384659';
           ctx.fillRect(sx - halfW + 1, topY + 2, bodyW - 2, bodyH - 3);
-          // Steel rivets on iron vault
-          ctx.fillStyle = '#a8c8e8';
+          // Metallic rivets / ore trim on metal vault
+          ctx.fillStyle = accent;
           ctx.fillRect(sx - halfW + 2, topY + 3, 1, 1);
           ctx.fillRect(sx + halfW - 3, topY + 3, 1, 1);
+          if (isPrecious) {
+            ctx.fillStyle = accentObj.color;
+            ctx.fillRect(sx - halfW + 1, topY + 1, bodyW - 2, 1);
+          }
         }
 
         // Open storage bay interior showing live stacked resources rising with fillFrac!
@@ -4752,18 +4781,18 @@ export class PixelRenderer {
               ctx.fillRect(lx, ry, 3, 1);
             }
           } else {
-            // Stacked gleaming iron ingots
+            // Stacked gleaming metal ingots (Iron or Precious Metal!)
             for (let lx = bayX + 1; lx < bayX + bayW - 3; lx += 5) {
-              ctx.fillStyle = '#6da6d8';
+              ctx.fillStyle = accentObj.color;
               ctx.fillRect(lx, ry, 4, 2);
-              ctx.fillStyle = '#e0f3ff';
+              ctx.fillStyle = accentObj.highlight;
               ctx.fillRect(lx + 1, ry, 2, 1);
             }
           }
         }
 
         // Pitched Nordic roof
-        const roofColor = isWood ? '#3d2515' : isStone ? '#333e4a' : '#1f2836';
+        const roofColor = isWood ? '#3d2515' : isStone ? '#333e4a' : '#1c2432';
         const roofTrim = lv >= 3 ? '#efc462' : accent;
         ctx.fillStyle = roofColor;
         ctx.fillRect(sx - halfW - 2, topY - 3, bodyW + 4, 4);
@@ -7742,7 +7771,7 @@ export class PixelRenderer {
 
   private drawMaterialIcon(
     ctx: CanvasRenderingContext2D,
-    kind: 'wood' | 'stone' | 'iron' | 'bank',
+    kind: StorageResourceKind | 'bank',
     x: number,
     y: number
   ): void {
@@ -7763,11 +7792,22 @@ export class PixelRenderer {
       ctx.fillRect(x, y + 2, 6, 3);
       ctx.fillStyle = '#d2e2f2';
       ctx.fillRect(x + 1, y + 1, 4, 2);
-    } else {
+    } else if (kind === 'bank') {
       ctx.fillStyle = '#d9a738';
       ctx.fillRect(x, y + 1, 6, 4);
       ctx.fillStyle = '#fff2a6';
       ctx.fillRect(x + 1, y + 2, 4, 1);
+    } else {
+      // Gleaming precious ore / metal ingot icon (Copper, Bronze, Silver, Gold, Mithril, etc.)
+      const accent = getStorageResourceAccent(kind);
+      ctx.fillStyle = '#181e28';
+      ctx.fillRect(x, y + 1, 6, 4);
+      ctx.fillStyle = accent.color;
+      ctx.fillRect(x, y + 2, 6, 3);
+      ctx.fillRect(x + 1, y + 1, 4, 2);
+      ctx.fillStyle = accent.highlight;
+      ctx.fillRect(x + 1, y + 1, 3, 1);
+      ctx.fillRect(x + 1, y + 2, 2, 1);
     }
   }
 
@@ -10024,6 +10064,406 @@ export class PixelRenderer {
     this.addHit('horizon_done', doneX - 2, btnY - 2, doneW + 4, btnH + 4);
 
     ctx.textAlign = 'left';
+    ctx.restore();
+  }
+
+  /**
+   * Floating Warehouse Builder Bar hovering cleanly above the Central Kingdom Hall:
+   * Displays clickable resource icons (Wood, Stone, Iron, Bronze, Gold, etc. as unlocked)
+   * to enter Builder Placement Mode and place warehouses inside the kingdom limits!
+   */
+  private drawHallWarehouseBar(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    const kinds = getAvailableWarehouseKinds(w);
+    if (kinds.length === 0) return;
+
+    const hallSX = Math.round(w.hall.x - camX);
+    if (hallSX < -100 || hallSX > this.viewW + 100) return;
+
+    const lvl = w.hall.level;
+    const hallVisualH = lvl <= 1 ? 36 : Math.min(82, 42 + (lvl - 2) * 5.5);
+    const bob = Math.round(Math.sin(w.elapsed * 2.8) * 1.2);
+    const btnSize = 16;
+    const gap = 3;
+    const padX = 5;
+    const padY = 4;
+    const barW = padX * 2 + kinds.length * btnSize + Math.max(0, kinds.length - 1) * gap;
+    const barH = btnSize + padY * 2;
+    const barX = Math.max(6, Math.min(this.viewW - barW - 6, Math.round(hallSX - barW / 2)));
+    const rawBarY = Math.round(GROUND_Y + this.worldOffsetY - hallVisualH - barH - 10 + bob);
+    const barY = Math.max(24, Math.min(this.groundScreenY - barH - 18, rawBarY));
+
+    ctx.save();
+    // Subtle dark Nordic bar with gold frame
+    ctx.fillStyle = 'rgba(10, 17, 30, 0.84)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.strokeStyle = 'rgba(239, 196, 98, 0.72)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+
+    // Tiny pointer triangle aiming toward the Central Kingdom Hall
+    const tipX = Math.max(barX + 6, Math.min(barX + barW - 6, hallSX));
+    ctx.fillStyle = 'rgba(10, 17, 30, 0.88)';
+    ctx.fillRect(tipX - 3, barY + barH, 6, 2);
+    ctx.fillRect(tipX - 1, barY + barH + 2, 2, 2);
+    ctx.fillStyle = 'rgba(239, 196, 98, 0.72)';
+    ctx.fillRect(tipX - 1, barY + barH + 3, 2, 1);
+
+    // Tiny label above the pill
+    ctx.font = 'bold 5px "Silkscreen", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#ffe58a';
+    ctx.fillText('ARMAZÉNS', Math.round(barX + barW / 2), barY - 3, barW + 20);
+    ctx.textAlign = 'left';
+
+    const warehouses = w.warehouses ?? [];
+    kinds.forEach((kind, idx) => {
+      const bx = barX + padX + idx * (btnSize + gap);
+      const by = barY + padY;
+      const accent = getStorageResourceAccent(kind);
+      const builtCount = warehouses.filter((wh) => wh.kind === kind).length;
+
+      ctx.fillStyle = 'rgba(20, 32, 50, 0.92)';
+      ctx.fillRect(bx, by, btnSize, btnSize);
+      ctx.strokeStyle = accent.highlight;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx + 0.5, by + 0.5, btnSize - 1, btnSize - 1);
+
+      // Resource icon scaled cleanly inside the button
+      ctx.save();
+      ctx.translate(bx + 3, by + 4);
+      ctx.scale(1.6, 1.6);
+      this.drawMaterialIcon(ctx, kind, 0, 0);
+      ctx.restore();
+
+      // Tiny '+' badge at top-right corner indicating clickable builder action
+      ctx.fillStyle = '#6fe87b';
+      ctx.fillRect(bx + btnSize - 4, by + 2, 3, 1);
+      ctx.fillRect(bx + btnSize - 3, by + 1, 1, 3);
+
+      // Tiny built count indicator at bottom-right if >= 1
+      if (builtCount > 0) {
+        ctx.font = 'bold 5px "Silkscreen", monospace';
+        ctx.fillStyle = '#fff3b8';
+        ctx.fillText(`${builtCount}`, bx + btnSize - 5, by + btnSize - 1);
+      }
+
+      this.addHit(`hall_wh_${kind}`, bx - 2, by - 3, btnSize + 4, btnSize + 6);
+    });
+
+    ctx.restore();
+  }
+
+  /**
+   * World-space Builder Mode visualization:
+   * - Highlights every valid warehouse spot inside the Kingdom in vivid pulsing GREEN along the ground line!
+   * - Marks kingdom wall boundaries cleanly and previews the warehouse blueprint at cursorX.
+   */
+  private drawWarehousePlacementWorld(ctx: CanvasRenderingContext2D, w: WorldState, camX: number): void {
+    const wp = w.warehousePlacement;
+    if (!wp?.active) return;
+
+    const bounds = getKingdomWarehouseBounds(w);
+    const intervals = getValidWarehouseIntervals(w);
+    const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 5.6);
+
+    ctx.save();
+
+    // 1. Subtle red tint on ground OUTSIDE kingdom limits so boundaries are immediately legible
+    const leftBoundSX = Math.round(bounds.left - camX);
+    const rightBoundSX = Math.round(bounds.right - camX);
+    ctx.fillStyle = 'rgba(235, 68, 86, 0.26)';
+    if (leftBoundSX > 0) {
+      ctx.fillRect(0, GROUND_Y - 2, Math.min(this.viewW, leftBoundSX), 6);
+    }
+    if (rightBoundSX < this.viewW) {
+      const rx = Math.max(0, rightBoundSX);
+      ctx.fillRect(rx, GROUND_Y - 2, this.viewW - rx, 6);
+    }
+
+    // 2. Vertical dashed kingdom limit markers at bounds.left & bounds.right
+    for (const bx of [leftBoundSX, rightBoundSX]) {
+      if (bx < -16 || bx > this.viewW + 16) continue;
+      ctx.fillStyle = 'rgba(255, 224, 102, 0.65)';
+      for (let y = GROUND_Y - 46; y < GROUND_Y + 4; y += 6) {
+        ctx.fillRect(bx, y, 1, 3);
+      }
+      ctx.font = 'bold 5px "Silkscreen", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffe58a';
+      ctx.fillText('LIMITE', bx, GROUND_Y - 49);
+      ctx.textAlign = 'left';
+    }
+
+    // 3. Vivid pulsing GREEN strips along the ground line for every valid warehouse zone inside the kingdom!
+    for (const iv of intervals) {
+      const x1 = Math.round(iv.startX - 12 - camX);
+      const x2 = Math.round(iv.endX + 12 - camX);
+      if (x2 < -10 || x1 > this.viewW + 10) continue;
+      const sx = Math.max(-8, x1);
+      const sw = Math.min(this.viewW + 8, x2) - sx;
+      if (sw <= 0) continue;
+
+      // Soft emerald halo just above the grass
+      ctx.fillStyle = `rgba(56, 242, 126, ${(0.22 + pulse * 0.14).toFixed(2)})`;
+      ctx.fillRect(sx, GROUND_Y - 6, sw, 10);
+
+      // Crisp bright green horizon strip on the ground line itself
+      ctx.fillStyle = `rgba(74, 255, 142, ${(0.76 + pulse * 0.2).toFixed(2)})`;
+      ctx.fillRect(sx, GROUND_Y - 2, sw, 4);
+      ctx.fillStyle = '#d8ffe6';
+      ctx.fillRect(sx, GROUND_Y - 2, sw, 1);
+    }
+
+    // 4. Live Warehouse Blueprint Ghost preview at wp.cursorX
+    const check = canPlaceWarehouseAt(w, wp.cursorX);
+    const curSX = Math.round(wp.cursorX - camX);
+    if (curSX >= -40 && curSX <= this.viewW + 40) {
+      const bodyW = 24;
+      const halfW = 12;
+      const bodyH = 16;
+      const topY = GROUND_Y - bodyH;
+      const ok = check.ok;
+      const accent = getStorageResourceAccent(wp.kind);
+
+      // Ground footprint highlight
+      ctx.fillStyle = ok ? 'rgba(56, 242, 126, 0.36)' : 'rgba(255, 78, 96, 0.38)';
+      ctx.fillRect(curSX - halfW - 3, GROUND_Y - 3, bodyW + 6, 6);
+
+      // Blueprint body + pitched roof
+      ctx.fillStyle = ok ? 'rgba(42, 224, 118, 0.34)' : 'rgba(240, 68, 86, 0.34)';
+      ctx.fillRect(curSX - halfW, topY, bodyW, bodyH);
+      ctx.fillRect(curSX - halfW - 2, topY - 3, bodyW + 4, 4);
+      ctx.fillRect(curSX - halfW + 2, topY - 6, bodyW - 4, 3);
+
+      ctx.strokeStyle = ok ? '#7effb0' : '#ff7b88';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(curSX - halfW + 0.5, topY + 0.5, bodyW - 1, bodyH - 1);
+
+      // Resource emblem on blueprint gable
+      ctx.fillStyle = 'rgba(12, 20, 32, 0.9)';
+      ctx.fillRect(curSX - 5, topY - 7, 10, 8);
+      this.drawMaterialIcon(ctx, wp.kind, curSX - 3, topY - 6);
+
+      // Animated pointer chevron above blueprint
+      const bobY = Math.round(Math.sin(w.elapsed * 6.5) * 2);
+      const ay = topY - 17 + bobY;
+      ctx.fillStyle = ok ? '#7effb0' : '#ff7b88';
+      ctx.fillRect(curSX - 4, ay, 9, 2);
+      ctx.fillRect(curSX - 2, ay + 2, 5, 2);
+      ctx.fillRect(curSX - 1, ay + 4, 3, 1);
+
+      if (!ok) {
+        ctx.font = 'bold 8px "Silkscreen", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#ffd0d6';
+        ctx.fillText('✕', curSX, topY + 11);
+        ctx.textAlign = 'left';
+      } else {
+        // Clicking directly on the valid blueprint also confirms!
+        this.addHit('builder_blueprint', curSX - halfW - 4, topY - 8 + this.worldOffsetY, bodyW + 8, bodyH + 14);
+      }
+
+      // Highlighted outline border using resource accent
+      ctx.fillStyle = accent.highlight;
+      ctx.fillRect(curSX - halfW, topY, bodyW, 1);
+    }
+
+    ctx.restore();
+  }
+
+  /**
+   * Screen-space Builder Mode HUD:
+   * - Top header bar with resource icon, Lv.1 cost, status & prominent red X exit button
+   * - Left & Right accelerated island pan buttons (◀ ▶)
+   * - Bottom Confirm (✓ CONSTRUIR) + Return to Kingdom (⌂ REINO) buttons
+   * - Bottom-left clickable Blue Ghost Button + live step-by-step Ghost guidance bubble!
+   */
+  private drawWarehousePlacementHud(ctx: CanvasRenderingContext2D, w: WorldState): void {
+    const wp = w.warehousePlacement;
+    if (!wp?.active) return;
+
+    const label = getStorageResourceLabel(wp.kind);
+    const accent = getStorageResourceAccent(wp.kind);
+    const intervals = getValidWarehouseIntervals(w);
+    const hasAnySpace = intervals.length > 0;
+    const check = canPlaceWarehouseAt(w, wp.cursorX);
+    const wCost = getWarehouseUpgradeResourceCost(wp.kind, 0);
+    const btnScale = Math.max(0.8, Math.min(1.35, getButtonScale()));
+
+    ctx.save();
+
+    // 1. Top Builder Mode Banner + Red X Exit Button
+    const barW = Math.min(this.viewW - 16, 256);
+    const barH = 38;
+    const barX = Math.round((this.viewW - barW) / 2);
+    const barY = 8;
+
+    ctx.fillStyle = 'rgba(10, 17, 30, 0.94)';
+    ctx.fillRect(barX, barY, barW, barH);
+    ctx.strokeStyle = hasAnySpace ? '#efc462' : '#ff6b78';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
+
+    // Resource icon on left of top bar
+    ctx.save();
+    ctx.translate(barX + 7, barY + 7);
+    ctx.scale(1.6, 1.6);
+    this.drawMaterialIcon(ctx, wp.kind, 0, 0);
+    ctx.restore();
+
+    // Title & cost summary
+    const titleMaxW = barW - 44;
+    ctx.fillStyle = accent.highlight;
+    ctx.font = 'bold 6.5px "Silkscreen", monospace';
+    ctx.fillText(`ARMAZÉM DE ${label.toUpperCase()}`, barX + 21, barY + 13, titleMaxW);
+
+    const statusLine = !hasAnySpace
+      ? 'SEM ESPAÇO! CORTE ÁRVORES OU EXPANDA AS MURALHAS'
+      : check.ok
+        ? `LOCAL VERDE VÁLIDO · NV.1: ${wCost.coins}🪙 ${wCost.wood}M ${wCost.stone}P${wCost.iron > 0 ? ` ${wCost.iron}F` : ''}`
+        : check.reason === 'outside_kingdom'
+          ? 'FORA DO REINO — ARRASTE ATÉ UMA FAIXA VERDE'
+          : check.reason === 'tree' || check.reason === 'rock'
+            ? 'BLOQUEADO POR ÁRVORE/PEDRA — ESCOLHA FAIXA VERDE'
+            : 'OCUPADO — TOQUE EM UMA FAIXA VERDE NO SOLO';
+    ctx.fillStyle = !hasAnySpace ? '#ff99a4' : check.ok ? '#8effb8' : '#ffd88a';
+    ctx.font = 'bold 5.2px "Silkscreen", monospace';
+    ctx.fillText(statusLine, barX + 7, barY + 29, barW - 32);
+
+    // Prominent Red X Close button at top-right of bar
+    const xSize = 18;
+    const xBtnX = barX + barW - xSize - 5;
+    const xBtnY = barY + 5;
+    ctx.fillStyle = '#47151f';
+    ctx.fillRect(xBtnX, xBtnY, xSize, xSize);
+    ctx.strokeStyle = '#ff6b78';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(xBtnX + 0.5, xBtnY + 0.5, xSize - 1, xSize - 1);
+    // Crisp geometric X
+    ctx.strokeStyle = '#ffe5e8';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(xBtnX + 4.5, xBtnY + 4.5);
+    ctx.lineTo(xBtnX + xSize - 4.5, xBtnY + xSize - 4.5);
+    ctx.moveTo(xBtnX + xSize - 4.5, xBtnY + 4.5);
+    ctx.lineTo(xBtnX + 4.5, xBtnY + xSize - 4.5);
+    ctx.stroke();
+    this.addHit('builder_cancel', xBtnX - 4, xBtnY - 4, xSize + 8, xSize + 8);
+
+    // 2. Left & Right Accelerated Island Pan Paddles (◀ / ▶)
+    const padW = Math.round(24 * btnScale);
+    const padH = Math.round(38 * btnScale);
+    const padY = Math.round(this.groundScreenY - padH / 2 - 12);
+    const drawPanPaddle = (id: string, px: number, dir: -1 | 1) => {
+      ctx.fillStyle = 'rgba(10, 18, 32, 0.72)';
+      ctx.fillRect(px, padY, padW, padH);
+      ctx.strokeStyle = 'rgba(239, 196, 98, 0.72)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(px + 0.5, padY + 0.5, padW - 1, padH - 1);
+      ctx.fillStyle = '#ffe58a';
+      ctx.font = `bold ${(11 * btnScale).toFixed(1)}px "Silkscreen", monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText(dir < 0 ? '◀' : '▶', Math.round(px + padW / 2), Math.round(padY + padH / 2 + 4 * btnScale));
+      ctx.textAlign = 'left';
+      this.addHit(id, px - 4, padY - 6, padW + 8, padH + 12);
+    };
+    drawPanPaddle('builder_pan_left', 6, -1);
+    drawPanPaddle('builder_pan_right', this.viewW - padW - 6, 1);
+
+    // 3. Bottom Action Bar: ✓ CONSTRUIR AQUI + ⌂ REINO + ✕ SAIR
+    const actH = Math.round(22 * Math.min(1.25, btnScale));
+    const actY = this.viewH - actH - 12;
+    const confirmW = Math.min(116, Math.round(108 * Math.min(1.2, btnScale)));
+    const homeW = Math.min(68, Math.round(62 * Math.min(1.2, btnScale)));
+    const actGap = 6;
+    const totalActW = confirmW + homeW + actGap;
+    const startActX = Math.max(46, Math.round((this.viewW - totalActW) / 2));
+
+    // Confirm Build Button
+    ctx.fillStyle = check.ok ? '#18452a' : 'rgba(26, 32, 42, 0.82)';
+    ctx.fillRect(startActX, actY, confirmW, actH);
+    ctx.strokeStyle = check.ok ? '#6fe87b' : '#536273';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(startActX + 0.5, actY + 0.5, confirmW - 1, actH - 1);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = check.ok ? '#c8ffd2' : '#7b8b9c';
+    ctx.font = 'bold 6.2px "Silkscreen", monospace';
+    ctx.fillText('✓ CONSTRUIR', Math.round(startActX + confirmW / 2), Math.round(actY + actH * 0.64), confirmW - 6);
+    if (check.ok) {
+      this.addHit('builder_confirm', startActX - 3, actY - 3, confirmW + 6, actH + 6);
+    }
+
+    // Center on Kingdom Button
+    const homeX = startActX + confirmW + actGap;
+    ctx.fillStyle = 'rgba(16, 28, 46, 0.9)';
+    ctx.fillRect(homeX, actY, homeW, actH);
+    ctx.strokeStyle = '#7ea6cc';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(homeX + 0.5, actY + 0.5, homeW - 1, actH - 1);
+    ctx.fillStyle = '#d8ecff';
+    ctx.font = 'bold 6px "Silkscreen", monospace';
+    ctx.fillText('⌂ REINO', Math.round(homeX + homeW / 2), Math.round(actY + actH * 0.64), homeW - 6);
+    this.addHit('builder_center_kingdom', homeX - 3, actY - 3, homeW + 6, actH + 6);
+    ctx.textAlign = 'left';
+
+    // 4. Bottom-Left Clickable Blue Ghost Button (always active in Builder Mode for step-by-step guidance!)
+    const sBtn = getSpiritButtonScreenPos(this.viewW, this.viewH);
+    const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 5.2);
+    const ghostOpen = Boolean(wp.spiritMessage);
+    const bw = Math.round(22 * btnScale);
+    const bh = Math.round(22 * btnScale);
+    const bx = Math.round(sBtn.x - bw / 2);
+    const by = Math.round(sBtn.y - bh / 2);
+
+    ctx.fillStyle = ghostOpen ? '#0d3154' : '#08203a';
+    ctx.fillRect(bx, by, bw, bh);
+    ctx.strokeStyle = ghostOpen ? '#ffe58a' : pulse > 0.5 ? '#8ef5ff' : '#5ce1e6';
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(bx + 0.5, by + 0.5, bw - 1, bh - 1);
+
+    ctx.save();
+    ctx.translate(sBtn.x, sBtn.y);
+    ctx.scale(btnScale, btnScale);
+    const bob = Math.round(Math.sin(w.elapsed * 4.5));
+    ctx.fillStyle = '#a8f8ff';
+    ctx.fillRect(-3, -6 + bob, 6, 1);
+    ctx.fillStyle = '#e4fdff';
+    ctx.fillRect(-3, -5 + bob, 6, 4);
+    ctx.fillStyle = '#08203a';
+    ctx.fillRect(-2, -4 + bob, 1, 1);
+    ctx.fillRect(1, -4 + bob, 1, 1);
+    ctx.fillStyle = '#5ce1e6';
+    ctx.fillRect(-4, -1 + bob, 8, 5);
+    ctx.restore();
+    this.addHit('spirit_summon', bx - 6, by - 6, bw + 12, bh + 12);
+
+    // 5. Step-by-step Ghost Speech Bubble when player clicks the Ghost in Builder Mode!
+    if (wp.spiritMessage) {
+      const msgW = Math.min(this.viewW - 24, 232);
+      ctx.font = 'bold 5.8px "Silkscreen", monospace';
+      const lines = this.wrapCanvasLines(ctx, wp.spiritMessage, msgW - 18, 5);
+      const lineH = 9;
+      const boxH = 14 + lines.length * lineH;
+      const boxX = Math.max(8, Math.min(this.viewW - msgW - 8, bx));
+      const boxY = Math.max(barY + barH + 6, by - boxH - 10);
+
+      ctx.fillStyle = 'rgba(7, 22, 40, 0.95)';
+      ctx.fillRect(boxX, boxY, msgW, boxH);
+      ctx.strokeStyle = '#5ce1e6';
+      ctx.lineWidth = 1.2;
+      ctx.strokeRect(boxX + 0.5, boxY + 0.5, msgW - 1, boxH - 1);
+
+      ctx.fillStyle = '#8ef5ff';
+      ctx.font = 'bold 5.5px "Silkscreen", monospace';
+      ctx.fillText('ESPÍRITO GUIA · MODO CONSTRUTOR', boxX + 8, boxY + 9, msgW - 16);
+
+      ctx.fillStyle = '#eaf7ff';
+      ctx.font = 'bold 5.6px "Silkscreen", monospace';
+      lines.forEach((ln, idx) => {
+        ctx.fillText(ln, boxX + 8, boxY + 19 + idx * lineH, msgW - 16);
+      });
+    }
+
     ctx.restore();
   }
 

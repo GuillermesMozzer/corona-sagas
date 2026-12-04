@@ -571,7 +571,8 @@ export interface ForgeState {
   orderedAt?: number;
 }
 
-export type StorageResourceKind = 'wood' | 'stone' | 'iron';
+export type BaseStorageResourceKind = 'wood' | 'stone' | 'iron';
+export type StorageResourceKind = BaseStorageResourceKind | PreciousMetalId;
 
 export interface StorageWarehouse {
   id: number;
@@ -583,6 +584,14 @@ export interface StorageWarehouse {
   targetLevel: number;
   coinsPaid: number;
   orderedAt?: number;
+}
+
+export interface WarehousePlacementState {
+  active: boolean;
+  kind: StorageResourceKind;
+  cameraX: number; // Accelerated free camera X across the entire island
+  cursorX: number; // Selected world X for the warehouse blueprint
+  spiritMessage?: string | null; // Live step-by-step Ghost hint while in Builder Mode
 }
 
 export interface IslandBuffAltar {
@@ -1236,6 +1245,7 @@ export interface WorldState {
   banker: BankerState;
   forge: ForgeState | null;
   warehouses?: StorageWarehouse[];
+  warehousePlacement?: WarehousePlacementState | null;
   shops: ToolShop[];
   walls: Wall[];
   towers: ArcherTower[];

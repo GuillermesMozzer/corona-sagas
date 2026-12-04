@@ -94,14 +94,18 @@ import {
 } from './cloud/referralSystem';
 import { type CommunityReportReason } from './config/reportForm';
 import {
+  canPlaceWarehouseAt,
   computeActivePrompt,
   confirmCharacterSelection,
   confirmCrestAndStartCampaign,
   dismissSpiritAdvisor,
+  findNearestValidWarehouseX,
+  getBuilderModeSpiritMessage,
   isIslandSelectableOnMap,
   issueUnitCommand,
   orderPortalAttack,
   orderSpecificVillager,
+  placeWarehouseAt,
   prioritizeNearestTask,
   refreshRevealedIslands,
   sailToIsland,
@@ -123,6 +127,7 @@ import {
   getCustomGroundRatio,
   getGroundScreenY,
   getSeasonTransitionHudAlpha,
+  getWorldWidth,
   MAX_BUTTON_LEVEL,
   MIN_BUTTON_LEVEL,
   setButtonScaleLevel,
@@ -130,6 +135,7 @@ import {
   type BuilderTaskKind,
   type CommandMode,
   type InputState,
+  type StorageResourceKind,
   type ToolShopKind,
   type WorldState,
 } from './types';
@@ -1648,7 +1654,82 @@ function finishHorizonAdjust(): void {
   canvas.focus();
 }
 
+let builderPanDir: -1 | 0 | 1 = 0;
+let builderPanPointerId: number | null = null;
+let builderDragPointerId: number | null = null;
+let builderDragStartLx = 0;
+let builderDragStartCamX = 0;
+let builderDragMoved = false;
+
+function clampBuilderCameraX(camX: number): number {
+  const maxCam = Math.max(0, getWorldWidth(world) - Math.max(200, world.viewWidth));
+  return Math.max(0, Math.min(maxCam, camX));
+}
+
+function enterWarehousePlacement(kind: StorageResourceKind): void {
+  if (world.mode !== 'playing') return;
+  clearMovementInputs();
+  builderPanDir = 0;
+  builderPanPointerId = null;
+  builderDragPointerId = null;
+  builderDragMoved = false;
+
+  const vw = Math.max(200, world.viewWidth || 480);
+  const nearestValid = findNearestValidWarehouseX(world, world.hall.x);
+  const initialCursorX = nearestValid ?? world.hall.x;
+  const initialCamX = clampBuilderCameraX(initialCursorX - vw / 2);
+
+  world.warehousePlacement = {
+    active: true,
+    kind,
+    cameraX: initialCamX,
+    cursorX: initialCursorX,
+    spiritMessage: null,
+  };
+  sound.playCoinDrop();
+  canvas.focus();
+}
+
+function exitWarehousePlacement(playCancelSound = true): void {
+  if (!world.warehousePlacement?.active) return;
+  world.warehousePlacement = null;
+  builderPanDir = 0;
+  builderPanPointerId = null;
+  builderDragPointerId = null;
+  builderDragMoved = false;
+  clearMovementInputs();
+  if (playCancelSound) sound.playCoinDrop();
+  canvas.focus();
+}
+
+function confirmWarehousePlacement(): void {
+  const wp = world.warehousePlacement;
+  if (!wp?.active) return;
+  const res = placeWarehouseAt(world, wp.kind, wp.cursorX);
+  if (res.ok) {
+    exitWarehousePlacement(false);
+  } else if (wp.spiritMessage) {
+    wp.spiritMessage = getBuilderModeSpiritMessage(world);
+  }
+}
+
+function centerBuilderCameraOnKingdom(): void {
+  const wp = world.warehousePlacement;
+  if (!wp?.active) return;
+  const vw = Math.max(200, world.viewWidth || 480);
+  const nearest = findNearestValidWarehouseX(world, world.hall.x);
+  wp.cursorX = nearest ?? world.hall.x;
+  wp.cameraX = clampBuilderCameraX(wp.cursorX - vw / 2);
+  if (wp.spiritMessage) {
+    wp.spiritMessage = getBuilderModeSpiritMessage(world);
+  }
+  sound.playCoinDrop();
+}
+
 function setMenuOpen(open: boolean): void {
+  if (open && world.warehousePlacement?.active) {
+    exitWarehousePlacement(false);
+  }
   if (open && renderer.horizonAdjustActive) {
     renderer.horizonAdjustActive = false;
     renderer.horizonDragging = false;
@@ -2177,6 +2258,11 @@ function handleCanvasHit(hitId: string): boolean {
       }
       return true;
     }
+    if (hitId.startsWith('hall_wh_')) {
+      const kind = hitId.slice('hall_wh_'.length) as StorageResourceKind;
+      enterWarehousePlacement(kind);
+      return true;
+    }
     if (hitId === 'spirit_summon') {
       ptrMoveSide = 0;
       ptrSprint = false;
@@ -2342,6 +2428,47 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (world.warehousePlacement?.active) {
+    const wp = world.warehousePlacement;
+    if (hitId === 'builder_cancel') {
+      exitWarehousePlacement(true);
+      return;
+    }
+    if (hitId === 'builder_confirm' || hitId === 'builder_blueprint') {
+      confirmWarehousePlacement();
+      return;
+    }
+    if (hitId === 'builder_center_kingdom') {
+      centerBuilderCameraOnKingdom();
+      return;
+    }
+    if (hitId === 'spirit_summon') {
+      summonOrDismissSpiritAdvisor(world);
+      return;
+    }
+    if (hitId === 'builder_pan_left' || hitId === 'builder_pan_right') {
+      builderPanDir = hitId === 'builder_pan_left' ? -1 : 1;
+      builderPanPointerId = e.pointerId;
+      try {
+        canvas.setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+      return;
+    }
+    // Start horizontal drag-to-pan or tap-to-pick world X
+    builderDragPointerId = e.pointerId;
+    builderDragStartLx = lx;
+    builderDragStartCamX = wp.cameraX;
+    builderDragMoved = false;
+    try {
+      canvas.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore
+    }
+    return;
+  }
+
   const promptKeyBeforeHit =
     hitId === 'prompt_coin_slot' || hitId === 'prompt_bank_withdraw'
       ? getPromptHoldKey(world.activePrompt)
@@ -2399,6 +2526,23 @@ canvas.addEventListener('pointermove', (e) => {
     setCustomGroundRatio(world.viewWidth, world.viewHeight, nextRatio);
     return;
   }
+  if (world.warehousePlacement?.active && builderDragPointerId === e.pointerId) {
+    const wp = world.warehousePlacement;
+    const { lx } = getLogicalCoords(e);
+    const dx = lx - builderDragStartLx;
+    if (Math.abs(dx) > 5) {
+      builderDragMoved = true;
+    }
+    if (builderDragMoved) {
+      wp.cameraX = clampBuilderCameraX(builderDragStartCamX - dx * 1.65);
+      const centerWorldX = wp.cameraX + Math.max(200, world.viewWidth) / 2;
+      wp.cursorX = Math.round(centerWorldX);
+      if (wp.spiritMessage) {
+        wp.spiritMessage = getBuilderModeSpiritMessage(world);
+      }
+    }
+    return;
+  }
   if (activePointerId !== e.pointerId || world.mode !== 'playing' || ptrMoveSide === 0) return;
   const { lx } = getLogicalCoords(e);
   const side: -1 | 1 = lx < world.viewWidth / 2 ? -1 : 1;
@@ -2409,6 +2553,29 @@ canvas.addEventListener('pointermove', (e) => {
 });
 
 function releasePointer(e: PointerEvent): void {
+  if (builderPanPointerId === e.pointerId) {
+    builderPanPointerId = null;
+    builderPanDir = 0;
+  }
+  if (builderDragPointerId === e.pointerId) {
+    const wasTap = !builderDragMoved;
+    builderDragPointerId = null;
+    builderDragMoved = false;
+    if (wasTap && world.warehousePlacement?.active) {
+      const wp = world.warehousePlacement;
+      const { lx } = getLogicalCoords(e);
+      const tappedWorldX = Math.max(20, Math.min(getWorldWidth(world) - 20, Math.round(wp.cameraX + lx)));
+      wp.cursorX = tappedWorldX;
+      if (canPlaceWarehouseAt(world, tappedWorldX).ok) {
+        sound.playCoinDrop();
+      } else {
+        sound.playHit();
+      }
+      if (wp.spiritMessage) {
+        wp.spiritMessage = getBuilderModeSpiritMessage(world);
+      }
+    }
+  }
   if (horizonDragPointerId === e.pointerId) {
     horizonDragPointerId = null;
     renderer.horizonDragging = false;
@@ -3170,6 +3337,34 @@ window.addEventListener('keydown', (e) => {
 
   sound.unlock();
 
+  if (world.warehousePlacement?.active) {
+    if (code === 'Escape') {
+      exitWarehousePlacement(true);
+      return;
+    }
+    if (code === 'Enter' || code === 'Space') {
+      confirmWarehousePlacement();
+      return;
+    }
+    if (code === 'KeyA' || code === 'ArrowLeft') {
+      kbLeft = true;
+      return;
+    }
+    if (code === 'KeyD' || code === 'ArrowRight') {
+      kbRight = true;
+      return;
+    }
+    if (code === 'ShiftLeft' || code === 'ShiftRight') {
+      kbShift = true;
+      return;
+    }
+    if (code === 'KeyH') {
+      summonOrDismissSpiritAdvisor(world);
+      return;
+    }
+    return;
+  }
+
   if (renderer.horizonAdjustActive) {
     if (code === 'Escape' || code === 'Enter') {
       finishHorizonAdjust();
@@ -3485,7 +3680,22 @@ function frame(now: number): void {
       }
     }
     input.drop = holdDropActive;
-    if ((feedbackUi.open || adminOpen) && world.mode === 'playing' && !coopState.active) {
+    if (world.warehousePlacement?.active) {
+      // Builder Mode: game stays PAUSED & Monarch stays paralyzed at the central kingdom
+      // while the player pans freely and rapidly across the entire island!
+      world.elapsed += FIXED_DT;
+      const wp = world.warehousePlacement;
+      const dir = builderPanDir !== 0 ? builderPanDir : kbRight && !kbLeft ? 1 : kbLeft && !kbRight ? -1 : 0;
+      if (dir !== 0) {
+        const panSpeed = kbShift ? 740 : 460;
+        wp.cameraX = clampBuilderCameraX(wp.cameraX + dir * panSpeed * FIXED_DT);
+        const vw = Math.max(200, world.viewWidth || 480);
+        wp.cursorX = Math.max(20, Math.min(getWorldWidth(world) - 20, Math.round(wp.cameraX + vw / 2)));
+        if (wp.spiritMessage) {
+          wp.spiritMessage = getBuilderModeSpiritMessage(world);
+        }
+      }
+    } else if ((feedbackUi.open || adminOpen) && world.mode === 'playing' && !coopState.active) {
       world.elapsed += FIXED_DT;
     } else if ((typingCharName || pendingCoopJoinCode) && world.mode === 'char_select') {
       // Keep character preview animated without auto-skipping while customizing name or Co-op hero
