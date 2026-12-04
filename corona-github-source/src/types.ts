@@ -235,6 +235,7 @@ export interface Monarch {
   maxStamina: number;
   exhausted: boolean;
   sprinting: boolean;
+  sprintBurstTimer?: number;
   coins: number;
   maxCoins: number;
   diamonds: number;

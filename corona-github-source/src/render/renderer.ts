@@ -8345,7 +8345,7 @@ export class PixelRenderer {
       const eReady = eCd <= 0;
       const eBtnW = 38;
       const eBtnH = 22;
-      const rightAnchor = monarch.mount !== 'starter' ? this.viewW - 58 : this.viewW - 34;
+      const rightAnchor = this.viewW - 34;
       const bx = Math.round(rightAnchor - eBtnW);
       const by = Math.round(this.viewH - 29);
 
@@ -8643,28 +8643,235 @@ export class PixelRenderer {
         ctx.fillText(`${Math.ceil(cd)}s`, jx, jy + 3);
         ctx.textAlign = 'left';
       } else if (!isMobileHud) {
-        // Tiny keyboard badge beneath the square attack button for desktop players
+        // Tiny keyboard badge beneath the weapon attack icon for desktop players
         ctx.textAlign = 'center';
         ctx.fillStyle = 'rgba(215, 228, 242, 0.85)';
-        ctx.font = 'bold 5px "Silkscreen", monospace';
-        ctx.fillText('F', jx, by + size + 8);
+        ctx.font = 'bold 4.8px "Silkscreen", monospace';
+        ctx.fillText('CTRL', jx, by + size + 8);
         ctx.textAlign = 'left';
       }
       ctx.restore();
     }
 
-    // Minimal Mount Active Power Indicator (⚡) shifted cleanly left of the bottom-right Blue Spirit Button
-    if (monarch.mount !== 'starter') {
-      const mDef = MOUNT_DEFS[monarch.mount];
-      const ready = monarch.mountPowerCooldown <= 0;
-      const px = this.viewW - 44;
-      const py = this.viewH - 14;
-      this.addHit('hud_mount_power', px - 12, py - 12, 24, 22);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = ready ? mDef.accentColor : '#8ba0b5';
-      ctx.font = 'bold 9px "Silkscreen", monospace';
-      ctx.fillText(ready ? '⚡' : `${Math.ceil(monarch.mountPowerCooldown)}s`, px, py);
-      ctx.textAlign = 'left';
+    // Floating Mount Buff Button ([Shift]) cleanly beside the Weapon Attack Button!
+    // Each mount shows a representative 14x14 pixel-art icon for its unique buff (gallop, fire trail, flight, wolf bite, freeze, bear swipe, lightning).
+    if (w.mode === 'playing') {
+      const mDef = MOUNT_DEFS[monarch.mount] ?? MOUNT_DEFS.starter;
+      const isPortrait = this.viewH > this.viewW;
+      const size = isPortrait ? 42 : 34;
+      const half = Math.floor(size / 2);
+      const weaponJx = Math.round(this.viewW - (isPortrait ? 31 : 27));
+      const mx = weaponJx - (isPortrait ? 42 : 36);
+      const my = Math.round(this.viewH - (isPortrait ? 66 : 54));
+      const mbx = mx - half;
+      const mby = my - half;
+
+      const isStarter = monarch.mount === 'starter';
+      const mCd = monarch.mountPowerCooldown ?? 0;
+      const mReady = isStarter
+        ? !monarch.exhausted
+        : mCd <= 0 && (monarch.mount !== 'wolf' || !monarch.exhausted) && (monarch.mount !== 'harpy' || monarch.flyTimer <= 0);
+
+      // Generous thumb-friendly hit zone directly beside the weapon attack icon
+      this.addHit('hud_mount_power', mbx - 5, mby - 6, size + 10, size + 12);
+
+      ctx.save();
+
+      // Cooldown or stamina bar beneath the mount buff icon
+      if (isStarter && (monarch.stamina < 0.98 || monarch.exhausted)) {
+        const barW = size - 12;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, barW, 2.5);
+        ctx.fillStyle = monarch.exhausted ? '#ff7b7b' : '#ffe58a';
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, Math.round(barW * Math.max(0, Math.min(1, monarch.stamina))), 2.5);
+      } else if (!isStarter && !mReady && mDef.powerCooldown > 0) {
+        const progress = Math.max(0, Math.min(1, 1 - mCd / mDef.powerCooldown));
+        const barW = size - 12;
+        ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, barW, 2.5);
+        ctx.fillStyle = mDef.accentColor;
+        ctx.fillRect(Math.round(mx - barW / 2), mby + size - 4, Math.round(barW * progress), 2.5);
+      }
+
+      // Dynamic crisp 14x14 Pixel-Art Icon representing the equipped mount's buff (no background box!)
+      const pxS = isPortrait ? 1.8 : 1.5;
+      const iconSpan = Math.round(14 * pxS);
+      const sx = Math.round(mx - iconSpan / 2);
+      const sy = Math.round(my - iconSpan / 2);
+      const mRect = (gx: number, gy: number, gw: number, gh: number) => {
+        ctx.fillRect(
+          Math.round(sx + gx * pxS),
+          Math.round(sy + gy * pxS),
+          Math.max(1, Math.round(gw * pxS)),
+          Math.max(1, Math.round(gh * pxS))
+        );
+      };
+
+      ctx.save();
+      if (!mReady) ctx.globalAlpha = 0.3;
+
+      if (monarch.mount === 'starter') {
+        // Galloping Horseshoe + Speed Wind Lines (Correr / Galopar!)
+        const activeGlow = monarch.sprinting;
+        ctx.fillStyle = activeGlow ? '#fff6bd' : '#a8d8ff';
+        // Crisp horizontal speed streaks on the left
+        mRect(0, 3, 4, 1);
+        mRect(1, 6, 3, 1);
+        mRect(0, 9, 4, 1);
+        // Sturdy iron/gold horseshoe silhouette on the right
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        mRect(6, 2, 7, 10);
+        ctx.fillStyle = activeGlow ? '#ffe066' : '#d6c3a5';
+        mRect(6, 2, 6, 2);
+        mRect(5, 3, 2, 7);
+        mRect(11, 3, 2, 7);
+        mRect(6, 9, 2, 2);
+        mRect(10, 9, 2, 2);
+        ctx.fillStyle = activeGlow ? '#ffffff' : '#fff4dc';
+        mRect(7, 2, 4, 1);
+        mRect(5, 4, 1, 4);
+        // Horseshoe nail dots
+        ctx.fillStyle = '#473420';
+        mRect(6, 5, 1, 1);
+        mRect(11, 5, 1, 1);
+        mRect(6, 8, 1, 1);
+        mRect(11, 8, 1, 1);
+      } else if (monarch.mount === 'fire_horse') {
+        // Blazing Flame Trail (Deixar Rastro de Fogo!)
+        ctx.fillStyle = '#c42b14';
+        mRect(4, 11, 7, 2);
+        mRect(2, 7, 10, 4);
+        mRect(3, 4, 8, 4);
+        mRect(6, 1, 3, 4);
+        ctx.fillStyle = '#ff6b1f';
+        mRect(3, 8, 8, 4);
+        mRect(4, 5, 6, 4);
+        mRect(6, 2, 2, 4);
+        mRect(9, 4, 2, 3);
+        ctx.fillStyle = '#ffc23d';
+        mRect(5, 8, 4, 4);
+        mRect(5, 6, 3, 3);
+        ctx.fillStyle = '#fff8c4';
+        mRect(6, 9, 2, 3);
+        // Trailing flame sparks
+        ctx.fillStyle = '#ff9d3b';
+        mRect(0, 10, 2, 2);
+        mRect(12, 6, 1, 1);
+        mRect(2, 3, 1, 1);
+      } else if (monarch.mount === 'harpy') {
+        // Spread Feathered Wing (Voar!)
+        ctx.fillStyle = '#6e439c';
+        mRect(2, 9, 9, 3);
+        mRect(1, 6, 11, 4);
+        mRect(3, 3, 10, 4);
+        mRect(7, 1, 6, 3);
+        ctx.fillStyle = '#d4a6ff';
+        mRect(2, 7, 8, 3);
+        mRect(4, 4, 8, 3);
+        mRect(8, 2, 5, 2);
+        // Bright individual feather tips
+        ctx.fillStyle = '#f8eeff';
+        mRect(9, 1, 4, 1);
+        mRect(11, 3, 2, 1);
+        mRect(10, 6, 2, 1);
+        mRect(8, 9, 2, 1);
+        // Upward wind lift streaks underneath
+        ctx.fillStyle = '#a8e6ff';
+        mRect(3, 12, 2, 2);
+        mRect(7, 12, 2, 2);
+      } else if (monarch.mount === 'wolf') {
+        // Snapping Wolf Fangs & Speed Dash (Correr e Morder!)
+        ctx.fillStyle = '#53687d';
+        mRect(2, 2, 10, 3);
+        mRect(2, 10, 10, 3);
+        ctx.fillStyle = '#98b4cc';
+        mRect(3, 2, 8, 2);
+        mRect(3, 11, 8, 2);
+        // Crimson bite glow inside jaws
+        ctx.fillStyle = '#c43146';
+        mRect(3, 5, 8, 5);
+        // Razor-sharp white upper & lower wolf fangs!
+        ctx.fillStyle = '#ffffff';
+        mRect(3, 4, 2, 4);
+        mRect(9, 4, 2, 4);
+        mRect(6, 4, 2, 2);
+        mRect(4, 8, 2, 3);
+        mRect(8, 8, 2, 3);
+        // Fast slash wind lines behind jaws
+        ctx.fillStyle = '#cbe6ff';
+        mRect(0, 4, 2, 1);
+        mRect(0, 9, 2, 1);
+      } else if (monarch.mount === 'ice_horse') {
+        // Glacial Frost Snowflake Crystal (Onda Congelante!)
+        ctx.fillStyle = '#2da8e8';
+        mRect(6, 1, 2, 12);
+        mRect(1, 6, 12, 2);
+        mRect(3, 3, 2, 2);
+        mRect(9, 3, 2, 2);
+        mRect(3, 9, 2, 2);
+        mRect(9, 9, 2, 2);
+        ctx.fillStyle = '#9cf6ff';
+        mRect(6, 2, 2, 10);
+        mRect(2, 6, 10, 2);
+        mRect(4, 4, 6, 6);
+        ctx.fillStyle = '#ffffff';
+        mRect(6, 5, 2, 4);
+        mRect(5, 6, 4, 2);
+      } else if (monarch.mount === 'bear') {
+        // Three-Claw Armored Bear Swipe (Patada + Rugido!)
+        ctx.fillStyle = '#6b401b';
+        mRect(1, 3, 3, 9);
+        mRect(5, 2, 3, 10);
+        mRect(9, 3, 3, 9);
+        // Glowing golden-amber claw slashes
+        ctx.fillStyle = '#e09a46';
+        for (let step = 0; step < 8; step++) {
+          mRect(1 + Math.floor(step * 0.4), 3 + step, 2, 1);
+          mRect(5 + Math.floor(step * 0.4), 2 + step, 2, 1);
+          mRect(9 + Math.floor(step * 0.4), 3 + step, 2, 1);
+        }
+        ctx.fillStyle = '#fff0b3';
+        mRect(1, 3, 2, 2);
+        mRect(5, 2, 2, 2);
+        mRect(9, 3, 2, 2);
+      } else {
+        // Sleipnir: Crackling Golden Odin Lightning Bolt (Raios + Super Velocidade!)
+        ctx.fillStyle = '#d98a16';
+        mRect(7, 0, 5, 3);
+        mRect(5, 3, 5, 3);
+        mRect(3, 6, 8, 3);
+        mRect(5, 9, 4, 3);
+        mRect(4, 12, 3, 2);
+        ctx.fillStyle = '#ffe566';
+        mRect(7, 1, 4, 2);
+        mRect(5, 3, 4, 3);
+        mRect(4, 6, 6, 2);
+        mRect(6, 8, 3, 3);
+        mRect(4, 11, 3, 2);
+        ctx.fillStyle = '#ffffff';
+        mRect(7, 2, 2, 2);
+        mRect(5, 6, 3, 1);
+        ctx.fillStyle = '#7ee8ff';
+        mRect(1, 4, 1, 2);
+        mRect(12, 8, 1, 2);
+      }
+      ctx.restore();
+
+      if (!isStarter && !mReady && mCd > 0) {
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#edf5ff';
+        ctx.font = 'bold 7.5px "Silkscreen", monospace';
+        ctx.fillText(`${Math.ceil(mCd)}s`, mx, my + 3);
+        ctx.textAlign = 'left';
+      } else if (!isMobileHud) {
+        // Tiny keyboard badge beneath the mount buff icon for desktop players
+        ctx.textAlign = 'center';
+        ctx.fillStyle = 'rgba(215, 228, 242, 0.85)';
+        ctx.font = 'bold 4.8px "Silkscreen", monospace';
+        ctx.fillText('SHIFT', mx, mby + size + 8);
+        ctx.textAlign = 'left';
+      }
+      ctx.restore();
     }
 
     // Bottom-Right Blue Pixel Button to Summon / Recall the Guiding Spirit!

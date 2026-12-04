@@ -130,8 +130,8 @@ function buildWikiSections(): WikiSection[] {
           bullets: [
             'Mover / Galopar: A / D ou ◀ / ▶ (Segure Shift para galopar). No celular, toque nos lados da tela.',
             'Pagar Moedas / Interagir: Espaço ou ↓ (ou toque direto nas moedas flutuantes da construção).',
-            'Poder da Arma / Cajado: F ou Q (ou botão de arma no canto do HUD).',
-            'Poder da Montaria: E (ou botão de montaria no HUD).',
+            'Ataque da Arma / Cajado: Ctrl (ou F / Q, ou botão de arma no HUD).',
+            'Buff da Montaria / Galopar: Shift (ou botão da montaria ao lado da arma no HUD).',
             'Poder do Ancião montado: R ou botão do Ancião no HUD.',
             'Zoom da Câmera & Tamanho da Fonte: 6 níveis de fonte (padrão 4) e Zoom ajustáveis no menu ☰.',
           ],

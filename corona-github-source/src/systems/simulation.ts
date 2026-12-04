@@ -3275,11 +3275,22 @@ function updateTacticalCommands(w: WorldState, input: InputState, dt: number): v
   }
 }
 
-export function triggerMountPower(w: WorldState): boolean {
-  const m = w.monarchs[0];
-  if (!m || w.mode !== 'playing' || m.mount === 'starter') return false;
-  const def = MOUNT_DEFS[m.mount];
+export function triggerMountPower(w: WorldState, monarchIndex = 0): boolean {
+  const m = w.monarchs[monarchIndex] ?? w.monarchs[0];
+  if (!m || w.mode !== 'playing') return false;
+  const def = MOUNT_DEFS[m.mount] ?? MOUNT_DEFS.starter;
   const lokiCdMult = w.activeGod === 'loki' ? 0.65 : 1.0;
+
+  // Common starter horse: buff button / Shift triggers a lively gallop sprint!
+  if (m.mount === 'starter') {
+    if (m.exhausted) return false;
+    m.sprintBurstTimer = 2.0;
+    m.sprinting = true;
+    m.vx = m.facing * def.sprintSpeed * (w.activeGod === 'loki' ? 1.25 : 1);
+    sound.playHoof(true, m.x);
+    spawnBurst(w, m.x - m.facing * 10, GROUND_Y - 4, 8, '#e3d5be', 'breath', 38);
+    return true;
+  }
 
   if (m.mount === 'harpy') {
     if (m.mountPowerCooldown > 0 || m.flyTimer > 0) return false;
@@ -3294,6 +3305,7 @@ export function triggerMountPower(w: WorldState): boolean {
   if (m.mount === 'wolf') {
     if (m.mountPowerCooldown > 0 || m.exhausted) return false;
     m.mountPowerCooldown = def.powerCooldown * lokiCdMult;
+    m.sprintBurstTimer = 1.6;
     m.sprinting = true;
     m.vx = m.facing * def.sprintSpeed * (w.activeGod === 'loki' ? 1.25 : 1) * 1.15;
     spawnBurst(w, m.x + m.facing * 12, GROUND_Y - 10, 10, '#98b4cc', 'spark', 45);
@@ -3365,6 +3377,10 @@ export function triggerMountPower(w: WorldState): boolean {
   if (m.mount === 'fire_horse') {
     if (m.mountPowerCooldown > 0) return false;
     m.mountPowerCooldown = def.powerCooldown * lokiCdMult;
+    if (!m.exhausted) {
+      m.sprintBurstTimer = 1.6;
+      m.sprinting = true;
+    }
     for (let step = 1; step <= 3; step++) {
       w.fireTrails.push({
         x: m.x - m.facing * (step * 12),
@@ -3380,6 +3396,10 @@ export function triggerMountPower(w: WorldState): boolean {
   if (m.mount === 'sleipnir') {
     if (m.mountPowerCooldown > 0) return false;
     m.mountPowerCooldown = def.powerCooldown * lokiCdMult;
+    if (!m.exhausted) {
+      m.sprintBurstTimer = 1.4;
+      m.sprinting = true;
+    }
     // Prioritize aerial Hel Crows within 240px; fallback to nearest ground enemy within 210px!
     const flyers = w.enemies
       .filter((e) => e.kind === 'hel_crow' && Math.abs(e.x - m.x) <= 240)
@@ -4699,11 +4719,12 @@ function updateMonarch(
   const lokiSpeedMult = w.activeGod === 'loki' ? 1.25 : 1.0;
   const lokiStaminaMult = w.activeGod === 'loki' ? 0.78 : 1.0;
 
-  // Trigger mount active power via Shift / Attack button
-  if (input.powerJustPressed && isHostPrimary) {
-    triggerMountPower(w);
+  // Trigger mount active power via Shift / Mount Buff button
+  if (input.powerJustPressed) {
+    const idx = w.monarchs.indexOf(m);
+    triggerMountPower(w, idx >= 0 ? idx : 0);
   }
-  // Trigger equipped divine weapon / magic via F / Q or HUD button
+  // Trigger equipped divine weapon / magic via Ctrl / F / Q or HUD Attack button
   if (input.weaponJustPressed) {
     const idx = w.monarchs.indexOf(m);
     triggerMonarchWeapon(w, idx >= 0 ? idx : 0);
@@ -4722,20 +4743,29 @@ function updateMonarch(
     m.flyY = Math.max(0, m.flyY - dt * 135);
   }
 
-  const commanding = isHostPrimary && w.activeCommand !== 'none';
-  const dir = commanding ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
-  if (dir !== 0) m.facing = dir as 1 | -1;
+  if ((m.sprintBurstTimer ?? 0) > 0) {
+    m.sprintBurstTimer = Math.max(0, (m.sprintBurstTimer ?? 0) - dt);
+  }
 
-  const wantsSprint = !commanding && input.sprint && dir !== 0 && !m.exhausted;
+  const commanding = isHostPrimary && w.activeCommand !== 'none';
+  const rawDir = commanding ? 0 : (input.right ? 1 : 0) - (input.left ? 1 : 0);
+  if (rawDir !== 0) m.facing = rawDir as 1 | -1;
+
+  const burstActive = !commanding && !m.exhausted && (m.sprintBurstTimer ?? 0) > 0;
+  const dir = rawDir !== 0 ? rawDir : burstActive ? m.facing : 0;
+
+  const wantsSprint = !commanding && !m.exhausted && dir !== 0 && (input.sprint || burstActive);
   if (wantsSprint) {
     m.sprinting = true;
     m.stamina = Math.max(0, m.stamina - dt * mountDef.staminaDrain * lokiStaminaMult);
     if (m.stamina <= 0.02) {
       m.exhausted = true;
       m.sprinting = false;
+      m.sprintBurstTimer = 0;
     }
   } else {
     m.sprinting = false;
+    if (m.exhausted) m.sprintBurstTimer = 0;
     const regenRate = dir === 0 ? 0.35 : 0.14;
     m.stamina = Math.min(m.maxStamina, m.stamina + dt * regenRate);
     if (m.exhausted && m.stamina >= 0.52) m.exhausted = false;

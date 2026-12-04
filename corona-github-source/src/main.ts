@@ -3104,7 +3104,7 @@ window.addEventListener('keydown', (e) => {
     if (!e.repeat) input.powerJustPressed = true;
     kbShift = true;
   }
-  if ((code === 'KeyF' || code === 'KeyQ') && !e.repeat) {
+  if ((code === 'ControlLeft' || code === 'ControlRight' || code === 'KeyF' || code === 'KeyQ') && !e.repeat) {
     input.weaponJustPressed = true;
   }
   if (code === 'KeyG' && !e.repeat) {
@@ -3138,7 +3138,11 @@ window.addEventListener('keyup', (e) => {
     kbRight = false;
     if (kbDoubleSprintDir === 1) kbDoubleSprintDir = 0;
   }
-  if (code === 'ShiftLeft' || code === 'ShiftRight') kbShift = false;
+  if (code === 'ShiftLeft' || code === 'ShiftRight') {
+    kbShift = false;
+    const m0 = world.monarchs[0];
+    if (m0 && m0.mount === 'starter') m0.sprintBurstTimer = 0;
+  }
   if (code === 'KeyS' || code === 'ArrowDown' || code === 'Space') {
     kbDrop = false;
     kbDropTargetKey = null;
