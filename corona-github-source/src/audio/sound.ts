@@ -603,7 +603,7 @@ class ProceduralAudio {
       filter.frequency.setValueAtTime(filterHz * 1.45, now);
       filter.frequency.exponentialRampToValueAtTime(Math.max(240, filterHz * 0.38), now + 0.36);
 
-      const dur = Math.max(0.55, stepSec * 1.75);
+      const dur = stepSec < 0.25 ? Math.max(0.22, stepSec * 1.65) : Math.max(0.55, stepSec * 1.75);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(vol * 0.85, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
@@ -631,9 +631,10 @@ class ProceduralAudio {
       filter.Q.value = 1.6;
       filter.frequency.setValueAtTime(filterHz * 0.82, now);
 
-      const dur = Math.max(0.85, stepSec * 1.9);
+      const dur = stepSec < 0.25 ? Math.max(0.42, stepSec * 3.1) : Math.max(0.85, stepSec * 1.9);
+      const attack = stepSec < 0.25 ? 0.045 : Math.min(0.16, dur * 0.25);
       gain.gain.setValueAtTime(0.0005, now);
-      gain.gain.linearRampToValueAtTime(vol * 0.82, now + Math.min(0.16, dur * 0.25));
+      gain.gain.linearRampToValueAtTime(vol * 0.82, now + attack);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
 
       osc1.connect(filter);
@@ -683,7 +684,7 @@ class ProceduralAudio {
     vol: number,
     stepSec: number
   ): void {
-    const dur = Math.max(2.2, stepSec * 4.2);
+    const dur = stepSec < 0.25 ? Math.max(1.15, stepSec * 8.2) : Math.max(2.2, stepSec * 4.2);
     // Warm fundamental sine + gentle fifth triangle
     const root = ctx.createOscillator();
     const fifth = ctx.createOscillator();
@@ -795,7 +796,7 @@ class ProceduralAudio {
         out,
         track.harmonyVoice,
         freq,
-        now + 0.012,
+        stepSec < 0.25 ? now : now + 0.012,
         track.harmonyGain,
         filterHz * 0.85,
         stepSec

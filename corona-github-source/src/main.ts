@@ -1186,7 +1186,7 @@ function renderJukeboxModal(): void {
     } else if (!musicOn) {
       jbNowStatus.textContent = 'MÚSICA PAUSADA (OFF)';
     } else if (shuffleOn) {
-      jbNowStatus.textContent = 'MODO AUTO (ALTERNANDO AS 10 MÚSICAS)';
+      jbNowStatus.textContent = `MODO AUTO (ALTERNANDO AS ${tracks.length} MÚSICAS)`;
     } else {
       jbNowStatus.textContent = 'TOCANDO NO REINO';
     }

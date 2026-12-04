@@ -478,6 +478,152 @@ export const MUSIC_TRACKS: MusicTrack[] = [
       'kick', null, 'rim', null, 'kick', null, null, null,
     ],
   },
+  {
+    id: 'immigrant_song_nordic',
+    number: 11,
+    title: 'Immigrant Song (Nórdica)',
+    mood: 'Viking',
+    subtitle: 'Galope viking em Fá# Menor no alaúde de guerra, tagelharpa em grito de Valhalla e bodhrán',
+    accentColor: '#ff9642',
+    stepMs: 145,
+    leadVoice: 'tagelharpa',
+    harmonyVoice: 'lute',
+    filterDayHz: 1320,
+    filterNightHz: 940,
+    leadGain: 0.042,
+    harmonyGain: 0.036,
+    droneGain: 0.034,
+    // F#3(0) G#3(1) A3(2) B3(3) C4(4) C#4(5) D4(6) E4(7) F#4(8) A4(9) B4(10) C#5(11) D5(12) E5(13) F#5(14)
+    scaleDay: [
+      185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66, 329.63,
+      369.99, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
+    ],
+    scaleNight: [
+      185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66, 329.63,
+      369.99, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
+    ],
+    bassPoolDay: [92.5, 110.0, 123.47, 130.81, 82.41], // F#2(0), A2(1), B2(2), C3(3), E2(4)
+    bassPoolNight: [92.5, 110.0, 123.47, 130.81, 82.41],
+    lead: [
+      // Bar 1: Iconic Viking war-cry soaring over F#m gallop ("Ah-ah-ah-AAAAH!")
+      null, null, null, null, 9, null, 11, null,
+      14, null, null, 13, 11, null, 9, null,
+      // Bar 2: Answering high war-cry descending back to root
+      null, null, 9, null, 11, null, 13, null,
+      14, null, 13, null, 11, 9, 8, null,
+      // Bar 3: Rhythmic Skald chant ("Land of the ice and snow...")
+      8, null, 8, 8, 8, null, 7, 8,
+      9, null, 8, 7, 5, null, 8, null,
+      // Bar 4: Epic Valhalla bridge climb (A -> B -> C -> crashes back to F#m!)
+      9, null, 11, null, 13, null, 11, 9,
+      10, null, 11, null, 12, null, 13, null,
+    ],
+    harmony: [
+      // Bar 1: Driving 16th-note Viking gallop riff (F#3-F#3-F#4 octave punch!)
+      0, 0, 8, null, 0, 0, 8, null,
+      0, 0, 8, 0, 2, 0, 7, 0,
+      // Bar 2: Gallop riff
+      0, 0, 8, null, 0, 0, 8, null,
+      0, 0, 8, 0, 2, 0, 7, 0,
+      // Bar 3: Gallop riff
+      0, 0, 8, null, 0, 0, 8, null,
+      0, 0, 8, 0, 2, 0, 7, 0,
+      // Bar 4: Rising A -> B -> C turnaround arpeggio
+      2, 5, 9, 5, 2, 5, 9, null,
+      3, 6, 10, null, 4, 7, 10, null,
+    ],
+    bass: [
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, 1, null, 4, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, 1, null, 4, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, 1, null, 4, null,
+      1, null, null, null, 1, null, null, null,
+      2, null, null, null, 3, null, null, null,
+    ],
+    perc: [
+      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
+      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
+      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
+      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
+      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
+      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
+      'kick', null, 'rim', null, 'kick', 'rim', 'kick', 'rim',
+      'kick', null, 'rim', 'shaker', 'kick', 'kick', 'rim', 'rim',
+    ],
+  },
+  {
+    id: 'bards_song_nordic',
+    number: 12,
+    title: "The Bard's Song (Nórdica)",
+    mood: 'Bardo',
+    subtitle: 'Balada medieval de fogueira: arpejos dedilhados no alaúde e flauta nórdica em Ré Menor',
+    accentColor: '#7be39b',
+    stepMs: 335,
+    leadVoice: 'flute',
+    harmonyVoice: 'lute',
+    filterDayHz: 1160,
+    filterNightHz: 780,
+    leadGain: 0.038,
+    harmonyGain: 0.032,
+    droneGain: 0.028,
+    // A3(0) Bb3(1) C4(2) C#4(3) D4(4) E4(5) F4(6) G4(7) A4(8) Bb4(9) C5(10) D5(11)
+    scaleDay: [
+      220.0, 233.08, 261.63, 277.18, 293.66, 329.63,
+      349.23, 392.0, 440.0, 466.16, 523.25, 587.33,
+    ],
+    scaleNight: [
+      220.0, 233.08, 261.63, 277.18, 293.66, 329.63,
+      349.23, 392.0, 440.0, 466.16, 523.25, 587.33,
+    ],
+    bassPoolDay: [73.42, 65.41, 58.27, 55.0, 87.31, 98.0], // D2(0), C2(1), Bb1(2), A1(3), F2(4), G2(5)
+    bassPoolNight: [73.42, 65.41, 58.27, 55.0, 87.31, 98.0],
+    lead: [
+      // Verse (Dm -> C -> Bb -> A): haunting campfire ballad melody
+      8, null, 8, 7, 6, null, 5, 6,
+      7, null, 6, 5, 4, null, 5, null,
+      6, null, 6, 5, 4, null, 2, 4,
+      5, null, 6, 5, 3, null, null, null,
+      // Chorus (F -> C -> Dm -> Bb -> C -> A -> Dm): soaring bard anthem
+      6, 7, 8, null, 8, 9, 8, 7,
+      7, null, 5, 6, 7, 6, 5, null,
+      6, 5, 4, null, 6, 7, 8, 9,
+      8, 7, 6, 5, 4, 3, 4, null,
+    ],
+    harmony: [
+      // Continuous fingerpicked medieval lute arpeggio
+      4, 8, 6, 8, 4, 8, 6, 5,
+      2, 7, 5, 7, 2, 7, 5, 4,
+      1, 6, 4, 6, 1, 6, 4, 2,
+      0, 5, 3, 5, 0, 5, 7, 5,
+      // Chorus acoustic strum & arpeggio
+      6, 8, 10, 8, 6, 8, 10, 8,
+      2, 5, 7, 5, 2, 5, 7, 5,
+      4, 6, 8, 6, 1, 4, 6, 4,
+      2, 5, 7, 5, 0, 3, 5, 4,
+    ],
+    bass: [
+      0, null, null, null, null, null, null, null,
+      1, null, null, null, null, null, null, null,
+      2, null, null, null, null, null, null, null,
+      3, null, null, null, null, null, null, null,
+      4, null, null, null, null, null, null, null,
+      1, null, null, null, null, null, null, null,
+      0, null, null, null, 2, null, null, null,
+      1, null, null, null, 3, null, 0, null,
+    ],
+    perc: [
+      null, null, null, null, null, null, 'shaker', null,
+      null, null, null, null, null, null, 'shaker', null,
+      null, null, null, null, null, null, 'shaker', null,
+      null, null, null, null, 'rim', null, null, null,
+      'kick', null, null, 'shaker', null, null, 'rim', null,
+      'kick', null, null, 'shaker', null, null, 'shaker', null,
+      'kick', null, null, 'shaker', 'kick', null, 'rim', null,
+      'kick', null, 'rim', null, 'kick', null, 'kick', null,
+    ],
+  },
 ];
 
 export const DEFAULT_TRACK_ID = MUSIC_TRACKS[0].id;
