@@ -8817,21 +8817,46 @@ export class PixelRenderer {
           ctx.fillStyle = '#a8e4ff';
           ctx.fillText(`${rightCnt} ▶`, Math.round(curX + medR + 6), Math.round(curY + 3));
 
-          // Close [×] pixel button neatly at top-right of the central icon
-          const xSize = isPortrait ? 14 : 12;
-          const xBtnX = Math.round(curX + medR - 2);
-          const xBtnY = Math.round(curY - medR - xSize + 4);
+          // Close [X] button centered directly above the worker icon with crisp geometric diagonal X
+          const xSize = isPortrait ? 14 : 13;
+          const xBtnX = Math.round(curX - xSize / 2);
+          const xBtnY = Math.round(curY - medR - xSize - 2);
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.fillRect(xBtnX + 1, xBtnY + 1, xSize, xSize);
           ctx.fillStyle = '#471b24';
           ctx.fillRect(xBtnX, xBtnY, xSize, xSize);
           ctx.strokeStyle = '#ff8a96';
           ctx.lineWidth = 1;
           ctx.strokeRect(xBtnX + 0.5, xBtnY + 0.5, xSize - 1, xSize - 1);
-          ctx.textAlign = 'center';
-          ctx.fillStyle = '#ffe5e9';
-          ctx.font = isPortrait ? 'bold 8.5px "Silkscreen", monospace' : 'bold 7.5px "Silkscreen", monospace';
-          ctx.fillText('×', xBtnX + xSize / 2, xBtnY + xSize - 3);
 
-          // Clicking either the central icon OR the [×] button closes the mode cleanly!
+          // Crisp geometric diagonal X (unmistakable at any resolution)
+          const pad = isPortrait ? 3.5 : 3.2;
+          const x0 = xBtnX + pad;
+          const y0 = xBtnY + pad;
+          const x1 = xBtnX + xSize - pad;
+          const y1 = xBtnY + xSize - pad;
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.strokeStyle = '#24090f';
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.moveTo(x1, y0);
+          ctx.lineTo(x0, y1);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y1);
+          ctx.moveTo(x1, y0);
+          ctx.lineTo(x0, y1);
+          ctx.stroke();
+          ctx.restore();
+
+          // Clicking either the central icon OR the [X] button closes the mode cleanly!
           this.addHit('hud_cmd_close', Math.round(curX - medR - 4), Math.round(curY - medR - 4), (medR + 4) * 2, (medR + 4) * 2);
           this.addHit('hud_cmd_close', xBtnX - 5, xBtnY - 5, xSize + 10, xSize + 10);
 
