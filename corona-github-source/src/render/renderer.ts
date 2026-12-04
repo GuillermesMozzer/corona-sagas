@@ -142,6 +142,10 @@ export class PixelRenderer {
   private waterScreenY = GROUND_Y + 6;
   private worldOffsetY = 0;
 
+  // Screen-space bounding box of the currently rendered coin/banker/blocked floating prompt
+  // so floating buttons (such as the Warehouse Builder Bar) ALWAYS position strictly above it without overlap.
+  private lastPromptBounds: { left: number; top: number; right: number; bottom: number } | null = null;
+
   // Tracks HUD worker icon coordinates for smooth center-of-screen fly-out animation
   private hudCmdIconPos: Partial<Record<Exclude<CommandMode, 'none'>, { x: number; y: number }>> = {};
   private cmdFlyAnim: {
@@ -173,6 +177,23 @@ export class PixelRenderer {
         size: i % 5 === 0 ? 2 : 1,
       });
     }
+  }
+
+  /** Logical horizontal width reserved on the top-right for DOM Menu (☰) & Fullscreen buttons (adapts to button scale 1–5). */
+  private getTopRightRailReserve(): number {
+    const scale = getButtonScale();
+    const winW = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : this.viewW * this.renderScale;
+    const cssRailW = 8 + 38 * scale + 8;
+    const logicalRailW = Math.ceil(cssRailW * (this.viewW / Math.max(200, winW)));
+    return Math.max(this.viewW < 380 ? 42 : 28, logicalRailW);
+  }
+
+  /** Logical vertical height occupied on the top-right by DOM Menu (☰) + Fullscreen buttons. */
+  private getTopRightRailBottom(): number {
+    const scale = getButtonScale();
+    const winH = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : this.viewH * this.renderScale;
+    const cssRailH = 8 + 78 * scale + 6;
+    return Math.max(36, Math.ceil(cssRailH * (this.viewH / Math.max(180, winH))));
   }
 
   public setViewport(logicalW: number, logicalH: number, renderScale: number): void {
@@ -404,12 +425,13 @@ export class PixelRenderer {
 
     const seasonHudAlpha = w.mode === 'playing' ? getSeasonTransitionHudAlpha(w.seasonTransition) : 1;
 
-    // 4. Floating Warehouse Builder Bar above Central Kingdom + Coin Placeholder, Flying Coins & Guiding Spirit
-    if (!placementActive && w.mode === 'playing' && !this.horizonAdjustActive && seasonHudAlpha > 0.95) {
-      this.drawHallWarehouseBar(ctx, w, camX);
-    }
+    // 4. Floating Coin Placeholder first (records exact screen bounds), then Warehouse Builder Bar cleanly ABOVE it!
+    this.lastPromptBounds = null;
     if (!placementActive && w.mode === 'playing' && w.activePrompt && seasonHudAlpha > 0.95) {
       this.drawFloatingPrompt(ctx, w, camX);
+    }
+    if (!placementActive && w.mode === 'playing' && !this.horizonAdjustActive && seasonHudAlpha > 0.95) {
+      this.drawHallWarehouseBar(ctx, w, camX);
     }
     this.drawFlyingCoins(ctx, w, camX);
     if (!placementActive && w.mode === 'playing') {
@@ -8358,12 +8380,19 @@ export class PixelRenderer {
       this.viewW < 420 ||
       (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
 
+    const rightRailW = this.getTopRightRailReserve();
+    const rightRailBottom = this.getTopRightRailBottom();
+    const minPromptRowY = isBanker ? 38 : 26;
+
     // Fixed coin slot row anchored at sy - 8 so flying coins land dead-center inside each slot!
-    const coinRowY = sy - (isMobile ? 10 : 8);
+    // Only clamps if user dragged the horizon extremely high so it never overlaps top HUD bars.
+    const coinRowY = Math.max(minPromptRowY, sy - (isMobile ? 10 : 8));
+    const nearRightRail = coinRowY - (isBanker ? 18 : 6) < rightRailBottom;
+    const rightClampLimit = nearRightRail ? this.viewW - rightRailW - 6 : this.viewW - 8;
 
     // 1. BLOCKED PROMPT — minimalist pixel padlock only (zero text phrases; the Spirit Advisor explains!)
     if (isBlocked) {
-      const lx = Math.round(Math.max(18, Math.min(this.viewW - 18, sx)));
+      const lx = Math.round(Math.max(18, Math.min(rightClampLimit - 10, sx)));
       const ly = Math.round(coinRowY);
       ctx.fillStyle = 'rgba(8, 12, 18, 0.72)';
       ctx.fillRect(lx - 5, ly - 5, 10, 11);
@@ -8377,6 +8406,7 @@ export class PixelRenderer {
       ctx.fillRect(lx - 4, ly, 8, 5);
       ctx.fillStyle = '#332215';
       ctx.fillRect(lx - 1, ly + 2, 2, 2);
+      this.lastPromptBounds = { left: lx - 6, top: ly - 6, right: lx + 6, bottom: ly + 7 };
       return;
     }
 
@@ -8385,7 +8415,7 @@ export class PixelRenderer {
     //    Row 2: [Deposit Coin Slot]   [Withdraw Coin + Down Arrow Button]
     if (isBanker) {
       const marginX = isMobile ? 46 : 38;
-      const centerX = Math.max(marginX, Math.min(this.viewW - marginX, sx));
+      const centerX = Math.max(marginX, Math.min(rightClampLimit - marginX + 8, sx));
       const balance = pr.bankBalance ?? w.banker.balance;
       const ratePct = pr.bankRatePct ?? getBankerDailyRatePct(w.hall.level);
       const balTxt = `${balance}`;
@@ -8425,19 +8455,31 @@ export class PixelRenderer {
       ctx.strokeStyle = pr.pending > 0 ? '#fff5bd' : '#f7d265';
       ctx.lineWidth = 1;
       ctx.strokeRect(depSlotX + 0.5, coinRowY + 0.5, depSize - 1, depSize - 1);
+      const bankerHitTop = isMobile ? coinRowY - 8 : coinRowY - 5;
+      const bankerHitH = isMobile ? 38 : 21;
       if (isMobile) {
-        this.addHit('prompt_coin_slot', depCenterX - 19, coinRowY - 16, 38, 46);
+        this.addHit('prompt_coin_slot', depCenterX - 19, bankerHitTop, 38, bankerHitH);
       } else {
-        this.addHit('prompt_coin_slot', depCenterX - 9, coinRowY - 6, 18, 22);
+        this.addHit('prompt_coin_slot', depCenterX - 9, bankerHitTop, 18, bankerHitH);
       }
 
       // Right control: Withdraw Button (coin icon + downward arrow -> coins jump out to monarch!)
       this.drawWithdrawCoinIcon(ctx, wdCenterX, isMobile ? coinRowY + 1 : coinRowY, balance > 0);
       if (isMobile) {
-        this.addHit('prompt_bank_withdraw', wdCenterX - 19, coinRowY - 16, 38, 46);
+        this.addHit('prompt_bank_withdraw', wdCenterX - 19, bankerHitTop, 38, bankerHitH);
       } else {
-        this.addHit('prompt_bank_withdraw', wdCenterX - 9, coinRowY - 6, 18, 22);
+        this.addHit('prompt_bank_withdraw', wdCenterX - 9, bankerHitTop, 18, bankerHitH);
       }
+
+      const bankerVisualTop = Math.min(infoY - 8, bankerHitTop);
+      const bankerLeft = Math.min(infoStartX - 2, depCenterX - (isMobile ? 14 : 9));
+      const bankerRight = Math.max(infoStartX + infoTotalW + 2, wdCenterX + (isMobile ? 14 : 9));
+      this.lastPromptBounds = {
+        left: bankerLeft,
+        top: bankerVisualTop,
+        right: bankerRight,
+        bottom: coinRowY + depSize + 6,
+      };
 
       ctx.textAlign = 'left';
       return;
@@ -8457,17 +8499,19 @@ export class PixelRenderer {
     const matsW = matItems.length * matItemW;
 
     const spanW = Math.max(slotsW, matsW, isMobile ? 42 : 24);
+    const halfSpan = Math.ceil(spanW / 2);
     const centerX = Math.max(
-      Math.ceil(spanW / 2) + 8,
-      Math.min(this.viewW - Math.ceil(spanW / 2) - 8, sx)
+      halfSpan + 8,
+      Math.min(rightClampLimit - halfSpan, sx)
     );
 
-    // Generous tappable hit area directly over & around the floating coin slots (thumb-friendly on mobile!)
+    // Generous tappable hit area directly over & below the floating coin slots (compact top padding so it never overlaps buttons above!)
     const hitW = isMobile ? Math.max(spanW + 34, 86) : spanW + 16;
+    const hitTopPad = isMobile ? 8 : 5;
     const hitH = isMobile
-      ? Math.max(26 + (matItems.length > 0 ? 14 : 0) + 20, 62)
+      ? Math.max(26 + (matItems.length > 0 ? 14 : 0) + 12, 48)
       : 18 + (matItems.length > 0 ? 12 : 0);
-    const hitTop = isMobile ? coinRowY - 18 : coinRowY - 5;
+    const hitTop = coinRowY - hitTopPad;
     this.addHit('prompt_coin_slot', Math.round(centerX - hitW / 2), hitTop, hitW, hitH);
 
     // Floating Coin / Diamond Slots (vibrate gently if coin/diamond is missing!)
@@ -8536,6 +8580,13 @@ export class PixelRenderer {
         mx += matItemW;
       }
     }
+
+    this.lastPromptBounds = {
+      left: Math.round(centerX - halfSpan) - 3,
+      top: coinRowY - 3,
+      right: Math.round(centerX + halfSpan) + 3,
+      bottom: coinRowY + slotSize + (matItems.length > 0 ? (isMobile ? 16 : 12) : 3),
+    };
     ctx.textAlign = 'left';
   }
 
@@ -8902,7 +8953,7 @@ export class PixelRenderer {
     if (!monarch) return;
 
     const isNarrow = this.viewW < 380;
-    const menuReserve = isNarrow ? 42 : 28; // Safe clearance for top-right Menu button (☰)
+    const menuReserve = this.getTopRightRailReserve(); // Safe clearance for top-right Menu button (☰) at any button scale 1–5
 
     const countRole = (role: Villager['role']) => {
       let left = 0;
@@ -9669,9 +9720,11 @@ export class PixelRenderer {
       const eScale = Math.max(0.75, Math.min(1.45, actionBtnScale));
       const eBtnW = Math.round(38 * eScale);
       const eBtnH = Math.round(22 * eScale);
-      const rightAnchor = isSquareHud ? mountBtnX - actionBgR - 6 : this.viewW - actionRightMargin;
-      const bx = Math.round(rightAnchor - eBtnW);
-      const by = Math.round(this.viewH - eBtnH - 12);
+      const rawBy = Math.round(this.viewH - eBtnH - 12);
+      const overlapsActionRow = rawBy < actionBtnY + actionBgR + 4;
+      const rightAnchor = isSquareHud || overlapsActionRow ? mountBtnX - actionBgR - 6 : this.viewW - actionRightMargin;
+      const bx = Math.max(44, Math.round(rightAnchor - eBtnW));
+      const by = overlapsActionRow && !isSquareHud ? Math.round(actionBtnY - eBtnH / 2) : rawBy;
 
       this.addHit('hud_elder_power', bx - 2, by - 2, eBtnW + 4, eBtnH + 4);
 
@@ -10552,6 +10605,9 @@ export class PixelRenderer {
     const hallSX = Math.round(w.hall.x - camX);
     if (hallSX < -100 || hallSX > this.viewW + 100) return;
 
+    const isMobile =
+      this.viewW < 420 ||
+      (typeof window !== 'undefined' && Boolean(window.matchMedia?.('(pointer: coarse)').matches));
     const lvl = w.hall.level;
     const hallVisualH = lvl <= 1 ? 36 : Math.min(82, 42 + (lvl - 2) * 5.5);
     const bob = Math.round(Math.sin(w.elapsed * 2.8) * 1.2);
@@ -10559,11 +10615,66 @@ export class PixelRenderer {
     const gap = 3;
     const padX = 5;
     const padY = 4;
+    const labelH = 8;
+    const pointerH = 4;
     const barW = padX * 2 + kinds.length * btnSize + Math.max(0, kinds.length - 1) * gap;
     const barH = btnSize + padY * 2;
-    const barX = Math.max(6, Math.min(this.viewW - barW - 6, Math.round(hallSX - barW / 2)));
-    const rawBarY = Math.round(GROUND_Y + this.worldOffsetY - hallVisualH - barH - 10 + bob);
-    const barY = Math.max(24, Math.min(this.groundScreenY - barH - 18, rawBarY));
+
+    const rightRailW = this.getTopRightRailReserve();
+    const rightRailBottom = this.getTopRightRailBottom();
+    const minBarY = (w.kingdomClash?.active ? 32 : 24) + labelH;
+
+    // Default resting height sits cleanly ABOVE both the Central Hall roof AND the Hall's coin placeholder!
+    const hallCoinSafeTop = this.groundScreenY - (lvl === 0 ? 48 : 78);
+    const hallRoofSafeTop = this.groundScreenY - hallVisualH - 12;
+    const defaultBottomY = Math.min(hallRoofSafeTop, hallCoinSafeTop);
+    const rawBarY = Math.round(defaultBottomY - barH - pointerH + bob);
+
+    let barX = Math.max(6, Math.min(this.viewW - barW - 6, Math.round(hallSX - barW / 2)));
+    let barY = Math.min(this.groundScreenY - barH - 22, rawBarY);
+
+    // Dynamic anti-overlap rule: whenever ANY floating coin/banker/blocked prompt is active horizontally near
+    // the Warehouse Bar, lift the Warehouse Bar strictly ABOVE the top of that prompt with crisp separation!
+    const pb = this.lastPromptBounds;
+    const horizPad = 6;
+    const overlapsPromptX = (x: number): boolean =>
+      pb !== null && x < pb.right + horizPad && x + barW > pb.left - horizPad;
+
+    const clampBarX = (x: number, y: number): number => {
+      const maxX = y - labelH < rightRailBottom ? Math.max(6, this.viewW - rightRailW - barW - 6) : Math.max(6, this.viewW - barW - 6);
+      return Math.max(6, Math.min(maxX, x));
+    };
+
+    barX = clampBarX(barX, barY);
+
+    if (pb && overlapsPromptX(barX)) {
+      const promptGap = isMobile ? 12 : 9;
+      const maxBarYAbovePrompt = Math.floor(pb.top - barH - pointerH - promptGap);
+      barY = Math.min(barY, maxBarYAbovePrompt);
+      barX = clampBarX(barX, barY);
+    }
+
+    // Clamp clear of top HUD bar; if an ultra-short viewport leaves zero vertical room above the prompt,
+    // shift the Warehouse Bar cleanly to the left or right of the prompt so they STILL never overlap!
+    let shiftedLaterally = false;
+    if (barY < minBarY) {
+      barY = minBarY;
+      barX = clampBarX(barX, barY);
+      if (pb && overlapsPromptX(barX) && barY + barH + pointerH + 4 > pb.top) {
+        const maxX = barY - labelH < rightRailBottom ? Math.max(6, this.viewW - rightRailW - barW - 6) : Math.max(6, this.viewW - barW - 6);
+        const rightCandidate = Math.ceil(pb.right + 8);
+        const leftCandidate = Math.floor(pb.left - barW - 8);
+        const rightFits = rightCandidate <= maxX;
+        const leftFits = leftCandidate >= 6;
+        if (rightFits && (!leftFits || maxX - rightCandidate >= leftCandidate - 6)) {
+          barX = rightCandidate;
+          shiftedLaterally = true;
+        } else if (leftFits) {
+          barX = leftCandidate;
+          shiftedLaterally = true;
+        }
+      }
+    }
 
     ctx.save();
     // Subtle dark Nordic bar with gold frame
@@ -10573,13 +10684,15 @@ export class PixelRenderer {
     ctx.lineWidth = 1;
     ctx.strokeRect(barX + 0.5, barY + 0.5, barW - 1, barH - 1);
 
-    // Tiny pointer triangle aiming toward the Central Kingdom Hall
-    const tipX = Math.max(barX + 6, Math.min(barX + barW - 6, hallSX));
-    ctx.fillStyle = 'rgba(10, 17, 30, 0.88)';
-    ctx.fillRect(tipX - 3, barY + barH, 6, 2);
-    ctx.fillRect(tipX - 1, barY + barH + 2, 2, 2);
-    ctx.fillStyle = 'rgba(239, 196, 98, 0.72)';
-    ctx.fillRect(tipX - 1, barY + barH + 3, 2, 1);
+    // Tiny pointer triangle aiming toward the Central Kingdom Hall (omitted if shifted sideways on ultra-short screens)
+    if (!shiftedLaterally) {
+      const tipX = Math.max(barX + 6, Math.min(barX + barW - 6, hallSX));
+      ctx.fillStyle = 'rgba(10, 17, 30, 0.88)';
+      ctx.fillRect(tipX - 3, barY + barH, 6, 2);
+      ctx.fillRect(tipX - 1, barY + barH + 2, 2, 2);
+      ctx.fillStyle = 'rgba(239, 196, 98, 0.72)';
+      ctx.fillRect(tipX - 1, barY + barH + 3, 2, 1);
+    }
 
     // Tiny label above the pill
     ctx.font = 'bold 5px "Silkscreen", monospace';
@@ -10620,7 +10733,7 @@ export class PixelRenderer {
         ctx.fillText(`${builtCount}`, bx + btnSize - 5, by + btnSize - 1);
       }
 
-      this.addHit(`hall_wh_${kind}`, bx - 2, by - 3, btnSize + 4, btnSize + 6);
+      this.addHit(`hall_wh_${kind}`, bx - 2, by - 3, btnSize + 4, btnSize + 5);
     });
 
     ctx.restore();
@@ -10765,10 +10878,13 @@ export class PixelRenderer {
 
     ctx.save();
 
-    // 1. Top Builder Mode Banner + Red X Exit Button
-    const barW = Math.min(this.viewW - 16, 256);
+    // 1. Top Builder Mode Banner + Red X Exit Button (clears top-right DOM Menu button at any button scale)
+    const rightRailW = this.getTopRightRailReserve();
+    const maxTopBarW = Math.max(128, this.viewW - rightRailW - 14);
+    const barW = Math.min(maxTopBarW, 256);
     const barH = 38;
-    const barX = Math.round((this.viewW - barW) / 2);
+    const centeredBarX = Math.round((this.viewW - barW) / 2);
+    const barX = Math.max(6, Math.min(this.viewW - rightRailW - barW - 6, centeredBarX));
     const barY = 8;
 
     ctx.fillStyle = 'rgba(10, 17, 30, 0.94)';
@@ -10826,7 +10942,7 @@ export class PixelRenderer {
     // 2. Left & Right Accelerated Island Pan Paddles (◀ / ▶)
     const padW = Math.round(24 * btnScale);
     const padH = Math.round(38 * btnScale);
-    const padY = Math.round(this.groundScreenY - padH / 2 - 12);
+    const padY = Math.max(barY + barH + 8, Math.round(this.groundScreenY - padH / 2 - 12));
     const drawPanPaddle = (id: string, px: number, dir: -1 | 1) => {
       ctx.fillStyle = 'rgba(10, 18, 32, 0.72)';
       ctx.fillRect(px, padY, padW, padH);
@@ -10843,14 +10959,33 @@ export class PixelRenderer {
     drawPanPaddle('builder_pan_left', 6, -1);
     drawPanPaddle('builder_pan_right', this.viewW - padW - 6, 1);
 
-    // 3. Bottom Action Bar: ✓ CONSTRUIR AQUI + ⌂ REINO + ✕ SAIR
+    // Compute Bottom-Left Ghost button rect first so Bottom Action Bar NEVER overlaps it at any button scale!
+    const sBtn = getSpiritButtonScreenPos(this.viewW, this.viewH);
+    const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 5.2);
+    const ghostOpen = Boolean(wp.spiritMessage);
+    const bw = Math.round(22 * btnScale);
+    const bh = Math.round(22 * btnScale);
+    const bx = Math.round(sBtn.x - bw / 2);
+    const by = Math.round(sBtn.y - bh / 2);
+    const ghostClearLeft = bx + bw + 10;
+
+    // 3. Bottom Action Bar: ✓ CONSTRUIR + ⌂ REINO (guaranteed clear of bottom-left Ghost button!)
     const actH = Math.round(22 * Math.min(1.25, btnScale));
     const actY = this.viewH - actH - 12;
-    const confirmW = Math.min(116, Math.round(108 * Math.min(1.2, btnScale)));
-    const homeW = Math.min(68, Math.round(62 * Math.min(1.2, btnScale)));
     const actGap = 6;
+    const availActW = Math.max(96, this.viewW - ghostClearLeft - 8);
+    let confirmW = Math.min(116, Math.round(108 * Math.min(1.2, btnScale)));
+    let homeW = Math.min(68, Math.round(62 * Math.min(1.2, btnScale)));
+    if (confirmW + homeW + actGap > availActW) {
+      const ratio = (availActW - actGap) / Math.max(1, confirmW + homeW);
+      confirmW = Math.max(54, Math.floor(confirmW * ratio));
+      homeW = Math.max(38, Math.floor(homeW * ratio));
+    }
     const totalActW = confirmW + homeW + actGap;
-    const startActX = Math.max(46, Math.round((this.viewW - totalActW) / 2));
+    const startActX = Math.max(
+      ghostClearLeft,
+      Math.min(this.viewW - totalActW - 6, Math.round((this.viewW - totalActW) / 2))
+    );
 
     // Confirm Build Button
     ctx.fillStyle = check.ok ? '#18452a' : 'rgba(26, 32, 42, 0.82)';
@@ -10880,14 +11015,6 @@ export class PixelRenderer {
     ctx.textAlign = 'left';
 
     // 4. Bottom-Left Clickable Blue Ghost Button (always active in Builder Mode for step-by-step guidance!)
-    const sBtn = getSpiritButtonScreenPos(this.viewW, this.viewH);
-    const pulse = 0.5 + 0.5 * Math.sin(w.elapsed * 5.2);
-    const ghostOpen = Boolean(wp.spiritMessage);
-    const bw = Math.round(22 * btnScale);
-    const bh = Math.round(22 * btnScale);
-    const bx = Math.round(sBtn.x - bw / 2);
-    const by = Math.round(sBtn.y - bh / 2);
-
     ctx.fillStyle = ghostOpen ? '#0d3154' : '#08203a';
     ctx.fillRect(bx, by, bw, bh);
     ctx.strokeStyle = ghostOpen ? '#ffe58a' : pulse > 0.5 ? '#8ef5ff' : '#5ce1e6';
