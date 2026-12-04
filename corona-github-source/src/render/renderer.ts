@@ -4101,22 +4101,27 @@ export class PixelRenderer {
     if (lvl < 1 && !isBuilding) return;
 
     const cxWorld = w.hall.x;
-    // Dynamically respect the island's wall layout (works for both 5600px+ islands and legacy 2800px saves)
-    const innerWall = w.walls.find((wall) => wall.tier === 'inner');
-    const outerWall = w.walls.find((wall) => wall.tier === 'outer');
-    const innerSpan = innerWall ? Math.max(220, Math.abs(innerWall.x - cxWorld) - 14) : 396;
-    const outerSpan = outerWall ? Math.max(innerSpan + 80, Math.abs(outerWall.x - cxWorld) - 18) : 860;
 
-    const spanForLevel = (level: number): number => {
-      if (level <= 0) return 0;
-      if (level === 1) return Math.round(innerSpan * 0.34);
-      if (level === 2) return Math.round(innerSpan * 0.68);
-      if (level === 3) return innerSpan;
-      if (level === 4) return innerSpan;
-      // Lv 5..10 progressively expand a fortified backdrop past the inner wing toward outer walls
-      const extraFrac = Math.min(1, (level - 4) / 5);
-      return Math.round(innerSpan + (outerSpan - innerSpan) * extraFrac);
+    // Extend background fence independently per side all the way to the protection walls!
+    const getSideFenceSpan = (side: -1 | 1): number => {
+      const sideWalls = w.walls.filter((wall) => wall.side === side);
+      const inner = sideWalls.find((wall) => wall.tier === 'inner');
+      const outer = sideWalls.find((wall) => wall.tier === 'outer');
+      const innerDist = inner ? Math.max(120, Math.abs(inner.x - cxWorld) - 6) : 406;
+      const outerDist = outer ? Math.max(innerDist, Math.abs(outer.x - cxWorld) - 6) : 874;
+
+      if (outer && outer.level > 0 && !outer.destroyed) {
+        return outerDist;
+      }
+      if (outer && outer.underConstruction && outer.level === 0) {
+        const p = Math.max(0, Math.min(1, outer.buildProgress ?? 0));
+        return Math.round(innerDist + (outerDist - innerDist) * p);
+      }
+      return innerDist;
     };
+
+    const leftSpan = getSideFenceSpan(-1);
+    const rightSpan = getSideFenceSpan(1);
 
     const heightForLevel = (level: number): number => {
       if (level <= 1) return 10;
@@ -4126,14 +4131,15 @@ export class PixelRenderer {
     };
 
     const drawFenceBand = (
-      span: number,
+      spanL: number,
+      spanR: number,
       level: number,
       pal: ReturnType<typeof getTierMaterialPalette>,
       alpha = 1
     ) => {
-      if (span <= 10 || level <= 0) return;
-      const leftWorld = cxWorld - span;
-      const rightWorld = cxWorld + span;
+      if ((spanL <= 10 && spanR <= 10) || level <= 0) return;
+      const leftWorld = cxWorld - spanL;
+      const rightWorld = cxWorld + spanR;
       const leftSX = Math.max(-24, Math.round(leftWorld - camX));
       const rightSX = Math.min(this.viewW + 24, Math.round(rightWorld - camX));
       if (rightSX <= leftSX) return;
@@ -4279,29 +4285,31 @@ export class PixelRenderer {
       ctx.restore();
     };
 
-    // 1. Render current Kingdom level's background fence in the Kingdom's material/ore palette
+    // 1. Render current Kingdom level's background fence reaching flush to each side's protection wall
     if (lvl >= 1) {
       const curPal = getTierMaterialPalette(lvl, w.hall.materialMetalId);
-      drawFenceBand(spanForLevel(lvl), lvl, curPal, 0.9);
+      drawFenceBand(leftSpan, rightSpan, lvl, curPal, 0.9);
     }
 
-    // 2. While the Kingdom is upgrading, animate rising new fence sections & wooden scaffolding!
+    // 2. While the Kingdom is upgrading, animate rising new fence material & wooden scaffolding up to the protection walls!
     if (isBuilding) {
       const targetLv = Math.max(lvl + 1, w.hall.targetLevel ?? lvl + 1);
       const prog = Math.max(0, Math.min(1, w.hall.buildProgress ?? 0));
       const nextPal = getTierMaterialPalette(targetLv, w.hall.targetMaterialMetalId);
-      const curSpan = spanForLevel(lvl);
-      const nextSpan = spanForLevel(targetLv);
-      const activeSpan = Math.round(curSpan + (nextSpan - curSpan) * prog);
 
-      if (activeSpan > 14 && prog > 0.05) {
-        drawFenceBand(activeSpan, targetLv, nextPal, 0.35 + prog * 0.45);
+      if (prog > 0.05) {
+        drawFenceBand(
+          Math.round(leftSpan * prog),
+          Math.round(rightSpan * prog),
+          targetLv,
+          nextPal,
+          0.35 + prog * 0.45
+        );
       }
 
-      // Timber scaffolding posts along the newly expanding stretch of background fence
-      const scaffSpan = Math.max(curSpan, nextSpan);
-      const leftWorld = cxWorld - scaffSpan;
-      const rightWorld = cxWorld + scaffSpan;
+      // Timber scaffolding posts along the background fence up to the protection walls
+      const leftWorld = cxWorld - leftSpan;
+      const rightWorld = cxWorld + rightSpan;
       const scaffH = heightForLevel(targetLv) + 4;
       const firstScaff = Math.floor(leftWorld / 36) * 36;
       for (let wx = firstScaff; wx <= rightWorld; wx += 36) {
