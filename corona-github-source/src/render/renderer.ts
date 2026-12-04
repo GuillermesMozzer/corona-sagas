@@ -8345,7 +8345,7 @@ export class PixelRenderer {
       const eReady = eCd <= 0;
       const eBtnW = 38;
       const eBtnH = 22;
-      const rightAnchor = this.viewW - 34;
+      const rightAnchor = this.viewW - 10;
       const bx = Math.round(rightAnchor - eBtnW);
       const by = Math.round(this.viewH - 29);
 
@@ -8975,8 +8975,8 @@ export class PixelRenderer {
       this.addHit('spirit_summon', bx - 6, by - 6, bw + 12, bh + 12);
     }
 
-    // Horizontal Minimap bar preserved along bottom of fjord water
-    const mapW = Math.min(160, this.viewW - (monarch.mount !== 'starter' ? 116 : 68));
+    // Horizontal Minimap bar preserved along bottom of fjord water (clear of bottom-left spirit button)
+    const mapW = Math.min(160, Math.max(80, this.viewW - 76));
     const mapX = Math.round((this.viewW - mapW) / 2);
     const mapY = this.viewH - 10;
     ctx.fillStyle = 'rgba(6, 12, 20, 0.62)';

@@ -7837,9 +7837,9 @@ export function getTutorialTargetX(w: WorldState): number {
 
 export const SPIRIT_AUTO_TEACH_INTERVAL = 5 * 60; // 5 minutes (300s) of active gameplay
 
-export function getSpiritButtonScreenPos(viewW: number, viewH: number): { x: number; y: number } {
+export function getSpiritButtonScreenPos(_viewW: number, viewH: number): { x: number; y: number } {
   return {
-    x: Math.round(Math.max(200, viewW) - 18),
+    x: 18,
     y: Math.round(Math.max(180, viewH) - 18),
   };
 }
