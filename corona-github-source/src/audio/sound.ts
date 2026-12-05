@@ -603,7 +603,7 @@ class ProceduralAudio {
       filter.frequency.setValueAtTime(filterHz * 1.45, now);
       filter.frequency.exponentialRampToValueAtTime(Math.max(240, filterHz * 0.38), now + 0.36);
 
-      const dur = stepSec < 0.25 ? Math.max(0.22, stepSec * 1.65) : Math.max(0.55, stepSec * 1.75);
+      const dur = stepSec < 0.25 ? Math.max(0.2, stepSec * 1.55) : Math.max(0.55, stepSec * 1.75);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(vol * 0.85, now + 0.012);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);
@@ -631,8 +631,8 @@ class ProceduralAudio {
       filter.Q.value = 1.6;
       filter.frequency.setValueAtTime(filterHz * 0.82, now);
 
-      const dur = stepSec < 0.25 ? Math.max(0.42, stepSec * 3.1) : Math.max(0.85, stepSec * 1.9);
-      const attack = stepSec < 0.25 ? 0.045 : Math.min(0.16, dur * 0.25);
+      const dur = stepSec < 0.25 ? Math.max(0.56, stepSec * 4.1) : Math.max(0.85, stepSec * 1.9);
+      const attack = stepSec < 0.25 ? 0.04 : Math.min(0.16, dur * 0.25);
       gain.gain.setValueAtTime(0.0005, now);
       gain.gain.linearRampToValueAtTime(vol * 0.82, now + attack);
       gain.gain.exponentialRampToValueAtTime(0.0005, now + dur);

@@ -481,147 +481,212 @@ export const MUSIC_TRACKS: MusicTrack[] = [
   {
     id: 'immigrant_song_nordic',
     number: 11,
-    title: 'Immigrant Song (Nórdica)',
+    title: 'Immigrant Song (Led Zeppelin)',
     mood: 'Viking',
-    subtitle: 'Galope viking em Fá# Menor no alaúde de guerra, tagelharpa em grito de Valhalla e bodhrán',
+    subtitle: 'Versão nórdica do clássico do Led Zeppelin: riff de oitavas em Fá#m no alaúde, tagelharpa e bodhrán',
     accentColor: '#ff9642',
-    stepMs: 145,
+    stepMs: 134,
     leadVoice: 'tagelharpa',
     harmonyVoice: 'lute',
-    filterDayHz: 1320,
-    filterNightHz: 940,
-    leadGain: 0.042,
-    harmonyGain: 0.036,
-    droneGain: 0.034,
-    // F#3(0) G#3(1) A3(2) B3(3) C4(4) C#4(5) D4(6) E4(7) F#4(8) A4(9) B4(10) C#5(11) D5(12) E5(13) F#5(14)
+    filterDayHz: 1560,
+    filterNightHz: 1080,
+    leadGain: 0.044,
+    harmonyGain: 0.046,
+    droneGain: 0.036,
+    // E3(0) F#3(1) G#3(2) A3(3) B3(4) C4(5) C#4(6) D4(7) E4(8) F#4(9) G#4(10) A4(11) B4(12) C#5(13) D5(14) E5(15) F#5(16)
     scaleDay: [
-      185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66, 329.63,
-      369.99, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
+      164.81, 185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66,
+      329.63, 369.99, 415.3, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
     ],
     scaleNight: [
-      185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66, 329.63,
-      369.99, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
+      164.81, 185.0, 207.65, 220.0, 246.94, 261.63, 277.18, 293.66,
+      329.63, 369.99, 415.3, 440.0, 493.88, 554.37, 587.33, 659.25, 739.99,
     ],
     bassPoolDay: [92.5, 110.0, 123.47, 130.81, 82.41], // F#2(0), A2(1), B2(2), C3(3), E2(4)
     bassPoolNight: [92.5, 110.0, 123.47, 130.81, 82.41],
     lead: [
-      // Bar 1: Iconic Viking war-cry soaring over F#m gallop ("Ah-ah-ah-AAAAH!")
-      null, null, null, null, 9, null, 11, null,
-      14, null, null, 13, 11, null, 9, null,
-      // Bar 2: Answering high war-cry descending back to root
-      null, null, 9, null, 11, null, 13, null,
-      14, null, 13, null, 11, 9, 8, null,
-      // Bar 3: Rhythmic Skald chant ("Land of the ice and snow...")
-      8, null, 8, 8, 8, null, 7, 8,
-      9, null, 8, 7, 5, null, 8, null,
-      // Bar 4: Epic Valhalla bridge climb (A -> B -> C -> crashes back to F#m!)
-      9, null, 11, null, 13, null, 11, 9,
-      10, null, 11, null, 12, null, 13, null,
+      // Bar 1 (0..15): Pure iconic Led Zeppelin F#m octave riff intro
+      null, null, null, null, null, null, null, null,
+      null, null, null, null, null, null, null, null,
+      // Bar 2 (16..31): Iconic Viking war-cry #1 ("Ah-ah-AAAAAAH! Ah!")
+      11, null, 11, null, 16, null, null, null,
+      15, null, 13, null, 12, null, 11, null,
+      // Bar 3 (32..47): Iconic Viking war-cry #2
+      11, null, 13, null, 16, null, null, null,
+      15, null, 13, null, 11, null, 9, null,
+      // Bar 4 (48..63): Verse ("We come from the land of the ice and snow...")
+      9, 9, 9, 9, 9, null, 8, 9,
+      11, null, 9, 8, 6, null, 9, null,
+      // Bar 5 (64..79): Chorus part 1 (A -> E: "Hammer of the gods, will drive our ships...")
+      11, null, 13, null, 15, null, 13, 11,
+      12, null, 10, null, 8, null, 9, null,
+      // Bar 6 (80..95): Chorus climb (B -> C: "Valhalla, I am coming!") back into F#m riff
+      12, null, 13, null, 14, null, 12, null,
+      15, null, null, 14, 15, null, 16, null,
     ],
     harmony: [
-      // Bar 1: Driving 16th-note Viking gallop riff (F#3-F#3-F#4 octave punch!)
-      0, 0, 8, null, 0, 0, 8, null,
-      0, 0, 8, 0, 2, 0, 7, 0,
-      // Bar 2: Gallop riff
-      0, 0, 8, null, 0, 0, 8, null,
-      0, 0, 8, 0, 2, 0, 7, 0,
-      // Bar 3: Gallop riff
-      0, 0, 8, null, 0, 0, 8, null,
-      0, 0, 8, 0, 2, 0, 7, 0,
-      // Bar 4: Rising A -> B -> C turnaround arpeggio
-      2, 5, 9, 5, 2, 5, 9, null,
-      3, 6, 10, null, 4, 7, 10, null,
+      // Exact Jimmy Page 16th-note picking groove: Down - (Miss) - Down - Up(Oct) - Down - Up(Oct) - (Miss) - Up(A3)
+      // Bar 1
+      1, null, 1, 9, 1, 9, null, 3,
+      1, null, 1, 9, 1, 9, null, 3,
+      // Bar 2
+      1, null, 1, 9, 1, 9, null, 3,
+      1, null, 1, 9, 1, 9, null, 3,
+      // Bar 3
+      1, null, 1, 9, 1, 9, null, 3,
+      1, null, 1, 9, 1, 9, null, 3,
+      // Bar 4
+      1, null, 1, 9, 1, 9, null, 3,
+      1, null, 1, 9, 1, 9, null, 3,
+      // Bar 5: A major -> E major chorus power chords
+      3, null, 6, 11, 3, 6, 11, null,
+      0, null, 2, 8, 0, 2, 8, null,
+      // Bar 6: B -> C chromatic Viking climb
+      4, null, 9, 12, 4, 9, 12, null,
+      5, null, 8, 12, 5, 8, 12, null,
     ],
     bass: [
+      // Bars 1..4: F#2 pounding root drone
       0, null, null, null, null, null, null, null,
-      0, null, null, null, 1, null, 4, null,
       0, null, null, null, null, null, null, null,
-      0, null, null, null, 1, null, 4, null,
       0, null, null, null, null, null, null, null,
-      0, null, null, null, 1, null, 4, null,
-      1, null, null, null, 1, null, null, null,
-      2, null, null, null, 3, null, null, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, null, null, null, null,
+      0, null, null, null, null, null, null, null,
+      // Bar 5: A2 -> E2
+      1, null, null, null, null, null, null, null,
+      4, null, null, null, null, null, null, null,
+      // Bar 6: B2 -> C3
+      2, null, null, null, null, null, null, null,
+      3, null, null, null, null, null, null, null,
     ],
     perc: [
-      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
-      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
-      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
-      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
-      'kick', null, 'rim', null, 'kick', null, 'rim', 'shaker',
-      'kick', null, 'rim', 'kick', 'kick', 'shaker', 'rim', null,
-      'kick', null, 'rim', null, 'kick', 'rim', 'kick', 'rim',
-      'kick', null, 'rim', 'shaker', 'kick', 'kick', 'rim', 'rim',
+      // John Bonham stomp: driving 8th-note kick + authoritative backbeat rim on beats 2 & 4
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', null, 'kick', 'shaker',
+      'kick', null, 'kick', null, 'rim', 'kick', 'kick', 'rim',
+      'kick', null, 'kick', 'shaker', 'rim', 'kick', 'rim', 'rim',
     ],
   },
   {
     id: 'bards_song_nordic',
     number: 12,
-    title: "The Bard's Song (Nórdica)",
+    title: "The Bard's Song (Blind Guardian)",
     mood: 'Bardo',
-    subtitle: 'Balada medieval de fogueira: arpejos dedilhados no alaúde e flauta nórdica em Ré Menor',
+    subtitle: 'Versão nórdica do clássico do Blind Guardian: valsa 3/4 de fogueira em Mi Menor no alaúde e flauta',
     accentColor: '#7be39b',
-    stepMs: 335,
+    stepMs: 265,
     leadVoice: 'flute',
     harmonyVoice: 'lute',
-    filterDayHz: 1160,
-    filterNightHz: 780,
-    leadGain: 0.038,
-    harmonyGain: 0.032,
+    filterDayHz: 1220,
+    filterNightHz: 840,
+    leadGain: 0.04,
+    harmonyGain: 0.038,
     droneGain: 0.028,
-    // A3(0) Bb3(1) C4(2) C#4(3) D4(4) E4(5) F4(6) G4(7) A4(8) Bb4(9) C5(10) D5(11)
+    // B2(0) C3(1) D3(2) E3(3) F#3(4) G3(5) A3(6) B3(7) C4(8) D4(9) E4(10) F#4(11) G4(12) A4(13) B4(14) C5(15)
     scaleDay: [
-      220.0, 233.08, 261.63, 277.18, 293.66, 329.63,
-      349.23, 392.0, 440.0, 466.16, 523.25, 587.33,
+      123.47, 130.81, 146.83, 164.81, 185.0, 196.0, 220.0, 246.94,
+      261.63, 293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 523.25,
     ],
     scaleNight: [
-      220.0, 233.08, 261.63, 277.18, 293.66, 329.63,
-      349.23, 392.0, 440.0, 466.16, 523.25, 587.33,
+      123.47, 130.81, 146.83, 164.81, 185.0, 196.0, 220.0, 246.94,
+      261.63, 293.66, 329.63, 369.99, 392.0, 440.0, 493.88, 523.25,
     ],
-    bassPoolDay: [73.42, 65.41, 58.27, 55.0, 87.31, 98.0], // D2(0), C2(1), Bb1(2), A1(3), F2(4), G2(5)
-    bassPoolNight: [73.42, 65.41, 58.27, 55.0, 87.31, 98.0],
+    bassPoolDay: [82.41, 73.42, 61.74, 55.0, 98.0, 65.41], // E2(0), D2(1), B1(2), A1(3), G2(4), C2(5)
+    bassPoolNight: [82.41, 73.42, 61.74, 55.0, 98.0, 65.41],
     lead: [
-      // Verse (Dm -> C -> Bb -> A): haunting campfire ballad melody
-      8, null, 8, 7, 6, null, 5, 6,
-      7, null, 6, 5, 4, null, 5, null,
-      6, null, 6, 5, 4, null, 2, 4,
-      5, null, 6, 5, 3, null, null, null,
-      // Chorus (F -> C -> Dm -> Bb -> C -> A -> Dm): soaring bard anthem
-      6, 7, 8, null, 8, 9, 8, 7,
-      7, null, 5, 6, 7, 6, 5, null,
-      6, 5, 4, null, 6, 7, 8, 9,
-      8, 7, 6, 5, 4, 3, 4, null,
+      // INTRO (4 bars of 3/4 = 24 steps): Iconic acoustic Em -> D -> Bm7 -> Em melody echo
+      null, null, 12, null, 11, 10,
+      null, null, 11, null, 10, 9,
+      null, null, 9, null, 10, 9,
+      null, null, 10, null, null, null,
+      // VERSE (4 bars of 3/4 = 24 steps): "Now you all know, the bards and their songs / When hours have gone by, I'll close my eyes"
+      14, null, 14, 13, 12, null,
+      13, null, null, 11, 12, 13,
+      12, 11, null, 11, 12, 11,
+      10, null, null, 10, 11, 12,
+      // CHORUS (8 bars of 3/4 = 48 steps): "Tomorrow will take us away, far from home / No one will ever know our names, but the bards' songs will remain!"
+      13, 14, 15, null, 14, 13,
+      14, null, 12, 11, 10, null,
+      13, null, 12, null, 11, null,
+      10, null, null, null, 10, 12,
+      13, 13, 14, 15, 14, 13,
+      14, null, 13, 13, null, 12,
+      14, 13, 12, 11, 12, 11,
+      10, null, null, null, null, null,
     ],
     harmony: [
-      // Continuous fingerpicked medieval lute arpeggio
-      4, 8, 6, 8, 4, 8, 6, 5,
-      2, 7, 5, 7, 2, 7, 5, 4,
-      1, 6, 4, 6, 1, 6, 4, 2,
-      0, 5, 3, 5, 0, 5, 7, 5,
-      // Chorus acoustic strum & arpeggio
-      6, 8, 10, 8, 6, 8, 10, 8,
-      2, 5, 7, 5, 2, 5, 7, 5,
-      4, 6, 8, 6, 1, 4, 6, 4,
-      2, 5, 7, 5, 0, 3, 5, 4,
+      // INTRO (3/4 fingerpicked medieval lute: Em -> D -> Bm7 -> Em)
+      3, 7, 10, 12, 11, 10,
+      2, 6, 9, 11, 10, 9,
+      0, 4, 7, 9, 10, 9,
+      3, 7, 10, 12, 11, 7,
+      // VERSE (Em -> D -> Bm7 -> Em)
+      3, 7, 10, 12, 10, 7,
+      2, 6, 9, 11, 9, 6,
+      0, 4, 7, 9, 7, 4,
+      3, 7, 10, 12, 11, 10,
+      // CHORUS (Am -> Em -> Am -> Em -> Am/C -> D/Am -> Em/D -> Em)
+      6, 10, 13, 15, 13, 10,
+      3, 7, 10, 12, 10, 7,
+      6, 10, 13, 15, 13, 10,
+      3, 7, 10, 12, 10, 7,
+      6, 10, 13, 1, 5, 12,
+      2, 6, 11, 6, 10, 13,
+      3, 7, 12, 2, 6, 11,
+      3, 7, 10, 12, 11, 10,
     ],
     bass: [
-      0, null, null, null, null, null, null, null,
-      1, null, null, null, null, null, null, null,
-      2, null, null, null, null, null, null, null,
-      3, null, null, null, null, null, null, null,
-      4, null, null, null, null, null, null, null,
-      1, null, null, null, null, null, null, null,
-      0, null, null, null, 2, null, null, null,
-      1, null, null, null, 3, null, 0, null,
+      // Intro: Em | D | Bm7 | Em
+      0, null, null, null, null, null,
+      1, null, null, null, null, null,
+      2, null, null, null, null, null,
+      0, null, null, null, null, null,
+      // Verse: Em | D | Bm7 | Em
+      0, null, null, null, null, null,
+      1, null, null, null, null, null,
+      2, null, null, null, null, null,
+      0, null, null, null, null, null,
+      // Chorus: Am | Em | Am | Em | Am->C | D->Am | Em->D | Em
+      3, null, null, null, null, null,
+      0, null, null, null, null, null,
+      3, null, null, null, null, null,
+      0, null, null, null, null, null,
+      3, null, null, 5, null, null,
+      1, null, null, 3, null, null,
+      0, null, null, 1, null, null,
+      0, null, null, null, null, null,
     ],
     perc: [
-      null, null, null, null, null, null, 'shaker', null,
-      null, null, null, null, null, null, 'shaker', null,
-      null, null, null, null, null, null, 'shaker', null,
-      null, null, null, null, 'rim', null, null, null,
-      'kick', null, null, 'shaker', null, null, 'rim', null,
-      'kick', null, null, 'shaker', null, null, 'shaker', null,
-      'kick', null, null, 'shaker', 'kick', null, 'rim', null,
-      'kick', null, 'rim', null, 'kick', null, 'kick', null,
+      // Intimate acoustic intro (pure strings)
+      null, null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null,
+      null, null, null, null, null, null,
+      // Soft tavern sway in Verse
+      null, null, null, null, 'shaker', null,
+      null, null, null, null, 'shaker', null,
+      null, null, null, null, 'shaker', null,
+      null, null, null, null, 'rim', null,
+      // Gentle 3/4 campfire bodhrán entering in Chorus
+      'kick', null, null, 'shaker', null, null,
+      'kick', null, null, 'rim', null, null,
+      'kick', null, null, 'shaker', null, null,
+      'kick', null, null, 'rim', null, null,
+      'kick', null, 'shaker', 'kick', null, null,
+      'kick', null, 'shaker', 'rim', null, null,
+      'kick', null, 'rim', 'kick', null, 'rim',
+      'kick', null, null, null, null, null,
     ],
   },
 ];
