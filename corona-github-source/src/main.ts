@@ -92,6 +92,17 @@ import {
   launchClashFromValhalla,
 } from './systems/kingdomClash';
 import {
+  callNextHordeWaveEarly,
+  clickHordeCell,
+  createHordeState,
+  removeSelectedHordeUnit,
+  selectHordeTool,
+  stepHorde,
+  upgradeSelectedHordeUnit,
+} from './horde/hordeEngine';
+import { hitTestHordeGridCell } from './horde/hordeRenderer';
+import { HORDE_UNIT_ORDER, type HordeUnitType } from './horde/hordeTypes';
+import {
   FRIENDS_PER_TIER,
   WHATSAPP_COMMUNITY_URL,
   buildInviteShareMessage,
@@ -1945,11 +1956,16 @@ function setMenuOpen(open: boolean): void {
       world.mode = 'paused';
       pausedByMenu = true;
       void flushCloudTelemetry(world, 'paused');
+    } else if (world.mode === 'horde_playing' && world.horde && !world.horde.paused) {
+      world.horde.paused = true;
+      pausedByMenu = true;
     }
   } else {
     if (pausedByMenu && world.mode === 'paused') {
       world.mode = 'playing';
       void flushCloudTelemetry(world, 'playing');
+    } else if (pausedByMenu && world.mode === 'horde_playing' && world.horde) {
+      world.horde.paused = false;
     }
     pausedByMenu = false;
     canvas.focus();
@@ -2362,6 +2378,85 @@ function handleCanvasHit(hitId: string): boolean {
     sound.playCoinPickup();
     openClashModeModal();
     return true;
+  }
+  if (hitId === 'login_horde') {
+    sound.playCoinPickup();
+    world.mode = 'horde_select';
+    world.horde = null;
+    updateMenuUI();
+    return true;
+  }
+  if (world.mode === 'horde_select') {
+    if (hitId === 'horde_select_back') {
+      world.mode = 'login';
+      sound.playCoinDrop();
+      updateMenuUI();
+      return true;
+    }
+    if (hitId.startsWith('horde_island_')) {
+      const islId = Number(hitId.replace('horde_island_', ''));
+      if (Number.isFinite(islId) && islId >= 1 && islId <= 9) {
+        world.horde = createHordeState(islId, world.difficulty ?? 'normal');
+        world.mode = 'horde_playing';
+        sound.playHorn(false);
+        updateMenuUI();
+        return true;
+      }
+    }
+  }
+  if (world.mode === 'horde_playing' && world.horde) {
+    const h = world.horde;
+    if (hitId === 'horde_call_early') {
+      callNextHordeWaveEarly(h);
+      return true;
+    }
+    if (hitId === 'horde_speed') {
+      h.speedMult = h.speedMult === 1 ? 2 : 1;
+      sound.playCoinSlot();
+      return true;
+    }
+    if (hitId === 'horde_open_select') {
+      world.mode = 'horde_select';
+      world.horde = null;
+      sound.playCoinDrop();
+      updateMenuUI();
+      return true;
+    }
+    if (hitId === 'horde_resume') {
+      h.paused = false;
+      sound.playCoinDrop();
+      return true;
+    }
+    if (hitId === 'horde_retry') {
+      world.horde = createHordeState(h.islandId, world.difficulty ?? 'normal');
+      sound.playHorn(false);
+      return true;
+    }
+    if (hitId === 'horde_next_island') {
+      const nextIsl = Math.min(9, h.islandId + 1);
+      world.horde = createHordeState(nextIsl, world.difficulty ?? 'normal');
+      sound.playHorn(false);
+      return true;
+    }
+    if (hitId === 'horde_unit_upgrade') {
+      upgradeSelectedHordeUnit(h);
+      return true;
+    }
+    if (hitId === 'horde_unit_remove') {
+      removeSelectedHordeUnit(h);
+      return true;
+    }
+    if (hitId === 'horde_card_remove') {
+      selectHordeTool(h, 'remove');
+      return true;
+    }
+    if (hitId.startsWith('horde_card_')) {
+      const uType = hitId.replace('horde_card_', '') as HordeUnitType;
+      if (HORDE_UNIT_ORDER.includes(uType)) {
+        selectHordeTool(h, uType);
+        return true;
+      }
+    }
   }
   if (hitId === 'login_slots') {
     openSlotManager();
@@ -2863,6 +2958,22 @@ canvas.addEventListener('pointerdown', (e) => {
     return;
   }
 
+  if (world.mode === 'horde_playing' && world.horde) {
+    const cell = hitTestHordeGridCell(
+      lx,
+      ly,
+      world.viewWidth,
+      world.viewHeight,
+      renderer.getTopRightRailReserve()
+    );
+    if (cell) {
+      clickHordeCell(world.horde, cell.row, cell.col);
+    } else {
+      world.horde.selectedUnitId = null;
+    }
+    return;
+  }
+
   if (world.mode !== 'playing' && world.mode !== 'valhalla_lobby') return;
 
   if (world.selectedVillagerId) {
@@ -2894,6 +3005,17 @@ canvas.addEventListener('pointerdown', (e) => {
 });
 
 canvas.addEventListener('pointermove', (e) => {
+  if (world.mode === 'horde_playing' && world.horde) {
+    const { lx, ly } = getLogicalCoords(e);
+    world.horde.hoverCell = hitTestHordeGridCell(
+      lx,
+      ly,
+      world.viewWidth,
+      world.viewHeight,
+      renderer.getTopRightRailReserve()
+    );
+    return;
+  }
   if (renderer.horizonAdjustActive && horizonDragPointerId === e.pointerId) {
     const { ly } = getLogicalCoords(e);
     const nextRatio = (ly + horizonDragOffsetY) / Math.max(1, world.viewHeight);
@@ -3943,6 +4065,20 @@ window.addEventListener('keydown', (e) => {
       updateMenuUI();
       return;
     }
+    if (world.mode === 'horde_select') {
+      world.mode = 'login';
+      updateMenuUI();
+      return;
+    }
+    if (world.mode === 'horde_playing' && world.horde) {
+      if (world.horde.selectedTool || world.horde.selectedUnitId) {
+        world.horde.selectedTool = null;
+        world.horde.selectedUnitId = null;
+      } else {
+        setMenuOpen(true);
+      }
+      return;
+    }
     if (world.mode === 'world_map') {
       world.mode = 'playing';
       world.worldMapContext = 'inspect';
@@ -3960,6 +4096,25 @@ window.addEventListener('keydown', (e) => {
   }
 
   if (menuOpen || feedbackUi.open || adminOpen || joinModalOpen || clashModalOpen || reportModalOpen || referralModalOpen || jukeboxModalOpen || wikiController.isOpen()) return;
+
+  if (world.mode === 'horde_playing' && world.horde) {
+    const h = world.horde;
+    if (code === 'Digit1') selectHordeTool(h, 'farmer');
+    else if (code === 'Digit2') selectHordeTool(h, 'builder');
+    else if (code === 'Digit3') selectHordeTool(h, 'archer');
+    else if (code === 'Digit4') selectHordeTool(h, 'spearman');
+    else if (code === 'Digit5') selectHordeTool(h, 'swordsman');
+    else if (code === 'Digit6') selectHordeTool(h, 'wall');
+    else if (code === 'KeyX') selectHordeTool(h, 'remove');
+    else if (code === 'KeyU') upgradeSelectedHordeUnit(h);
+    else if (code === 'KeyP') h.paused = !h.paused;
+    else if (code === 'Space') {
+      e.preventDefault();
+      if (h.phase === 'prep' && !h.paused) callNextHordeWaveEarly(h);
+    }
+    return;
+  }
+  if (world.mode === 'horde_select') return;
 
   if (world.mode === 'login') {
     if (!isPlayerAuthorizedToPlay()) return;
@@ -4239,6 +4394,13 @@ function frame(now: number): void {
         }
         tickCloudTelemetry(FIXED_DT, world);
       }
+    } else if (world.mode === 'horde_playing' && world.horde) {
+      world.elapsed += FIXED_DT;
+      if (!menuOpen && !jukeboxModalOpen && !wikiController.isOpen()) {
+        stepHorde(world.horde, FIXED_DT);
+      }
+    } else if (world.mode === 'horde_select') {
+      world.elapsed += FIXED_DT;
     } else {
       const remoteInputs =
         coopState.active &&

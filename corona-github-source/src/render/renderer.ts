@@ -20,6 +20,7 @@ import {
   VALHALLA_MIN_X,
 } from '../systems/kingdomClash';
 import { getLanguage, t } from '../i18n/translations';
+import { renderHordeBattleScreen, renderHordeSelectScreen } from '../horde/hordeRenderer';
 import { feedbackUi, isFeedbackAnswered } from '../storage/feedbackSystem';
 import {
   MAX_SAVE_SLOTS,
@@ -180,7 +181,7 @@ export class PixelRenderer {
   }
 
   /** Logical horizontal width reserved on the top-right for DOM Menu (☰) & Fullscreen buttons (adapts to button scale 1–5). */
-  private getTopRightRailReserve(): number {
+  public getTopRightRailReserve(): number {
     const scale = getButtonScale();
     const winW = typeof window !== 'undefined' && window.innerWidth > 0 ? window.innerWidth : this.viewW * this.renderScale;
     const cssRailW = 8 + 38 * scale + 8;
@@ -315,6 +316,18 @@ export class PixelRenderer {
     }
     if (w.mode === 'world_map') {
       this.drawWorldMapScreen(ctx, w);
+      return;
+    }
+    if (w.mode === 'horde_select') {
+      renderHordeSelectScreen(ctx, w, this.viewW, this.viewH, this.getTopRightRailReserve(), (id, x, y, bw, bh) =>
+        this.addHit(id, x, y, bw, bh)
+      );
+      return;
+    }
+    if (w.mode === 'horde_playing' && w.horde) {
+      renderHordeBattleScreen(ctx, w, w.horde, this.viewW, this.viewH, this.getTopRightRailReserve(), (id, x, y, bw, bh) =>
+        this.addHit(id, x, y, bw, bh)
+      );
       return;
     }
 
@@ -568,28 +581,28 @@ export class PixelRenderer {
       const availH = Math.max(122, footerTopY - startY - 10);
 
       const btnH = isPortrait
-        ? Math.max(24, Math.min(31, Math.round(availH * 0.155)))
-        : Math.max(21, Math.min(26, Math.round(availH * 0.175)));
-      const gap = isPortrait ? Math.max(6, Math.min(10, Math.round(availH * 0.042))) : Math.max(5, Math.min(8, Math.round(availH * 0.045)));
-      const diffH = 15;
-      const totalStackH = btnH * 4 + gap * 3 + 9 + diffH;
-      let curY = startY + Math.max(0, Math.round((availH - totalStackH) * 0.34));
+        ? Math.max(21, Math.min(28, Math.round(availH * 0.132)))
+        : Math.max(18, Math.min(23, Math.round(availH * 0.145)));
+      const gap = isPortrait ? Math.max(4, Math.min(8, Math.round(availH * 0.032))) : Math.max(4, Math.min(6, Math.round(availH * 0.034)));
+      const diffH = 14;
+      const totalStackH = btnH * 5 + gap * 4 + 7 + diffH;
+      let curY = startY + Math.max(0, Math.round((availH - totalStackH) * 0.3));
 
       // 1. CONTINUAR CAMPANHAS
       const hasSaved = savedCount > 0;
       drawMinimalMenuBtn(bx, curY, btnW, btnH, hasSaved);
       ctx.textAlign = 'center';
       ctx.fillStyle = hasSaved ? '#fff2c6' : '#d6d0c4';
-      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      ctx.font = `bold ${isPortrait ? 8.0 : 7.6}px "Silkscreen", monospace`;
       const campLabel = isEn ? 'CONTINUE CAMPAIGNS' : 'CONTINUAR CAMPANHAS';
       if (saved) {
         ctx.fillText(campLabel, cx, curY + Math.round(btnH * 0.46), btnW - 18);
         ctx.fillStyle = '#c2aa82';
-        ctx.font = '5.5px "Silkscreen", monospace';
+        ctx.font = '5.3px "Silkscreen", monospace';
         ctx.fillText(
           `${savedCount}/${MAX_SAVE_SLOTS} · ${t('day_short')} ${saved.day} · ${saved.gold}g`,
           cx,
-          curY + Math.round(btnH * 0.8),
+          curY + Math.round(btnH * 0.82),
           btnW - 18
         );
       } else {
@@ -602,7 +615,7 @@ export class PixelRenderer {
       drawMinimalMenuBtn(bx, curY, btnW, btnH, !hasSaved);
       ctx.textAlign = 'center';
       ctx.fillStyle = !hasSaved ? '#fff2c6' : '#ebe3d3';
-      ctx.font = `bold ${isPortrait ? 8.4 : 8}px "Silkscreen", monospace`;
+      ctx.font = `bold ${isPortrait ? 8.1 : 7.7}px "Silkscreen", monospace`;
       ctx.fillText(isEn ? 'NEW GAME' : 'NOVO JOGO', cx, curY + Math.round(btnH * 0.63), btnW - 18);
       this.addHit('login_new', bx - 2, curY - 1, btnW + 4, btnH + 2);
       curY += btnH + gap;
@@ -611,7 +624,7 @@ export class PixelRenderer {
       drawMinimalMenuBtn(bx, curY, btnW, btnH, false);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ebe3d3';
-      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      ctx.font = `bold ${isPortrait ? 8.0 : 7.6}px "Silkscreen", monospace`;
       ctx.fillText(isEn ? 'CO-OP ONLINE' : 'CO-OP ONLINE', cx, curY + Math.round(btnH * 0.63), btnW - 18);
       this.addHit('login_coop', bx - 2, curY - 1, btnW + 4, btnH + 2);
       curY += btnH + gap;
@@ -622,10 +635,23 @@ export class PixelRenderer {
       ctx.strokeRect(Math.round(bx) + 0.5, Math.round(curY) + 0.5, Math.round(btnW) - 1, Math.round(btnH) - 1);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffe58a';
-      ctx.font = `bold ${isPortrait ? 8.2 : 7.8}px "Silkscreen", monospace`;
+      ctx.font = `bold ${isPortrait ? 8.0 : 7.6}px "Silkscreen", monospace`;
       ctx.fillText(isEn ? 'KINGDOM CLASH' : 'DISPUTA DE REINOS', cx, curY + Math.round(btnH * 0.63), btnW - 18);
       this.addHit('login_clash', bx - 2, curY - 1, btnW + 4, btnH + 2);
-      curY += btnH + 9;
+      curY += btnH + gap;
+
+      // 5. HORDA (Fort Commander / PvZ 12x8 tactical lane defense!)
+      drawMinimalMenuBtn(bx, curY, btnW, btnH, false);
+      ctx.fillStyle = 'rgba(42, 18, 14, 0.86)';
+      ctx.fillRect(Math.round(bx), Math.round(curY), Math.round(btnW), Math.round(btnH));
+      ctx.strokeStyle = 'rgba(255, 136, 77, 0.85)';
+      ctx.strokeRect(Math.round(bx) + 0.5, Math.round(curY) + 0.5, Math.round(btnW) - 1, Math.round(btnH) - 1);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ffbe7b';
+      ctx.font = `bold ${isPortrait ? 8.0 : 7.6}px "Silkscreen", monospace`;
+      ctx.fillText(isEn ? '⚔ HORDE' : '⚔ HORDA', cx, curY + Math.round(btnH * 0.63), btnW - 18);
+      this.addHit('login_horde', bx - 2, curY - 1, btnW + 4, btnH + 2);
+      curY += btnH + 7;
 
       // Subtle inline Difficulty selector (FÁCIL · REGULAR · DIFÍCIL) — zero boxes!
       const lang = getLanguage();

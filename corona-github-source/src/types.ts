@@ -257,6 +257,8 @@ export type GameMode =
   | 'valhalla_lobby'
   | 'playing'
   | 'world_map'
+  | 'horde_select'
+  | 'horde_playing'
   | 'paused'
   | 'gameover';
 
@@ -1382,6 +1384,7 @@ export interface WorldState {
     villagersRecruited: number;
     wallsBuilt: number;
   };
+  horde?: import('./horde/hordeTypes').HordeState | null;
 }
 
 export function getWorldWidth(w: { worldWidth?: number } | null | undefined): number {
